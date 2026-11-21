@@ -101,6 +101,13 @@ threads' commits that were on local master (spare-robot links, team passwords,
 queue TV view, Radio tab timeline, auto-connect). Not seen yet: Watch through
 Caddy, stills, and the robot code line with a robot on.
 
+`0c14994`: pushed master and ran `update.sh` 2026-11-20 7:36 PM PST (03:36Z
+Nov 21). No crate change. Deploy announcement posted (6 changes, `c3d0436` →
+`0c14994`), `/health` idle with `eStopped:false`, service active, no errors in
+the journal, `/camera-feed` serves the scores page (200). Brings the main
+display camera toggle and the livestream feed. Not seen yet: either one with a
+real camera.
+
 ## On local master only
 
 Only plan notes. Check `git log origin/master..master`.
