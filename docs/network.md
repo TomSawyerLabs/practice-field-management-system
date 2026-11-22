@@ -124,6 +124,13 @@ status to the field (it still thinks it is under FMS control), pFMS drops its
 connection again and logs it, every 15 s until the stream stops. That doesn't
 always work: some DSes have kept streaming through this for over 40 minutes.
 
+Watching DSes out of a match from the host: a DS sends UDP status to 1160
+only while it is assigned a station, so an unassigned DS is silent there.
+The robot's replies to its DS (UDP 1150) always cross the host; payload byte
+3, bit `0x04`, is the robot's enabled bit, the reliable way to see whether a
+robot was enabled. The DS's "FMS attached" bit (`0x08`) stays clear while an
+assignment reply has parked it, so it doesn't show a hidden Enable button.
+
 A second laptop for a robot another laptop is driving gets no reply either:
 its control packets are dropped anyway, and an assignment would lock it.
 
@@ -321,6 +328,15 @@ only when a rule is built on that slot's bridge.
   refused as a "duplicate DS", and joining a match handed control to the old
   laptop (2026-09-27, slots 1 and 4).
 - **A robot moving slots keeps its laptop**, and its rules follow it.
+- **IPv4 only.** Drive, route preferences and the Wi-Fi check's team tag are
+  keyed by the laptop's address, which works because the team network has no
+  IPv6 (on the reference field the ISP delegates a single /64, which the
+  staff network uses). If the team network ever gets IPv6, a team page
+  loaded over IPv6 hands `setRoutePreference` an address the IPv4-only rules
+  can't use, and a host with no global IPv6 address on that network can't
+  pair it with an IPv4 one through the neighbour table. Change pFMS first:
+  identify the laptop from its DS's IPv4 FMS handshake plus a pairing code,
+  not by guessing from addresses.
 - **"Multiple DSes"** means a second laptop for the same robot. A FORWARD drop
   on UDP 1110 stops its Driver Station's control packets, and its game data
   says so. Everything else that laptop does on the robot's network, such as

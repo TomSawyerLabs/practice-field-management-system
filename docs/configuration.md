@@ -162,7 +162,9 @@ adb: `settings put secure screensaver_enabled 0`, and the longest
 `screen_off_timeout`/`sleep_timeout`). Lite mode (`?lite=1`) lowers memory
 use but doesn't prevent this. To check whether a TV's Cast service is up,
 test TCP port 8009 — the TV doesn't answer unicast `_googlecast` mDNS
-queries. `scripts/tv-cast-monitor.py` logs this over time.
+queries. `scripts/tv-cast-monitor.py` logs this over time. To tell these
+drops from pFMS problems, see
+[Scoreboard TVs drop the cast](troubleshooting.md#scoreboard-tvs-drop-the-cast).
 
 ## Setup Wizard
 
@@ -181,6 +183,16 @@ restart. A new radio URL switches the radio pFMS polls and configures; a new
 trunk interface (`VLAN_INTERFACE`) or field-control interface
 (`FIELD_CONTROL_INTERFACE`) rebuilds the field network (src/trunkInterface.ts), which drops every robot's network for a moment, so
 during a match it waits for the match to end.
+
+**Changing a setting from the shell.** There is no CLI for settings, and the
+web UI needs an admin login. Without one, edit the file on the host: back it
+up first (`setup-config.json.bak-YYYYMMDD-HHMMSS`), change the one key under
+`settings`, check the diff, and reload straight away. pFMS writes the file
+only when a setting is changed through the app, so the edit survives as long
+as nobody changes a setting before the reload. `./update.sh` skips the reload
+when the backend already runs the current commit, so use `./update.sh force`,
+which also skips the wait for a live match: check that `/health` shows the
+field idle and nothing e-stopped first.
 
 Note that pFMS configures the host's networking itself — it brings the trunk
 interface up and assigns the field-control address (to the trunk, or to the

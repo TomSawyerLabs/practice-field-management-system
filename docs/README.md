@@ -22,6 +22,7 @@ start. These guides go deeper:
 | [network.md](network.md)                 | Network architecture, VLANs, routing, DNAT, device discovery, mDNS                          |
 | [robot-tester.md](robot-tester.md)       | The `/test` CSA diagnostic tool, radio programming, firmware updates                        |
 | [internals.md](internals.md)             | Startup sequence, configuration flow, graceful reload, telemetry, dry-run mode              |
+| [troubleshooting.md](troubleshooting.md) | Investigating field incidents: which logs and captures to trust, common misreadings         |
 
 ## Design Documents
 
