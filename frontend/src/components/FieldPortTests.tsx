@@ -26,7 +26,12 @@ const CHOICES = {
   flexWrap: 'wrap',
   gap: 1,
   mb: 1.5,
-  '& .MuiToggleButtonGroup-grouped': { m: 0, border: 1, borderColor: 'divider', borderRadius: 1 },
+  '& .MuiToggleButtonGroup-grouped, & .MuiToggleButtonGroup-grouped.Mui-disabled': {
+    m: 0,
+    border: 1,
+    borderColor: 'divider',
+    borderRadius: 1,
+  },
 };
 
 /**
