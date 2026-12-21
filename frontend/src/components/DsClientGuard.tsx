@@ -70,7 +70,7 @@ export function DsClientBlock({ station, roleNoun }: { station: StationName; rol
 
 /**
  * For the staff pages that are still useful to look at on a Driver Station
- * (`/csa`, `/test`, `/overview`): a warning instead of a block, because the
+ * (`/csa`, `/test`): a warning instead of a block, because the
  * server refuses their actions from this device. Stops aren't refused.
  */
 export function DsClientNotice() {

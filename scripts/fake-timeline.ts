@@ -1,7 +1,7 @@
 /**
  * Fake backend for eyeballing the timeline chart: the team page's Radio tab
  * (`bun scripts/fake-timeline.ts`, then vite, then open /1967-Elsa#radio),
- * the station cards on /overview, and the battery cards on /scores.
+ * and the battery cards on /scores.
  * Serves /ws on :3000 (or $PORT) — the vite dev proxy target. No radio, no
  * robots: everything is made up here.
  *

@@ -107,9 +107,6 @@ function stationRoutes(): Plugin {
         ) {
           req.url = '/scores.html';
         }
-        if (url === '/overview') {
-          req.url = '/overview.html';
-        }
         if (url === '/usage') {
           req.url = '/usage.html';
         }
@@ -222,7 +219,6 @@ export default defineConfig({
         scores: 'scores.html',
         match: 'match.html',
         staff: 'staff.html',
-        overview: 'overview.html',
         usage: 'usage.html',
         timelapse: 'timelapse.html',
         recordings: 'recordings.html',

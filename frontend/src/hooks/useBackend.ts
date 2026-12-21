@@ -104,10 +104,8 @@ import {
   WifiTestJoin,
   isExternalAccessState,
   isExternalAccessTokenCreated,
-  isStationTestState,
   ExternalAccessState,
   ExternalAccessTokenCreated,
-  StationTestState,
   CastReceiverList,
   CastReceiverRegister,
   CastReceiverSwap,
@@ -1141,11 +1139,6 @@ function receiveMessage(detail: Message) {
     return;
   }
 
-  if (isStationTestState(detail)) {
-    handleStationTestState(detail);
-    return;
-  }
-
   if (isFirmwareUpdateProgress(detail)) {
     handleFirmwareProgress(detail);
     return;
@@ -1862,68 +1855,6 @@ export function useMdnsActivity(): MdnsActivity | null {
   return state;
 }
 
-// ── Per-station slices ──────────────────────────────────────────────
-
-/** This station's radio status, or undefined while the radio says nothing about it. */
-export function useStationRadioStatus(station: StationName) {
-  return useStateSlice(
-    'update',
-    () => history[history.length - 1] as StatusEntry | undefined,
-    entry => entry?.radioUpdate?.stationStatuses[station],
-  );
-}
-
-/** This station's drive session and blocked DS IPs. */
-export function useStationDriveSession(station: StationName) {
-  return useStateSlice(
-    'driveSessionState',
-    () => currentDriveSessionState,
-    state => ({ session: state?.sessions?.[station], blocked: state?.blockedDs?.[station] }),
-  );
-}
-
-export function useStationNetworkStats(station: StationName) {
-  return useStateSlice(
-    'networkStats',
-    () => currentNetworkStats,
-    state => state?.stations[station],
-  );
-}
-
-export function useStationSubnetScan(station: StationName) {
-  return useStateSlice(
-    'subnetScan',
-    () => currentSubnetScan,
-    state => state?.stations[station],
-  );
-}
-
-/** The change waiting for this station: undefined if none, null to release it. */
-export function useStationStagedChange(station: StationName): StagedStationChange | null | undefined {
-  return useStateSlice(
-    'pendingCommitState',
-    () => currentStagedChanges,
-    staged => staged[station],
-  );
-}
-
-export function useStationLastLinked(station: StationName): number | undefined {
-  return useStateSlice(
-    'lastLinkedState',
-    () => currentLastLinked,
-    timestamps => timestamps[station],
-  );
-}
-
-/** This browser's IP as the server sees it. */
-export function useYourIp(): string | undefined {
-  return useStateSlice(
-    'routePreferenceState',
-    () => currentRoutePreferenceState,
-    state => state?.yourIp,
-  );
-}
-
 /** The resolved name for one guest-network IP, or null. */
 export function useHostnameFor(ip: string | undefined): string | null {
   return useStateSlice(
@@ -2274,72 +2205,6 @@ export function useRobotTestState(): RobotTestState | null {
   }, []);
 
   return state;
-}
-
-// ── Station Test Port Mode State ─────────────────────────────────────
-
-const currentStationTestStates = new Map<StationName, StationTestState>();
-
-/** A stopped session is signaled by phase 'disabled' with zeroed port fields. */
-function isStationTestStopped(state: StationTestState): boolean {
-  return state.testState.phase === 'disabled' && state.portVlanId === 0;
-}
-
-function handleStationTestState(state: StationTestState) {
-  if (isStationTestStopped(state)) {
-    currentStationTestStates.delete(state.station);
-  } else {
-    currentStationTestStates.set(state.station, state);
-  }
-  events.dispatchEvent(new CustomEvent('stationTestState', { detail: state }));
-}
-
-/** Get the test port mode state for a specific station. */
-export function useStationTestState(station: StationName): StationTestState | null {
-  const [state, setState] = useState<StationTestState | null>(currentStationTestStates.get(station) ?? null);
-
-  useEffect(() => {
-    setState(currentStationTestStates.get(station) ?? null);
-    const handler = (e: Event) => {
-      const detail = (e as CustomEvent<StationTestState>).detail;
-      if (detail.station === station) {
-        setState(isStationTestStopped(detail) ? null : detail);
-      }
-    };
-    events.addEventListener('stationTestState', handler);
-    return () => events.removeEventListener('stationTestState', handler);
-  }, [station]);
-
-  return state;
-}
-
-export function sendStationTestModeRequest(station: StationName, portVlanId: number) {
-  ws?.send(JSON.stringify({ type: 'stationTestModeRequest', station, portVlanId }));
-}
-
-export function sendStationTestModeStop(station: StationName) {
-  ws?.send(JSON.stringify({ type: 'stationTestModeStop', station }));
-}
-
-export function sendStationRadioConfigureRequest(
-  station: StationName,
-  teamNumber: number,
-  wpaKey6: string,
-  wpaKey24?: string,
-  ssidSuffix?: string,
-) {
-  ws?.send(
-    JSON.stringify({ type: 'stationRadioConfigureRequest', station, teamNumber, wpaKey6, wpaKey24, ssidSuffix }),
-  );
-}
-
-export function sendStationFirmwareUpdateRequest(
-  station: StationName,
-  wpaKey?: string,
-  wpaKey24?: string,
-  skipReconfigure?: boolean,
-) {
-  ws?.send(JSON.stringify({ type: 'stationFirmwareUpdateRequest', station, wpaKey, wpaKey24, skipReconfigure }));
 }
 
 // ── Firmware Update Progress ─────────────────────────────────────────

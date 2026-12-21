@@ -515,8 +515,7 @@ export function AStopPopout({ station }: { station: StationName }) {
 
   // Play match audio for the driver, unless muted. Scoped to the open pop-out
   // window serving THIS station so it's the station's only audio source
-  // (station pages don't mount MatchAudioBridge) and never echoes on overview
-  // pages that render an AStopPopout per station.
+  // (station pages don't mount MatchAudioBridge).
   const audioEnabled = isOpen && !muted && lastState?.station === station;
   useMatchAudio(matchState?.phase, matchState?.endReason, matchState?.matchId, audioEnabled, matchState?.resumeAt);
   usePeriodCues(matchState, audioEnabled);

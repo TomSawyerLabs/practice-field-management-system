@@ -72,13 +72,7 @@ interface Props {
   name: string;
   /** The team's other robot on the field, to lay over this one. */
   other?: { station: StationName; name: string } | null;
-  /** Just the chart, with a fixed set of lanes: for a card that shows one
-   *  among several (the overview). No controls; it still looks back and zooms. */
-  compact?: boolean;
 }
-
-/** What a compact chart shows. */
-const COMPACT_LANES: readonly string[] = ['wifi', 'comms', 'robot', 'battery', 'signal', 'bandwidth'];
 
 /**
  * The live timeline of one robot: its Wi-Fi link, comms and state as bands,
@@ -86,7 +80,7 @@ const COMPACT_LANES: readonly string[] = ['wifi', 'comms', 'robot', 'battery', '
  * all on one time axis. Drag to look back, pinch or Ctrl+scroll to zoom,
  * point (or tap) for the readings at a moment.
  */
-export function TimelineChart({ station, name, other = null, compact = false }: Props) {
+export function TimelineChart({ station, name, other = null }: Props) {
   const theme = useTheme();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -118,8 +112,7 @@ export function TimelineChart({ station, name, other = null, compact = false }: 
 
   useEffect(startLiveTimeline, []);
 
-  const shown = compact ? COMPACT_LANES : laneIds;
-  const lanes = useMemo(() => LANES.filter(l => shown.includes(l.id)), [shown]);
+  const lanes = useMemo(() => LANES.filter(l => laneIds.includes(l.id)), [laneIds]);
   const compare = other && showOther ? other : null;
   const layout = useMemo(() => layoutLanes(lanes, !!compare), [lanes, compare]);
   const palette = useMemo(() => paletteFor(theme.palette.mode, surface), [theme.palette.mode, surface]);
@@ -421,7 +414,7 @@ export function TimelineChart({ station, name, other = null, compact = false }: 
 
   return (
     <Box>
-      {!compact && controls}
+      {controls}
       <Box ref={wrapRef} sx={{ width: '100%' }}>
         <canvas
           ref={canvasRef}
@@ -446,11 +439,9 @@ export function TimelineChart({ station, name, other = null, compact = false }: 
           }}
         />
       </Box>
-      {!compact && (
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-          Drag sideways to look back, pinch or Ctrl+scroll to zoom, point or tap for the readings at a moment.
-        </Typography>
-      )}
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+        Drag sideways to look back, pinch or Ctrl+scroll to zoom, point or tap for the readings at a moment.
+      </Typography>
     </Box>
   );
 }

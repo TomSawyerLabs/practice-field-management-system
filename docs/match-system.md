@@ -129,9 +129,9 @@ itself. A laptop wired to the field for its DS but browsing over guest Wi-Fi
 has a different address on each interface, so a device with the same
 **hostname** as a connected DS is treated the same way, except that teams do
 share names like DRIVERSTATION: the notice then offers **This isn't a Driver
-Station**, which lasts as long as that browser tab. `/csa`, `/test` and
-`/overview` show a warning rather than a block, since they are still useful
-to look at, and their staff actions are refused the same way.
+Station**, which lasts as long as that browser tab. `/csa` and `/test` show a
+warning rather than a block, since they are still useful to look at, and
+their staff actions are refused the same way.
 
 Team pages are unaffected, a logged-in admin overrides the check, and
 anything that stops robots (Stop match, abort countdown, pause, disable,
