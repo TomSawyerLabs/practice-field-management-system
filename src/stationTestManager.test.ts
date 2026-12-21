@@ -76,6 +76,24 @@ describe('StationTestManager progress', () => {
     for (const spy of spies) spy.mockRestore();
   });
 
+  test('a port already testing one robot is refused to another, then freed', async () => {
+    await expect(manager.startTestMode('slot3', 101)).rejects.toThrow('Port A is already testing another robot');
+    expect(manager.getState('slot1')?.portVlanId).toBe(101);
+
+    await manager.stopTestMode('slot1');
+    await manager.startTestMode('slot3', 101);
+    expect(manager.getState('slot3')?.portVlanId).toBe(101);
+  });
+
+  test('a port connected to a station is refused', async () => {
+    await manager.stopTestMode('slot1');
+    const state = portBridge.getState();
+    spies.push(spyOn(portBridge, 'getState').mockReturnValue({ ...state, activeBridges: { 101: 'slot4' } }));
+
+    await expect(manager.startTestMode('slot1', 101)).rejects.toThrow('Port A is connected to slot4');
+    expect(manager.getState('slot1')).toBeNull();
+  });
+
   test('a step reaches only its own station, in its state', () => {
     manager.configureRadio('slot1', 1234, 'k').catch(() => {});
     sendRadioStep(running!, { step: 'sending', message: 'Sending...', progress: 10 });

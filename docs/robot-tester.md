@@ -464,19 +464,28 @@ When the radio firmware check fails, the tester can update firmware in-place.
 5. **Reconfigure** — Re-apply team configuration (unless "skip reconfigure" was checked)
 6. **Verify** — Confirm radio comes back with correct firmware and config
 
-## Test Port Mode On A Station
+## Testing On A Field Port
 
-A station's test port mode runs the same tester on one of the field ports and
-shows it inline on the station card. When the **Radio Firmware** check fails,
-the panel offers **Update Firmware**, with the same dialog as `/test`; a
-passphrase left blank comes from the station's config. A radio configure or
-firmware update started there shows each step in that panel. The step travels inside the
-`stationTestState` message (`progress`), so a browser that opens mid-update
-sees it, and it does not appear on `/test`, whose bars follow only the
-dedicated test interface. A finished step stays up until the network has
-settled; an error stays until the next attempt or until test port mode exits.
-Each step counts as activity, so the 5-minute auto-exit can't end a session
-during an update.
+With `FIELD_PORTS` set, `/test` can also run the tester on one of the field's
+own ports. Under **Test on a field port**, pick the port the robot is plugged
+into and its team, then press **Start test**. The port is cut off from the
+field while the test runs, and a port a team is using can't be picked. Several
+ports can test at once, and this works without a dedicated test port
+(`TEST_INTERFACE`).
+
+Picking the team compares the radio's passphrases with that team's settings on
+the field, and **Fix** writes the right ones. **Not on the field** skips that
+comparison.
+
+When the **Radio Firmware** check fails, the panel offers **Update Firmware**;
+a passphrase left blank comes from the team's settings on the field. A radio
+configure or firmware update started there shows each step in that panel. The
+step travels inside the `stationTestState` message (`progress`), so a browser
+that opens mid-update sees it, and it stays out of the bars for the dedicated
+test port. A finished step stays up until the network has settled; an error
+stays until the next attempt or until the test is stopped. A test stops by
+itself after 5 minutes without activity. Each step counts as activity, so that
+can't end a test during an update.
 
 ## WebSocket Messages
 

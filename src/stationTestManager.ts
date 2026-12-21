@@ -67,13 +67,23 @@ export class StationTestManager {
     const portState = this.portBridgeManager.getState();
     const portConfig = portState.ports.find(p => p.vlanId === portVlanId);
     if (!portConfig) throw new Error(`Unknown port VLAN ID: ${portVlanId}`);
+    // Pages don't offer a port that is taken, but two can ask at once.
+    const holder = portState.activeBridges[portVlanId];
+    if (holder) throw new Error(`${portConfig.name} is connected to ${holder}`);
+    if (this.isTestModePort(portVlanId)) throw new Error(`${portConfig.name} is already testing another robot`);
 
     // Create the port's VLAN sub-interface as an isolated interface (NOT bridged
     // to the station's br-slotN). The robot plugged into this port is the only
     // device on this L2 segment — same isolation as the dedicated test interface.
     appInfo(`StationTestManager: starting test mode for ${station} on ${portConfig.name} (VLAN ${portVlanId})`);
-    const portIface = await this.portBridgeManager.createStandalonePort(portVlanId);
     this.testModePorts.add(portVlanId);
+    let portIface: string;
+    try {
+      portIface = await this.portBridgeManager.createStandalonePort(portVlanId);
+    } catch (err) {
+      this.testModePorts.delete(portVlanId);
+      throw err;
+    }
 
     const now = Date.now();
     const monitor = new RobotTestMonitor(

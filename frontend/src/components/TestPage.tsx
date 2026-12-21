@@ -29,6 +29,7 @@ import {
 } from '../hooks/useBackend';
 import { DsClientNotice } from './DsClientGuard';
 import { OperatorBar, OperatorOnly } from './OperatorAccess';
+import { FieldPortTests } from './FieldPortTests';
 import { FirmwareUpdateDialog } from './FirmwareUpdateDialog';
 import { StatusIcon } from './TeamChecksPanel';
 import {
@@ -146,13 +147,16 @@ export function TestPage() {
   if (!state || state.phase === 'disabled') {
     return (
       <Container maxWidth="sm" sx={{ py: 4 }}>
+        <DsClientNotice />
+        <OperatorBar />
         <Typography variant="h4" gutterBottom>
           Robot Network Tester
         </Typography>
+        <FieldPortTests />
         <Alert severity="info">
           <Typography variant="body2">
-            The robot network tester is not configured. Set the <code>TEST_INTERFACE</code> environment variable to a
-            dedicated network interface (e.g., <code>eth1</code>) and restart the backend.
+            There is no dedicated test port. To add one, set <code>TEST_INTERFACE</code> to a network interface (such as{' '}
+            <code>eth1</code>) and restart the backend.
           </Typography>
         </Alert>
       </Container>
@@ -419,6 +423,8 @@ export function TestPage() {
           <RadioConfigureSection teamNumber={state.teamNumber} />
         </OperatorOnly>
       )}
+
+      <FieldPortTests divider />
 
       <FirmwareStatus />
     </Container>

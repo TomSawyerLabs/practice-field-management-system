@@ -24,6 +24,8 @@ export class PortBridgeManager {
    *  station pages sending the same request) must not run the ip commands
    *  twice in parallel. */
   private readonly busy = new Set<number>();
+  /** Ports a robot is being tested on, cut off from every station. */
+  private readonly standalone = new Set<number>();
   private onChange: (() => void) | null = null;
 
   constructor(net: NetworkBackend, physicalInterface: string | undefined, portConfigs: PortConfig[]) {
@@ -82,6 +84,8 @@ export class PortBridgeManager {
     if (!port) {
       throw new Error(`Unknown port VLAN ID: ${portVlanId}`);
     }
+
+    if (this.standalone.has(portVlanId)) throw new Error(`${port.name} is testing a robot`);
 
     // If this port is already bridged somewhere, unbind it first
     const existingStation = this.activeBridges.get(portVlanId);
@@ -203,11 +207,13 @@ export class PortBridgeManager {
     appInfo(`Creating standalone port interface ${portIf} (VLAN ${portVlanId}) for test mode`);
     await this.net.createVlan({ parent: this.trunk(), vlanId: portVlanId, name: portIf });
     await this.net.setInterfaceUp(portIf);
+    this.standalone.add(portVlanId);
     return portIf;
   }
 
   /** Delete a standalone port interface (cleanup after test mode). */
   async deleteStandalonePort(portVlanId: number): Promise<void> {
+    this.standalone.delete(portVlanId);
     const portIf = this.portIfName(portVlanId);
     try {
       await this.net.setInterfaceDown(portIf);
