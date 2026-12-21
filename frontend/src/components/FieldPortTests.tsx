@@ -21,6 +21,14 @@ import { OperatorOnly } from './OperatorAccess';
 
 const NOT_ON_FIELD = 'Not on the field';
 
+/** Separate buttons, since joined ones lose a border where the row wraps. */
+const CHOICES = {
+  flexWrap: 'wrap',
+  gap: 1,
+  mb: 1.5,
+  '& .MuiToggleButtonGroup-grouped': { m: 0, border: 1, borderColor: 'divider', borderRadius: 1 },
+};
+
 /**
  * Tests a robot plugged into one of the field's own ports. The station only
  * says whose settings the radio is compared with, so a robot that isn't on the
@@ -122,7 +130,7 @@ function StartTest({
         aria-labelledby="field-port-label"
         value={port?.vlanId ?? null}
         onChange={(_, value: number | null) => value !== null && setPickedPort(value)}
-        sx={{ flexWrap: 'wrap', mb: 1.5 }}
+        sx={CHOICES}
       >
         {choices.map(p => (
           <ToggleButton key={p.vlanId} value={p.vlanId} disabled={!!p.usedBy} sx={{ textTransform: 'none', px: 2 }}>
@@ -140,7 +148,7 @@ function StartTest({
         aria-labelledby="field-port-team-label"
         value={robot?.station ?? null}
         onChange={(_, value: StationName | null) => value !== null && setPickedRobot(value)}
-        sx={{ flexWrap: 'wrap', mb: 1.5 }}
+        sx={CHOICES}
       >
         {robots.map(r => (
           <ToggleButton key={r.station} value={r.station} sx={{ textTransform: 'none', px: 2 }}>
