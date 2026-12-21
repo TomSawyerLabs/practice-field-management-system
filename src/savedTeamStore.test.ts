@@ -14,9 +14,11 @@ const paths = () => {
 const fresh = () => new SavedTeamStore(...paths());
 
 describe("a team's passphrases", () => {
-  test("its robots' own first, then every one it has used, newest first, distinct", () => {
+  test("its robots' own first, then every one it has used, newest first, distinct", async () => {
     const store = fresh();
     for (const key of ['key00001', 'key00002', 'key00003', 'key00002', 'key00004']) store.saveTeam('1234-Comp', key);
+    // The most recently used robot comes first, and two saves can share a millisecond
+    await Bun.sleep(2);
     store.saveTeam('1234', 'robotkey');
     store.saveTeam('12345', 'otherteam');
     expect(store.keysForTeam(1234)).toEqual(['robotkey', 'key00004', 'key00002', 'key00003', 'key00001']);
