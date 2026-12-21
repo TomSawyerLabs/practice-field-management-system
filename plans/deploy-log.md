@@ -35,16 +35,16 @@ and nothing is lost between threads.
 
 ## Deployed
 
-| What                   | State                                                                                                                                                      |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Running on steamboat   | `c3d0436` (52 commits incl. Network page cameras, lookup log, robot code line), 1:03 PM PST (21:03Z) 2026-11-20, user's "deploy" from the Web-links thread |
-| `origin/master`        | `c3d0436`                                                                                                                                                  |
-| Last published release | `build-20261031-0000-8a2dd38`                                                                                                                              |
-| Addon                  | `mdns-socket-v0.3.0` (pinned TCP), published 1:02 PM PST (21:02Z) 2026-11-20; steamboat fetched 0.3.0                                                      |
-| Release workflow       | Passed on `8a2dd38`                                                                                                                                        |
-| Checked after deploy   | Health, bundle, journal, NAT rules and on-site `/ws` data, listed below                                                                                    |
+| What                   | State                                                                                                 |
+| ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| Running on steamboat   | `9eefbed`, 1:12 AM PST (09:12Z) 2026-12-21, user's yes in the front door tablet thread                |
+| `origin/master`        | `9eefbed`                                                                                             |
+| Last published release | `build-20261220-2219-9eefbed`                                                                         |
+| Addon                  | `mdns-socket-v0.3.0` (pinned TCP), published 1:02 PM PST (21:02Z) 2026-11-20; steamboat fetched 0.3.0 |
+| Release workflow       | Passed on `9eefbed`                                                                                   |
+| Checked after deploy   | Health, bundle, journal and page status codes; see the `9eefbed` entry below                          |
 
-Before the deploy, at 1:08 PM PDT (20:08Z): phase idle, no team on any slot, no DS, no
+`8a2dd38` (2026-10-31). Before the deploy, at 1:08 PM PDT (20:08Z): phase idle, no team on any slot, no DS, no
 pending radio commit, all six `eStop` false, no `fieldEStop`, no bookings. The admin
 file is copied to `admin-auth.json.bak-before-scrypt-20261031` beside the original on
 steamboat, `0600`, identical to the original at the time. It's the only way back from
@@ -107,6 +107,18 @@ Nov 21). No crate change. Deploy announcement posted (6 changes, `c3d0436` →
 the journal, `/camera-feed` serves the scores page (200). Brings the main
 display camera toggle and the livestream feed. Not seen yet: either one with a
 real camera.
+
+`9eefbed`: pushed by sha and deployed 2026-12-21 1:12 AM PST (09:12Z), asked for by
+[Front Door Tablet Home Assistant App](t3-thread://v2/ab3781d7-a1dd-4bbb-b3e9-6331e19b7569/5ade186f-d665-4820-b2ae-3fa4c5884f9f).
+The user's "1. yes" there named this push and deploy, and was read in that thread
+before acting on it. Before: typecheck, 1586 tests and the frontend build passed on
+that commit; phase idle, no team, no DS, no e-stop, no pending radio commit, no
+bookings Dec 21–22. After: `/health` `9eefbed`, `eStopped:false`; served bundle
+`9eefbed`; no errors in the journal; from the LAN `/line`, `/line?kiosk`, `/queue`
+and `/test` answer 200 and `/overview` 404. Brings the `/line` match queue page and
+removes `/overview`. `/overview` had the only buttons for a station's test port, so
+until that thread's follow-up on `/test` ships there's no page to pick one. Not seen
+yet: `/line` in a browser or on the tablet, and a team joining.
 
 ## On local master only
 
