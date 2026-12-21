@@ -37,12 +37,12 @@ and nothing is lost between threads.
 
 | What                   | State                                                                                                 |
 | ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| Running on steamboat   | `9eefbed`, 1:12 AM PST (09:12Z) 2026-12-21, user's yes in the front door tablet thread                |
-| `origin/master`        | `9eefbed`                                                                                             |
-| Last published release | `build-20261220-2219-9eefbed`                                                                         |
+| Running on steamboat   | `7ba9b79`, 1:36 AM PST (09:36Z) 2026-12-21, user's yes in the front door tablet thread                |
+| `origin/master`        | `7ba9b79`                                                                                             |
+| Last published release | `build-20261221-0128-7ba9b79`                                                                         |
 | Addon                  | `mdns-socket-v0.3.0` (pinned TCP), published 1:02 PM PST (21:02Z) 2026-11-20; steamboat fetched 0.3.0 |
-| Release workflow       | Passed on `9eefbed`                                                                                   |
-| Checked after deploy   | Health, bundle, journal and page status codes; see the `9eefbed` entry below                          |
+| Release workflow       | Passed on `7ba9b79`                                                                                   |
+| Checked after deploy   | Health, bundle, journal and page status codes; see the `7ba9b79` entry below                          |
 
 `8a2dd38` (2026-10-31). Before the deploy, at 1:08 PM PDT (20:08Z): phase idle, no team on any slot, no DS, no
 pending radio commit, all six `eStop` false, no `fieldEStop`, no bookings. The admin
@@ -116,9 +116,17 @@ that commit; phase idle, no team, no DS, no e-stop, no pending radio commit, no
 bookings Dec 21–22. After: `/health` `9eefbed`, `eStopped:false`; served bundle
 `9eefbed`; no errors in the journal; from the LAN `/line`, `/line?kiosk`, `/queue`
 and `/test` answer 200 and `/overview` 404. Brings the `/line` match queue page and
-removes `/overview`. `/overview` had the only buttons for a station's test port, so
-until that thread's follow-up on `/test` ships there's no page to pick one. Not seen
+removes `/overview`. Not seen
 yet: `/line` in a browser or on the tablet, and a team joining.
+
+`7ba9b79`: pushed by sha and deployed 2026-12-21 1:36 AM PST (09:36Z), from the same
+thread, on the user's "yes" there at 1:33 AM PST (09:33Z), read before acting. Before:
+typecheck, 1589 tests and the frontend build passed on that commit; field empty and
+idle, no bookings. After: `/health` `7ba9b79`, `eStopped:false`; served bundle
+`7ba9b79`; no errors in the journal; `/test` 200. Brings back picking a field port to
+test, now on `/test`. `http://pfms.tsl/line` now answers 301 to
+`https://pfms.tomsawyerlabs.com/line` (200): that's the Caddy change, ops `6d503f7f`,
+not this deploy. Not seen yet: a field port test with a real robot.
 
 ## On local master only
 
