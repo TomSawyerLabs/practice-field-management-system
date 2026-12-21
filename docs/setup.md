@@ -254,6 +254,10 @@ uses it before the visitor has a cookie. The backend does its own check, and
 a connection from outside can't send field commands until it has a credential.
 See [From the internet](support.md#from-the-internet).
 
+To let teams open [the match queue](match-system.md#the-teams-page) from
+outside, exempt `/line` too. Until staff turn on **Teams can open the queue
+over the internet**, the page only says to join the field Wi-Fi.
+
 Some traps worth knowing before you change any of this:
 
 - **Don't trust the `Host` header to mean "internal."** The IPv4

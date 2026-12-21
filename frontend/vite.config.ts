@@ -81,6 +81,10 @@ function stationRoutes(): Plugin {
         if (url === '/queue') {
           req.url = '/queue.html';
         }
+        // The match line, for teams → line.html
+        if (url === '/line') {
+          req.url = '/line.html';
+        }
         if (url === '/route') {
           req.url = '/route.html';
         }
@@ -213,6 +217,7 @@ export default defineConfig({
         network: 'network.html',
         csa: 'csa.html',
         queue: 'queue.html',
+        line: 'line.html',
         route: 'route.html',
         login: 'login.html',
         test: 'test.html',

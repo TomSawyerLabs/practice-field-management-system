@@ -5589,9 +5589,24 @@ export type QueueEntry = {
 /** A team waiting in the fill line, in the order they asked. */
 export type LineEntry = { team: number; joinedAt: number; alliance?: Alliance };
 
+/** Who may add a team to the line or take one off it:
+ *  - `anyone`: whoever has a page open, for any team;
+ *  - `team`: a team with a password must be logged in; one without is open;
+ *  - `staff`: only whoever runs the queue. */
+export type LineAccess = 'anyone' | 'team' | 'staff';
+export const LINE_ACCESS: readonly LineAccess[] = ['anyone', 'team', 'staff'];
+
+export function isLineAccess(v: unknown): v is LineAccess {
+  return LINE_ACCESS.includes(v as LineAccess);
+}
+
 export type QueueSettings = {
-  /** Teams may join the line from their own page. */
+  /** Teams may join the line from /line or their own page. */
   lineOpen: boolean;
+  lineAccess: LineAccess;
+  /** Show the queue to phones that aren't on the field network, and let them
+   *  join the line. Off: the queue stays on site. */
+  online: boolean;
   /** Default shape when forming a match from the line. */
   shape: QueueShape;
   /** Minutes a team on deck gets before it counts as a no-show; null = never. */
@@ -5617,9 +5632,9 @@ export function isQueueState(msg: unknown): msg is QueueState {
   return (msg as QueueState).type === 'queueState';
 }
 
-/** Sent instead of the queue to a /scores page that is not on the field
- *  network (the internet, or another site's page): the queue stays on site,
- *  and the queue view says so rather than waiting for it. */
+/** Sent instead of the queue to a page that is not on the field network (the
+ *  internet, or another site's page) unless the queue is `online`, so the page
+ *  can say so rather than wait for it. */
 export interface QueueOffSite {
   type: 'queueOffSite';
 }
@@ -5629,11 +5644,44 @@ export function isQueueOffSite(msg: unknown): msg is QueueOffSite {
   return (msg as QueueOffSite).type === 'queueOffSite';
 }
 
+/** The Wi-Fi a team's phone can join, for the QR code on the tablet by the
+ *  door. Sent to pages on the field network only. */
+export interface GuestWifi {
+  ssid: string;
+  /** Empty for an open network. */
+  password: string;
+}
+
+export interface GuestWifiState {
+  type: 'guestWifiState';
+  wifi: GuestWifi | null;
+}
+
+export function isGuestWifiState(msg: unknown): msg is GuestWifiState {
+  if (typeof msg !== 'object' || !msg) return false;
+  return (msg as GuestWifiState).type === 'guestWifiState';
+}
+
+export function isGuestWifi(v: unknown): v is GuestWifi {
+  if (typeof v !== 'object' || !v) return false;
+  const w = v as GuestWifi;
+  // 802.11: a name is 1-32 bytes, a passphrase 8-63 characters
+  return (
+    typeof w.ssid === 'string' &&
+    w.ssid.length > 0 &&
+    new TextEncoder().encode(w.ssid).length <= 32 &&
+    typeof w.password === 'string' &&
+    (w.password === '' || (w.password.length >= 8 && w.password.length <= 63))
+  );
+}
+
+/** FRC team numbers have at most five digits. */
+export const MAX_TEAM_NUMBER = 99_999;
 const isTeamNumber = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v > 0;
 const isTeamList = (v: unknown): v is number[] => Array.isArray(v) && v.length <= 3 && v.every(isTeamNumber);
 
-/** A team joins the fill line from its page (unauthenticated, like the
- *  rest of the team page). */
+/** A team joins the fill line from /line or its own page. Who may is
+ *  `QueueSettings.lineAccess`. */
 export type QueueJoinLine = { type: 'queueJoinLine'; team: number; alliance?: Alliance };
 export type QueueLeaveLine = { type: 'queueLeaveLine'; team: number };
 
@@ -5643,6 +5691,7 @@ export function isQueueJoinLine(msg: unknown): msg is QueueJoinLine {
   return (
     m.type === 'queueJoinLine' &&
     isTeamNumber(m.team) &&
+    m.team <= MAX_TEAM_NUMBER &&
     (m.alliance === undefined || m.alliance === 'red' || m.alliance === 'blue')
   );
 }
@@ -5663,6 +5712,7 @@ export type QueueAdmin =
   | { type: 'queueRequeue'; id: string }
   | { type: 'queueForm'; shape?: QueueShape; allowShort?: boolean }
   | { type: 'queueSettings'; settings: Partial<QueueSettings> }
+  | { type: 'queueGuestWifi'; wifi: GuestWifi | null }
   | { type: 'queueLineRemove'; team: number }
   | { type: 'queueLineMove'; team: number; index: number }
   | { type: 'queueReplaceTeam'; id: string; team: number }
@@ -5712,6 +5762,8 @@ export function isQueueAdmin(msg: unknown): msg is QueueAdmin {
       const s = m.settings;
       return (
         (s.lineOpen === undefined || typeof s.lineOpen === 'boolean') &&
+        (s.lineAccess === undefined || isLineAccess(s.lineAccess)) &&
+        (s.online === undefined || typeof s.online === 'boolean') &&
         (s.shape === undefined || isQueueShape(s.shape)) &&
         (s.noShowMinutes === undefined ||
           s.noShowMinutes === null ||
@@ -5719,6 +5771,8 @@ export function isQueueAdmin(msg: unknown): msg is QueueAdmin {
         (s.allowShort === undefined || typeof s.allowShort === 'boolean')
       );
     }
+    case 'queueGuestWifi':
+      return m.wifi === null || isGuestWifi(m.wifi);
     case 'queueLineRemove':
       return isTeamNumber(m.team);
     case 'queueLineMove':

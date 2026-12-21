@@ -1,7 +1,16 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import type { Alliance, LineEntry, MatchState, QueueEntry, QueueSettings, QueueShape, QueueState } from './types.js';
-import { isQueueShape } from './types.js';
+import type {
+  Alliance,
+  GuestWifi,
+  LineEntry,
+  MatchState,
+  QueueEntry,
+  QueueSettings,
+  QueueShape,
+  QueueState,
+} from './types.js';
+import { isGuestWifi, isLineAccess, isQueueShape } from './types.js';
 
 /**
  * The match queue: one ordered list of upcoming matches, fed by a pre-made
@@ -17,6 +26,8 @@ import { isQueueShape } from './types.js';
 // runs /queue opens it, so a day with no queue manager gathers no line.
 const DEFAULT_SETTINGS: QueueSettings = {
   lineOpen: false,
+  lineAccess: 'anyone',
+  online: false,
   shape: { red: 3, blue: 3 },
   noShowMinutes: null,
   allowShort: true,
@@ -48,6 +59,7 @@ export class MatchQueue {
   private entries: QueueEntry[] = [];
   private line: LineEntry[] = [];
   private settings: QueueSettings = { ...DEFAULT_SETTINGS, shape: { ...DEFAULT_SETTINGS.shape } };
+  private guestWifi: GuestWifi | null = null;
   private listeners: ((state: QueueState) => void)[] = [];
   private noShowTimer: ReturnType<typeof setTimeout> | null = null;
   private idleTimer: ReturnType<typeof setInterval> | null = null;
@@ -385,11 +397,23 @@ export class MatchQueue {
 
   updateSettings(patch: Partial<QueueSettings>): void {
     if (patch.lineOpen !== undefined) this.settings.lineOpen = patch.lineOpen;
+    if (patch.lineAccess !== undefined) this.settings.lineAccess = patch.lineAccess;
+    if (patch.online !== undefined) this.settings.online = patch.online;
     if (patch.shape && isQueueShape(patch.shape)) this.settings.shape = { ...patch.shape };
     if (patch.noShowMinutes !== undefined) this.settings.noShowMinutes = patch.noShowMinutes;
     if (patch.allowShort !== undefined) this.settings.allowShort = patch.allowShort;
     this.armNoShowClock();
     this.changed();
+  }
+
+  getGuestWifi(): GuestWifi | null {
+    return this.guestWifi;
+  }
+
+  /** Not part of the state, which can go to the internet. */
+  setGuestWifi(wifi: GuestWifi | null): void {
+    this.guestWifi = wifi && { ssid: wifi.ssid, password: wifi.password };
+    this.persist();
   }
 
   /**
@@ -475,6 +499,7 @@ export class MatchQueue {
       if (Array.isArray(raw.entries)) this.entries = raw.entries.filter(isEntry);
       if (Array.isArray(raw.line)) this.line = raw.line.filter(isLineEntry);
       if (raw.settings && typeof raw.settings === 'object') this.updateSettingsQuietly(raw.settings);
+      if (isGuestWifi(raw.guestWifi)) this.guestWifi = raw.guestWifi;
       // A match that was playing when we went down has either ended or been
       // abandoned; either way it is not coming back as "playing".
       for (const e of this.entries) if (e.status === 'playing') e.status = 'played';
@@ -486,6 +511,8 @@ export class MatchQueue {
 
   private updateSettingsQuietly(s: Partial<QueueSettings>): void {
     if (typeof s.lineOpen === 'boolean') this.settings.lineOpen = s.lineOpen;
+    if (isLineAccess(s.lineAccess)) this.settings.lineAccess = s.lineAccess;
+    if (typeof s.online === 'boolean') this.settings.online = s.online;
     if (isQueueShape(s.shape)) this.settings.shape = { ...s.shape };
     if (s.noShowMinutes === null || (typeof s.noShowMinutes === 'number' && s.noShowMinutes > 0)) {
       this.settings.noShowMinutes = s.noShowMinutes;
@@ -497,7 +524,11 @@ export class MatchQueue {
     try {
       writeFileSync(
         this.filePath,
-        JSON.stringify({ entries: this.entries, line: this.line, settings: this.settings }, null, 2),
+        JSON.stringify(
+          { entries: this.entries, line: this.line, settings: this.settings, guestWifi: this.guestWifi },
+          null,
+          2,
+        ),
       );
     } catch (err) {
       console.error('Failed to save the match queue:', err);

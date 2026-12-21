@@ -17,8 +17,11 @@ import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import CloseIcon from '@mui/icons-material/Close';
 import { TeamAvatar } from './TeamAvatar';
-import type { Alliance, QueueEntry, QueueShape } from '../../../src/types';
-import { useQueueState, sendQueueAdmin } from '../hooks/useBackend';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import type { Alliance, LineAccess, QueueEntry, QueueShape } from '../../../src/types';
+import { isGuestWifi } from '../../../src/types';
+import { sendQueueAdmin, sendQueueJoinLine, useGuestWifi, useQueueState } from '../hooks/useBackend';
 import { AllianceTeams, QueueNextUp, entryStatusLabel, formatQueueTime } from './QueueNextUp';
 import { generateSchedule, parseSchedule, type ScheduleMatch } from '../../../src/scheduleGenerator';
 
@@ -110,8 +113,48 @@ function SettingsCard() {
                 onChange={e => sendQueueAdmin({ type: 'queueSettings', settings: { lineOpen: e.target.checked } })}
               />
             }
-            label="Teams may join the line from their page"
+            label="The line is open"
           />
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography variant="body2" id="line-access">
+              Who can join or leave the line
+            </Typography>
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              value={s.lineAccess}
+              onChange={(_, lineAccess: LineAccess | null) =>
+                lineAccess && sendQueueAdmin({ type: 'queueSettings', settings: { lineAccess } })
+              }
+              aria-labelledby="line-access"
+            >
+              <ToggleButton value="anyone">Anyone</ToggleButton>
+              <ToggleButton value="team">Team logins</ToggleButton>
+              <ToggleButton value="staff">Staff only</ToggleButton>
+            </ToggleButtonGroup>
+          </Box>
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={s.online}
+                onChange={e => sendQueueAdmin({ type: 'queueSettings', settings: { online: e.target.checked } })}
+              />
+            }
+            label="Teams can open the queue over the internet"
+          />
+        </Box>
+        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 1 }}>
+          {s.lineAccess === 'anyone'
+            ? 'Anyone can add or remove any team.'
+            : s.lineAccess === 'team'
+              ? 'A team with a password must be logged in. Teams without one stay open to anyone.'
+              : 'Only field staff can change the line. Add teams above.'}{' '}
+          {s.online
+            ? 'Anyone with the link can open the queue. Match notes stay hidden.'
+            : 'The queue only shows on the field network.'}
+        </Typography>
+        <GuestWifiForm />
+        <Box sx={{ display: 'flex', gap: 3, flexWrap: 'wrap', alignItems: 'center', mt: 3 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Typography variant="body2">Default shape</Typography>
             <ShapePicker
@@ -136,7 +179,7 @@ function SettingsCard() {
             onChange={e => setNoShowText(e.target.value)}
             onBlur={commitNoShow}
             onKeyDown={e => e.key === 'Enter' && commitNoShow()}
-            sx={{ width: 160 }}
+            sx={{ width: 185 }}
           />
         </Box>
         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 1 }}>
@@ -145,6 +188,82 @@ function SettingsCard() {
         </Typography>
       </CardContent>
     </Card>
+  );
+}
+
+/** The network in the Wi-Fi QR code on the tablet by the door. */
+function GuestWifiForm() {
+  const wifi = useGuestWifi();
+  const [draft, setDraft] = useState<{ ssid: string; password: string } | null>(null);
+  const value = draft ?? wifi ?? { ssid: '', password: '' };
+  const save = (next: typeof value | null) => {
+    sendQueueAdmin({ type: 'queueGuestWifi', wifi: next });
+    setDraft(null);
+  };
+  return (
+    <Box
+      component="form"
+      onSubmit={e => {
+        e.preventDefault();
+        save(value);
+      }}
+      sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap', mt: 2 }}
+    >
+      <Typography variant="body2" sx={{ flexBasis: '100%' }}>
+        Guest Wi-Fi for the tablet&apos;s QR code
+      </Typography>
+      <TextField
+        size="small"
+        label="Name"
+        value={value.ssid}
+        onChange={e => setDraft({ ...value, ssid: e.target.value })}
+      />
+      <TextField
+        size="small"
+        label="Password"
+        placeholder="none"
+        autoComplete="off"
+        value={value.password}
+        onChange={e => setDraft({ ...value, password: e.target.value })}
+      />
+      <Button type="submit" size="small" variant="contained" disabled={!draft || !isGuestWifi(value)}>
+        Save
+      </Button>
+      {wifi && (
+        <Button size="small" onClick={() => save(null)}>
+          Remove
+        </Button>
+      )}
+    </Box>
+  );
+}
+
+/** Put a team in the line by hand. */
+function AddToLine() {
+  const [text, setText] = useState('');
+  const team = parseTeams(text)[0];
+  return (
+    <Box
+      component="form"
+      onSubmit={e => {
+        e.preventDefault();
+        if (team) sendQueueJoinLine(team);
+        setText('');
+      }}
+      sx={{ display: 'flex', gap: 1, alignItems: 'center', mb: 1.5 }}
+    >
+      <TextField
+        size="small"
+        label="Team"
+        value={text}
+        onChange={e => setText(e.target.value.replace(/[^0-9]/g, '').slice(0, 5))}
+        slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+        sx={{ width: 110 }}
+      />
+      <Button type="submit" size="small" variant="outlined" disabled={!team}>
+        Add to the line
+      </Button>
+    </Box>
   );
 }
 
@@ -224,6 +343,7 @@ function LineCard() {
             ))}
           </Box>
         )}
+        {queue.settings.lineOpen && <AddToLine />}
         <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
           <ShapePicker value={effectiveShape} onChange={setShape} />
           <FormControlLabel
@@ -704,7 +824,10 @@ export function QueuePage() {
         <Link href="/admin" underline="hover" variant="body2">
           Admin
         </Link>
-        <Tooltip title="The queue full screen, for a TV. Cast it from that page, or open it on any screen at the field. It only shows on the field network.">
+        <Link href="/line" target="_blank" rel="noopener" underline="hover" variant="body2">
+          Teams&apos; page
+        </Link>
+        <Tooltip title="The queue full screen, for a TV. Cast it from that page, or open it on any screen at the field.">
           <Link href="/scores?view=queue" target="_blank" rel="noopener" underline="hover" variant="body2">
             Queue display
           </Link>

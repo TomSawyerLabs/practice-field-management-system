@@ -185,6 +185,11 @@ describe('pages with no login', () => {
     expect(gated('control.tsx')).toEqual([]);
   });
 
+  test('the match line page sends nothing gated', () => {
+    expect(sends('line.tsx')).toEqual(expect.arrayContaining(['queueJoinLine', 'queueLeaveLine']));
+    expect(gated('line.tsx')).toEqual([]);
+  });
+
   test('the scoreboard sends nothing gated', () => {
     expect(gated('scores.tsx')).toEqual([]);
   });

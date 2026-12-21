@@ -29,7 +29,14 @@ describe('teamOfSsid', () => {
 describe('host teams', () => {
   const settings = { hostTeams: [1967, 5940] };
   const queue = (lineOpen: boolean, ...statuses: QueueEntry['status'][]) => ({
-    settings: { lineOpen, shape: { red: 3, blue: 3 }, noShowMinutes: null, allowShort: true },
+    settings: {
+      lineOpen,
+      lineAccess: 'anyone' as const,
+      online: false,
+      shape: { red: 3, blue: 3 },
+      noShowMinutes: null,
+      allowShort: true,
+    },
     entries: statuses.map(status => ({ status }) as QueueEntry),
   });
 

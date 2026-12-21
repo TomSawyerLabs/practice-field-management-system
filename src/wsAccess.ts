@@ -1,5 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import type { DsClientMatch, StationName } from './types.js';
+import type { DsClientMatch, LineAccess, StationName } from './types.js';
 import { teamOfSsid } from './utils.js';
 
 /**
@@ -50,7 +50,7 @@ const MESSAGE_ACCESS: Record<string, MessageAccess> = {
   routePreference: 'anyone',
   robotWifiTest: 'anyone',
   runTeamChecks: 'anyone',
-  queueJoinLine: 'anyone',
+  queueJoinLine: 'anyone', // until staff lock the line: see lineTier
   queueLeaveLine: 'anyone',
   teamPrefsGet: 'anyone',
   pushTest: 'anyone',
@@ -172,6 +172,7 @@ const MESSAGE_ACCESS: Record<string, MessageAccess> = {
   queueReorder: 'admin',
   queueRequeue: 'admin',
   queueSettings: 'admin',
+  queueGuestWifi: 'admin',
   queueLineRemove: 'admin',
   queueLineMove: 'admin',
   queueClear: 'admin',
@@ -212,6 +213,16 @@ export function accessOf(type: unknown): MessageAccess {
   return 'adminOnly';
 }
 
+const LINE_MESSAGES: ReadonlySet<unknown> = new Set(['queueJoinLine', 'queueLeaveLine']);
+
+/** Joining or leaving the match line. */
+export const isLineMessage = (type: unknown): boolean => LINE_MESSAGES.has(type);
+
+/** The tier of a line message, which staff choose on /queue. */
+export function lineTier(access: LineAccess): MessageAccess {
+  return access === 'staff' ? 'operator' : access;
+}
+
 /**
  * The teams a `team`-tier message is about: each must be logged in to, if it
  * has a password. A Wi-Fi request is about the robot it names and whoever is
@@ -241,6 +252,7 @@ export const messageTypes = (): string[] => Object.keys(MESSAGE_ACCESS);
  *
  * The public pages need only this: /scores has its own socket, and /matches and
  * /practice send nothing, they fetch /api/public. See plans/ws-internet-guard.md.
+ * The one addition is /line's two messages, while staff have the queue `online`.
  */
 const OPEN_TO_OUTSIDERS: ReadonlySet<string> = new Set([
   'adminLogin', // the external login: it's how a visitor gets the access cookie

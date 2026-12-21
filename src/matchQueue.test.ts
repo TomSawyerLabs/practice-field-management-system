@@ -43,6 +43,17 @@ describe('the fill line', () => {
     expect(q.joinLine(1)).toBe('closed');
   });
 
+  test('who may change it, going online, and the guest Wi-Fi survive a restart', () => {
+    const q = queue();
+    expect(reopen().getState().settings).toMatchObject({ lineAccess: 'anyone', online: false });
+    expect(reopen().getGuestWifi()).toBeNull();
+    q.updateSettings({ lineAccess: 'staff', online: true });
+    q.setGuestWifi({ ssid: 'Guest', password: 'open sesame' });
+    expect(reopen().getState().settings).toMatchObject({ lineOpen: true, lineAccess: 'staff', online: true });
+    expect(reopen().getGuestWifi()).toEqual({ ssid: 'Guest', password: 'open sesame' });
+    expect(JSON.stringify(q.getState())).not.toContain('open sesame');
+  });
+
   test('a team already in an upcoming match does not join the line', () => {
     const q = queue();
     q.add({ red: [1], blue: [2] });

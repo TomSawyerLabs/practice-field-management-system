@@ -1,13 +1,21 @@
 const ATTEMPT_WINDOW_MS = 60_000;
-const MAX_ATTEMPTS_PER_ADDRESS = 5;
-/** Catches guesses spread over many addresses. */
-const MAX_ATTEMPTS_OVERALL = 30;
 
-/** Limits typed logins, per client address and overall. */
+export type AttemptLimits = {
+  perAddress: number;
+  /** Catches attempts spread over many addresses. */
+  overall: number;
+};
+const LOGIN_LIMITS: AttemptLimits = { perAddress: 5, overall: 30 };
+
+/** Limits what strangers may try each minute, per client address and overall:
+ *  typed logins, unless told other limits. */
 export class LoginLimiter {
   private attempts = new Map<string, number[]>();
 
-  constructor(private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly now: () => number = Date.now,
+    private readonly limits: AttemptLimits = LOGIN_LIMITS,
+  ) {}
 
   /** Count an attempt. Returns how long to wait if it's over the limit, else null. */
   take(address: string): number | null {
@@ -16,8 +24,7 @@ export class LoginLimiter {
     const mine = recent(address);
     const overall = recent('*');
 
-    const full =
-      mine.length >= MAX_ATTEMPTS_PER_ADDRESS ? mine : overall.length >= MAX_ATTEMPTS_OVERALL ? overall : null;
+    const full = mine.length >= this.limits.perAddress ? mine : overall.length >= this.limits.overall ? overall : null;
     if (full) return full[0]! + ATTEMPT_WINDOW_MS - now;
 
     if (this.attempts.size > 1000) this.attempts.clear();

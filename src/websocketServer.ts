@@ -22,6 +22,8 @@ import {
   isQueueLeaveLine,
   isQueueAdmin,
   QueueAdmin,
+  GuestWifiState,
+  QueueState,
   isTeamPrefsGet,
   isTeamPrefsSet,
   isPushSubscribe,
@@ -195,7 +197,9 @@ import {
   accessOf,
   dsClientMatch,
   isCrossSite,
+  isLineMessage,
   isOpenToOutsiders,
+  lineTier,
   teamsOfMessage,
   type MessageAccess,
 } from './wsAccess.js';
@@ -337,6 +341,8 @@ export interface SetupWebSocketOptions {
    *  short. Only strangers count: a flood can't lock out anyone on site or
    *  holding an access cookie. */
   strangerAdminLogins?: LoginLimiter;
+  /** How often strangers may join or leave the line while the queue is online. */
+  strangerLineChanges?: LoginLimiter;
   onStationTestMode?: StationTestModeCallback;
   onStationTestModeStop?: StationTestModeStopCallback;
   onStationRadioConfigure?: StationRadioConfigureCallback;
@@ -443,6 +449,7 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
     adminPush,
     externalAccessStore,
     strangerAdminLogins = new LoginLimiter(),
+    strangerLineChanges = new LoginLimiter(Date.now, { perAddress: 10, overall: 60 }),
     onStationTestMode,
     onStationTestModeStop,
     onStationRadioConfigure,
@@ -674,6 +681,24 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
     } satisfies ServerInfo);
   }
 
+  /** Staff have opened the queue to phones off the field network. */
+  const queueOnline = () => setup?.queue?.store.getState().settings.online ?? false;
+
+  /** The queue as anyone on the internet may see it: without the staff's notes. */
+  function queueForOutside(state: QueueState): QueueState {
+    return { ...state, entries: state.entries.map(({ notes: _, ...entry }) => entry) };
+  }
+
+  /** The queue, or why there is none, for a socket off the field network. */
+  function outsideQueueMessage(queue: QueueState): string {
+    return JSON.stringify(
+      queue.settings.online ? queueForOutside(queue) : ({ type: 'queueOffSite' } satisfies QueueOffSite),
+    );
+  }
+
+  /** So that turning `online` off takes the queue off the pages showing it. */
+  let queueWasOnline = queueOnline();
+
   function broadcast(msg: unknown) {
     fieldTimeline.ingestMessage(msg, Date.now());
     if (topicOfMessage(msg)) {
@@ -690,6 +715,21 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
     const data = JSON.stringify(msg);
     const msgType = (msg as Record<string, unknown>)?.type;
     const isPublicSafe = typeof msgType === 'string' && PUBLIC_SAFE_TYPES.has(msgType);
+    // Off the field network, only the queue, and only while it is online
+    let outside: string | null = null;
+    if (msgType === 'queueState') {
+      const online = queueOnline();
+      if (online || queueWasOnline) outside = outsideQueueMessage(msg as QueueState);
+      queueWasOnline = online;
+    }
+    const sendOutside = (client: WebSocket) => {
+      if (!outside) return;
+      try {
+        client.send(outside);
+      } catch {
+        // Bad socket — its error handler cleans up
+      }
+    };
 
     wss.clients.forEach(client => {
       if (client.readyState !== WebSocket.OPEN) return;
@@ -697,10 +737,10 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
       // field-network ones only on site
       if (publicConnections.has(client)) {
         if (!isPublicSafe) return;
-        if (PUBLIC_ON_SITE_TYPES.has(msgType as string) && !publicOnSite.has(client)) return;
+        if (PUBLIC_ON_SITE_TYPES.has(msgType as string) && !publicOnSite.has(client)) return sendOutside(client);
       }
-      // Nothing that's broadcast is for a login page
-      if (isStranger(client)) return;
+      // Nothing else that's broadcast is for a login page
+      if (isStranger(client)) return sendOutside(client);
       try {
         client.send(data);
       } catch {
@@ -929,7 +969,17 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
 
   /** Why a stranger may not send this, or null. */
   function outsiderRefusal(ws: WebSocket, type: unknown): string | null {
-    return isStranger(ws) && !isOpenToOutsiders(type) ? 'This only works from the field network' : null;
+    if (!isStranger(ws) || isOpenToOutsiders(type)) return null;
+    if (!isLineMessage(type) || !queueOnline()) return 'This only works from the field network';
+    const wait = strangerLineChanges.take(wsToIp.get(ws) ?? 'unknown');
+    return wait === null ? null : `Too many changes. Try again in ${Math.ceil(wait / 1000)} seconds.`;
+  }
+
+  /** Why this connection may not send this, now, or null. */
+  function lineRefusal(ws: WebSocket, data: unknown): string | null {
+    const access = setup?.queue?.store.getState().settings.lineAccess ?? 'anyone';
+    const refused = refusal(ws, lineTier(access), data);
+    return refused && access === 'staff' ? 'Field staff are running the line. Ask them to add your team.' : refused;
   }
 
   /** Whether this connection holds a live login for the team. */
@@ -1024,6 +1074,11 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
         break;
       case 'queueSettings':
         store.updateSettings(msg.settings);
+        break;
+      case 'queueGuestWifi':
+        store.setGuestWifi(msg.wifi);
+        // Not to strangers or the scoreboard socket: `broadcast` leaves them out
+        broadcast({ type: 'guestWifiState', wifi: store.getGuestWifi() } satisfies GuestWifiState);
         break;
       case 'queueLineRemove':
         store.leaveLine(msg.team);
@@ -1259,6 +1314,9 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
     // Send the match queue
     if (setup?.queue) {
       ws.send(JSON.stringify(setup.queue.store.getState()));
+      ws.send(
+        JSON.stringify({ type: 'guestWifiState', wifi: setup.queue.store.getGuestWifi() } satisfies GuestWifiState),
+      );
     }
 
     // Send API key management state
@@ -1347,6 +1405,8 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
       if (onSite) {
         if (setup?.queue) ws.send(JSON.stringify(setup.queue.store.getState()));
         if (setup?.mainDisplay) ws.send(JSON.stringify(setup.mainDisplay.getState()));
+      } else if (setup?.queue) {
+        ws.send(outsideQueueMessage(setup.queue.store.getState()));
       } else {
         ws.send(JSON.stringify({ type: 'queueOffSite' } satisfies QueueOffSite));
       }
@@ -1429,6 +1489,7 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
     // Everything else waits: see reviewOutsiders.
     if (isStranger(ws)) {
       ws.send(serverInfoMessage());
+      if (setup?.queue) ws.send(outsideQueueMessage(setup.queue.store.getState()));
     } else {
       if (outsiders.has(ws)) admitted.add(ws);
       sendFieldState(ws);
@@ -1472,7 +1533,8 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
 
       // Who may send what is decided in one place: see src/wsAccess.ts.
       const type = (data as { type?: unknown } | null)?.type;
-      const refused = outsiderRefusal(ws, type) ?? refusal(ws, accessOf(type), data);
+      const refused =
+        outsiderRefusal(ws, type) ?? (isLineMessage(type) ? lineRefusal(ws, data) : refusal(ws, accessOf(type), data));
       if (refused) {
         appWarn(`Refused ${String(type)} from ${whoIs(clientIp)}: ${refused}`);
         ws.send(JSON.stringify({ error: refused }));

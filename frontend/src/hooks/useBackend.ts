@@ -156,6 +156,8 @@ import {
   QueueAdmin,
   isQueueState,
   isQueueOffSite,
+  isGuestWifiState,
+  type GuestWifi,
   isHostToolsInstallState,
   type HostToolsInstallState,
   isSystemdServiceInstallResult,
@@ -637,6 +639,7 @@ let currentTeamLinks: TeamLinksState | null = null;
 let currentQueueState: QueueState | null = null;
 /** The server said this page is off the field network, so no queue comes. */
 let currentQueueOffSite = false;
+let currentGuestWifi: GuestWifi | null = null;
 let currentChallengeLeaderboard: ChallengeLeaderboard = { tables: {}, scope: 'today', anyRuns: false, onTv: false };
 let currentStationChecks: StationChecksState | null = null;
 let currentMainDisplayCamera: MainDisplayCamera | null = null;
@@ -780,6 +783,8 @@ function handleStationChecks(state: StationChecksState) {
 function handleQueueState(state: QueueState) {
   currentQueueState = state;
   events.dispatchEvent(new CustomEvent('queueState', { detail: state }));
+  currentQueueOffSite = false;
+  events.dispatchEvent(new CustomEvent('queueOffSite', { detail: false }));
 }
 
 function handleChallengeLeaderboard(leaderboard: ChallengeLeaderboard) {
@@ -1331,7 +1336,13 @@ function receiveMessage(detail: Message) {
 
   if (isQueueOffSite(detail)) {
     currentQueueOffSite = true;
-    events.dispatchEvent(new CustomEvent('queueOffSite'));
+    events.dispatchEvent(new CustomEvent('queueOffSite', { detail: true }));
+    return;
+  }
+
+  if (isGuestWifiState(detail)) {
+    currentGuestWifi = detail.wifi;
+    events.dispatchEvent(new CustomEvent('guestWifi', { detail: detail.wifi }));
     return;
   }
 
@@ -1694,19 +1705,33 @@ export function useQueueState(): QueueState | null {
   return state;
 }
 
-/** True when the server won't send this page the queue because it is off
- *  the field network (the public scoreboard socket says so on connecting). */
+/** True while the server won't send this page the queue: the page is off the
+ *  field network and staff haven't put the queue online. */
 export function useQueueOffSite(): boolean {
   const [offSite, setOffSite] = useState(currentQueueOffSite);
 
   useEffect(() => {
     setOffSite(currentQueueOffSite);
-    const handler = () => setOffSite(true);
+    const handler = (e: Event) => setOffSite((e as CustomEvent<boolean>).detail);
     events.addEventListener('queueOffSite', handler);
     return () => events.removeEventListener('queueOffSite', handler);
   }, []);
 
   return offSite;
+}
+
+/** The Wi-Fi for teams' phones, or null when staff haven't entered one. */
+export function useGuestWifi(): GuestWifi | null {
+  const [wifi, setWifi] = useState(currentGuestWifi);
+
+  useEffect(() => {
+    setWifi(currentGuestWifi);
+    const handler = (e: Event) => setWifi((e as CustomEvent<GuestWifi | null>).detail);
+    events.addEventListener('guestWifi', handler);
+    return () => events.removeEventListener('guestWifi', handler);
+  }, []);
+
+  return wifi;
 }
 
 export interface ChallengeLeaderboard {
@@ -1748,7 +1773,7 @@ export function useChallengeLeaderboard(): ChallengeLeaderboard {
   return leaderboard;
 }
 
-/** A team joins the fill line from its page. */
+/** A team joins the fill line from /line or its own page. */
 export function sendQueueJoinLine(team: number, alliance?: 'red' | 'blue') {
   ws?.send(JSON.stringify({ type: 'queueJoinLine', team, alliance }));
 }

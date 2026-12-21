@@ -4,9 +4,8 @@
  * display list). Now playing, on deck, the next few matches, and the fill
  * line in order, so teams can see when they're up without asking.
  *
- * The queue stays on the field network: the server only sends it to an
- * on-site /scores page, and tells any other page so, which this shows
- * instead of waiting forever.
+ * The queue stays on the field network unless staff put it online: the server
+ * tells any other page so, which this shows instead of waiting forever.
  */
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -140,12 +139,12 @@ function QueueBoard({ queue }: { queue: QueueState }) {
         {nothingQueued && (
           <Typography sx={{ color: 'rgba(255,255,255,0.5)', fontSize: 'clamp(1.2rem, 2.4vw, 2rem)', mt: 2 }}>
             No matches queued
-            {queue.settings.lineOpen ? ' — join the line from your team page' : ''}
+            {queue.settings.lineOpen ? ` — ${howToJoin(queue)}` : ''}
           </Typography>
         )}
       </Box>
 
-      <LineColumn line={queue.line} open={queue.settings.lineOpen} />
+      <LineColumn line={queue.line} status={queue.settings.lineOpen ? howToJoin(queue) : null} />
     </Box>
   );
 }
@@ -260,9 +259,13 @@ function AllianceRow({
   );
 }
 
-/** The fill line, in order. A team that asked for an alliance shows its color. */
-function LineColumn({ line, open }: { line: LineEntry[]; open: boolean }) {
-  if (!open && line.length === 0) return null;
+const howToJoin = (queue: QueueState) =>
+  queue.settings.lineAccess === 'staff' ? 'ask field staff to join' : `join at ${window.location.host}/line`;
+
+/** The fill line, in order, under how to join it (null while it is closed). A
+ *  team that asked for an alliance shows its color. */
+function LineColumn({ line, status }: { line: LineEntry[]; status: string | null }) {
+  if (!status && line.length === 0) return null;
   const shown = line.slice(0, LINE_SHOWN);
   const more = line.length - shown.length;
   return (
@@ -279,7 +282,7 @@ function LineColumn({ line, open }: { line: LineEntry[]; open: boolean }) {
     >
       <SectionLabel color={ACCENT}>In line</SectionLabel>
       <Typography sx={{ color: 'rgba(255,255,255,0.5)', fontSize: 'clamp(0.85rem, 1.3vw, 1.1rem)', mb: 1.5 }}>
-        {open ? 'Join from your team page' : 'The line is closed'}
+        {status ?? 'the line is closed'}
       </Typography>
       {line.length === 0 ? (
         <Typography sx={{ color: 'rgba(255,255,255,0.4)', fontSize: 'clamp(1.1rem, 2vw, 1.6rem)' }}>

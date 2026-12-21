@@ -493,7 +493,9 @@ field always has a known **next match**. Two things feed it:
   moment — 1v1 for a demo, 2v2 early in the day, 3v3 once everything
   works — and it goes ahead of the schedule. Short lines form short
   matches when allowed. The line is closed until the queue manager opens
-  it, so a day with no queue manager gathers no line.
+  it, so a day with no queue manager gathers no line. Teams can also join
+  from [the teams' page](#the-teams-page), and the queue manager can add
+  one by number on `/queue`.
 
 The **Next up** card, on `/queue` and at the top of `/match`, shows the
 match to set up next with three buttons:
@@ -518,6 +520,37 @@ no-show that came from the line goes to the back of it).
 Teams see where they stand at the top of their page: "You're in Match 12
 on the Red alliance — next up", "3rd in line", or the Play next button.
 
+### The teams' page
+
+`/line` is the queue for teams, with no login: the match playing, the one on
+deck, the next few, and the line. A team types its number to see where it
+stands, join the line, or leave it. Match notes are left out.
+
+- **On a phone,** the page remembers the team.
+- **On a tablet on the wall,** open `/line?kiosk`. It adds a number pad and
+  the QR codes, and goes back to the number pad after 20 seconds untouched.
+  Right after joining, **Undo** takes the team back out.
+
+Three settings on `/queue`, under **Settings**, control it:
+
+- **Who can join or leave the line:**
+  - **Anyone** (the default): anyone can add or remove any team.
+  - **Team logins**: a team with a password has to be logged in. A team
+    without one stays open to anyone.
+  - **Staff only**: only field staff change the line. Teams still see it.
+
+  This covers the team pages' **Play next** button too.
+
+- **Teams can open the queue over the internet** (off by default): the queue also
+  goes to browsers off the field network, so a phone on cellular works. Off
+  site, joining and leaving is limited to 10 changes a minute per address
+  and 60 in all. A proxy in front of pFMS has to let `/line` through; see
+  [setup.md](setup.md#external-access).
+- **Guest Wi-Fi for the tablet's QR code:** with a name saved, the tablet
+  shows a QR code that joins a phone to that network, next to the one that
+  opens the page. The password goes only to pages on the field network, and
+  anyone who scans the code can read it, so use a guest network.
+
 ### The queue on a TV
 
 The scoreboard page has a **queue view**: the queue full screen, for a TV in
@@ -532,10 +565,11 @@ each team's alliance color if it asked for one.
   display's view chip under **Admin → Scoring → Displays** until it reads
   **📋 queue** (it cycles scoreboard → leaderboard → queue).
 
-**The queue stays on the field network.** `/scores` is public, but pFMS
-sends the queue only to a scoreboard page on an on-site address (the same
-rule as the field's own pages, and never another site's page). Anywhere
-else the queue view says it is only shown on the field network. A TV at the
+**The queue stays on the field network** unless **Teams can open the queue over the
+internet** is on. `/scores` is public, but pFMS sends the queue only to a
+scoreboard page on an on-site address (the same rule as the field's own
+pages, and never another site's page). Anywhere else the queue view says it
+is only shown on the field network. A TV at the
 field that loads the public name gets the queue as long as that name
 resolves to the field's host on site (split DNS); a Chromecast that skips
 the network's DNS and goes through the internet reads as off site. pFMS
