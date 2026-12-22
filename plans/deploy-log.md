@@ -130,25 +130,27 @@ not this deploy. Not seen yet: a field port test with a real robot.
 
 ## On local master only
 
-Only plan notes. Check `git log origin/master..master`.
+Check `git log origin/master..master`. As of 2026-12-22: `ae884e8` (plan), `195d328` and
+`a12da90` (/test button borders), `6b202a2` (Vite 6.4.6).
 
 ## Pending deploy
 
-Nothing waiting.
+`a12da90` + `6b202a2`, waiting on the user's yes.
 
-From this deploy on, `/health` has `eStopped`: a forgotten e-stop blocks `update.sh` for
-10 minutes and it gives up; `./update.sh force` overrides it. A restored e-stop can't be
-cleared for about 10 s.
+- `6b202a2` Vite 5.4.15 → 6.4.6 (GHSA-p4f5-76q4-ffq7, dev server only; the served build
+  isn't affected, so no rush). Patch from the Vite RCE thread, applied 2026-12-22 with a
+  `Changelog: internal` trailer added. Throwaway-worktree checks at `6b202a2`: typecheck,
+  1589 tests (0 fail), frontend build all pass. Not yet looked at in a browser on Vite 6:
+  check `/`, `/test` and `/queue` on the live site right after the deploy.
+- `bun run lint` in frontend fails with and without the patch (`--ext` rejected by this
+  ESLint). Not a deploy gate.
+- Teams would notice: a ~1 min restart; open pages reload on the version change.
 
-### Windows for it
+`/health` has `eStopped`: a forgotten e-stop blocks `update.sh` for 10 minutes and it
+gives up; `./update.sh force` overrides it.
 
-| When                                             | State                             |
-| ------------------------------------------------ | --------------------------------- |
-| Now to Tue Nov 3 4:00 PM PST (Nov 4 00:00Z)      | No bookings on the calendar       |
-| Tue Nov 3 4:00–7:00 PM PST (Nov 4 00:00–03:00Z)  | 5940 and guest 59402              |
-| Tue Nov 3 7:00–10:00 PM PST (Nov 4 03:00–06:00Z) | Team 100, and 5940 until 10:00 PM |
-
-Clocks go back Sunday Nov 1, so Tuesday is PST.
+2026-12-22 10:29 AM PST (18:29Z): field idle, no teams, no DS, no stops; no bookings on
+"All Field Events" through Wed Dec 24.
 
 ## Open threads
 
