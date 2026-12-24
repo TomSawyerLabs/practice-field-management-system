@@ -124,13 +124,13 @@ describe('getRealClientIp', () => {
   test('what Caddy forwards from Cloudflare: a forged address on the left is not believed', () => {
     // Seen on a real Caddy with trusted_proxies_strict: it keeps what its
     // trusted upstream sent, and appends that upstream.
-    expect(read('10.255.0.50, 203.0.113.7, 172.70.176.14')).toBe('172.70.176.14');
+    expect(read('10.20.0.50, 203.0.113.7, 198.51.100.14')).toBe('198.51.100.14');
     expect(read('127.0.0.1, 172.70.176.14')).toBe('172.70.176.14');
   });
 
   test('proxies we trust are walked past', () => {
     expect(read('203.0.113.7, 10.0.100.5')).toBe('203.0.113.7');
-    expect(read('10.255.0.50, 203.0.113.7, 10.0.100.5')).toBe('203.0.113.7');
+    expect(read('10.20.0.50, 203.0.113.7, 10.0.100.5')).toBe('203.0.113.7');
   });
 
   test('all trusted: the client is the leftmost', () => {
@@ -138,12 +138,12 @@ describe('getRealClientIp', () => {
   });
 
   test('repeated headers count as one list', () => {
-    expect(read(['10.255.0.50', '203.0.113.7'])).toBe('203.0.113.7');
+    expect(read(['10.20.0.50', '203.0.113.7'])).toBe('203.0.113.7');
   });
 
   test('junk is an untrusted address, never a way through', () => {
-    expect(read('10.255.0.50, unknown')).toBe('unknown');
-    expect(read('10.255.0.50, [::1]:443')).toBe('[::1]:443');
+    expect(read('10.20.0.50, unknown')).toBe('unknown');
+    expect(read('10.20.0.50, [::1]:443')).toBe('[::1]:443');
   });
 
   test('an empty header falls back to the peer', () => {
@@ -151,7 +151,7 @@ describe('getRealClientIp', () => {
   });
 
   test('only a trusted peer is asked', () => {
-    expect(read('10.255.0.50', '203.0.113.7')).toBe('203.0.113.7');
+    expect(read('10.20.0.50', '203.0.113.7')).toBe('203.0.113.7');
     expect(getRealClientIp('10.55.65.20', { 'x-forwarded-for': '203.0.113.7' })).toBe('10.55.65.20');
   });
 });

@@ -4,7 +4,7 @@
  *
  * The failure it exists to catch: the LAN name resolves to an address where the
  * reverse proxy serves the public-only page, so devices that pick that address
- * are shut out — pfms.tsl in August 2026, when an AAAA record appeared and
+ * are shut out — pfms.example in August 2026, when an AAAA record appeared and
  * every IPv6 client looked external. Serves real HTTP on 127.0.0.1 and ::1 and
  * injects the resolver, so it runs anywhere without touching the network.
  */

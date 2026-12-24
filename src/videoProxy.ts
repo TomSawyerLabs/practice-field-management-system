@@ -5,7 +5,7 @@ import { IncomingMessage, ServerResponse } from 'http';
  * video view. The scoreboard page is served over HTTPS, so it cannot talk to
  * the field's plain-HTTP MediaMTX server directly (mixed content); instead the
  * browser signals via /api/video-proxy/... on its own origin and this forwards
- * to the server named by VIDEO_PROXY_TARGET (e.g. http://10.255.0.20:8889).
+ * to the server named by VIDEO_PROXY_TARGET (e.g. http://10.20.0.20:8889).
  *
  * Only signaling passes through here — the WebRTC media itself flows directly
  * between the browser and the stream server over UDP (DTLS-encrypted), so the

@@ -9,8 +9,8 @@ Polls every 20 s and appends a line to the log ONLY when something changes:
   8008http    Cast HTTP (eureka_info) actually answers, not just accepts
   6466        Android TV Remote protocol port open (OS awake)
 
-Usage (on steamboat):
-  nohup python3 tv-cast-monitor.py 10.255.11.11 10.255.0.5 /tmp/tv-cast-monitor.log &
+Usage (on the field server):
+  nohup python3 tv-cast-monitor.py <TV address> <this machine's address> /tmp/tv-cast-monitor.log &
 
 Background: docs/configuration.md, "TVs that drop the cast".
 """
@@ -22,8 +22,10 @@ import sys
 import time
 import urllib.request
 
-TV = sys.argv[1] if len(sys.argv) > 1 else "10.255.11.11"
-IFACE = sys.argv[2] if len(sys.argv) > 2 else "10.255.0.5"
+if len(sys.argv) < 3:
+    sys.exit("usage: tv-cast-monitor.py <TV address> <this machine's address> [log file]")
+TV = sys.argv[1]
+IFACE = sys.argv[2]
 LOG = sys.argv[3] if len(sys.argv) > 3 else "/tmp/tv-cast-monitor.log"
 
 

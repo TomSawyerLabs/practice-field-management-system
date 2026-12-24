@@ -20,8 +20,8 @@ The deploy just happens to be when someone looks at the TV.
 ## Environment / context
 
 - TV: "Warehouse TV", TCL G10 4K Google TV, Android 12 (SDK 31),
-  **wired**, `10.255.11.11`, adb over TCP on `:5555`
-  (`adb connect 10.255.11.11:5555`). Uptime 120 days on 2026-09-18.
+  **wired**, `10.20.11.11`, adb over TCP on `:5555`
+  (`adb connect 10.20.11.11:5555`). Uptime 120 days on 2026-09-18.
 - TV memory: 1.8 GB total, ~50 MB free, ~340 MB of 650 MB swap in use.
   `ro.config.low_ram` unset, but ActivityManager is running with
   `CUR_MAX_CACHED_PROCESSES=16`, `CUR_MAX_EMPTY_PROCESSES=8`,
@@ -29,11 +29,11 @@ The deploy just happens to be when someone looks at the TV.
 - The TV's load average of ~25 is **not** CPU load: it is a dozen Realtek
   SoC driver kernel threads permanently in D state (`rtkaudio_flow_t`,
   `vsc_tsk`, `localDimmingDem`, …). CPU is ~93 % idle. Ignore it.
-- The TV reaches steamboat over IPv6 using **temporary (privacy) addresses**
-  that rotate; on 2026-09-18 it was `2600:1700:459:8a1f:cdd7:8fed:c7fe:4e07`
+- The TV reaches the field server over IPv6 using **temporary (privacy) addresses**
+  that rotate; on 2026-09-18 it was `2001:db8:459:8a1f:cdd7:8fed:c7fe:4e07`
   (earlier `9556:…`, `4dd8:…`, `3957:…`, `940:…`). `adb shell ip -6 addr`
   lists them all. Two other regular `/ws/scores` clients:
-  - `2600:1700:459:8a1f::3b3` — MAC `74:56:3c:4c:18:4f` (Gigabyte board):
+  - `2001:db8:459:8a1f::3b3` — MAC `74:56:3c:4c:18:4f` (Gigabyte board):
     a PC with the scores page open around the clock. Reconnects ≤2 s after
     every deploy, never died on its own.
   - `…:95d2:21b1:603c:4646` — MAC `1c:69:7a:0d:50:32` (Dell): the laptop
@@ -144,7 +144,7 @@ as of 18:45 on 09-18):
    (empty cap is half of it). Trades off against swap on an already-starved
    TV, so less clear-cut than 2.
 4. The long-term answers already planned: a wired HDMI kiosk
-   (ops `steamboat-kiosk-display.md`) or the pFMS TV-control work
+   (ops `field-server-kiosk-display.md`) or the pFMS TV-control work
    (`plans/tv-display-control.md`) that can relaunch the cast itself.
 
 pFMS side (worth doing regardless, none of them fix the TV):
@@ -187,7 +187,7 @@ com.google.android.apps.mediashell` should stop showing
   reload if `/health` already reports the commit being deployed — files
   are still synced, so the 09-16 stale-frontend case can't hide behind it.
   `force` overrides both the match guard and the skip. Takes effect on
-  steamboat the first time the new script is pulled (the first run still
+  the field server the first time the new script is pulled (the first run still
   reloads, because the old backend's `/health` has no version).
 
 ## Progress log
@@ -201,7 +201,7 @@ com.google.android.apps.mediashell` should stop showing
       network events as the cause
 - [x] Cameron picked: freezer off (option 2) — applied and verified
 - [x] Deploy lock + same-commit reload skip built
-- [x] Deployed to steamboat 2026-09-19 12:25 (e3ae7c8) and verified there: a
+- [x] Deployed to the field server 2026-09-19 12:25 (e3ae7c8) and verified there: a
       rerun rebuilt, synced and skipped the reload (one `Started` in the
       journal); a run started while another process held
       `/tmp/pfms-update.lock` printed the waiting message and blocked

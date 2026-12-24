@@ -12,7 +12,7 @@ Fix two `ISSUES.md` entries, as separate commits:
 
 ## Environment / context
 
-- Branch `issues/ui-cleanup`, own worktree. No push, no deploy, steamboat
+- Branch `issues/ui-cleanup`, own worktree. No push, no deploy, the field server
   untouched. Finish with `git -C C:/Users/camer/git/practice-field-configurator
 merge --ff-only issues/ui-cleanup`; rebase again if other threads got in first.
 - Verification: headless Chrome only, `DRY_RUN=1`, a loopback fake `RADIO_URL`,

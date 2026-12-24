@@ -19,14 +19,14 @@ Cameron (2026-09-30):
   (`empty_moov`), 1920×1714, 30 fps playback, `-g 30`. Rotated every 30 min,
   stopped during matches (phase not idle/created) and 5 min after the last
   telemetry packet.
-- Measured on real chunks from steamboat (2026-09-27, an event day, copied
+- Measured on real chunks from the field server (2026-09-27, an event day, copied
   read-only to `C:\Users\camer\pfms-timelapse-sample\`): **exactly 2.0 s of
   field time per frame** (900 frames / 1800 s; 825 / 1650 s) → 60× playback.
   A linear wall↔media map per chunk is accurate.
 - 24 chunks that day but only 19 have a `timelapse.json` session entry — the
   others were cut short by restarts (deploys) and never got `closeChunk`.
   **The timeline must be built from disk, not the log.**
-- steamboat: 387 GB free of 468 GB; `recordings/` 13 GB; `.timelapse` is
+- The field server: 387 GB free of 468 GB; `recordings/` 13 GB; `.timelapse` is
   167 MB of chunks + 87 MB of frames. `practice-recordings.json`: optIn
   `[1700, 6238, 8048]`, **0 practice runs ever recorded**.
 - Robot/enable history: nothing persisted today except `usage-data.json`
@@ -103,7 +103,7 @@ Cameron (2026-09-30):
 - (see Environment) chunks without log entries; exact 2 s/frame.
 - **Finalize on the real 2026-09-27 day**
   (`C:\Users\camer\pfms-timelapse-sample\finalize-real.ts`): 24 chunks in
-  46 s on the desktop (~2 s each; expect 2–3× on steamboat — background, one
+  46 s on the desktop (~2 s each; expect 2–3× on the field server — background, one
   at a time). Every chunk measured 59.4–60.5× except two sub-10 s stubs
   (67×, 70× — startup latency dominates). Match 7 and 8 recordings
   (153–158 s) → chunks in ~10 s each, placed exactly into their gaps; the
@@ -144,7 +144,7 @@ Cameron (2026-09-30):
 
 ## Progress log
 
-- [x] Survey code + steamboat data (read-only), sample day copied locally.
+- [x] Survey code + the field server data (read-only), sample day copied locally.
 - [x] Practice opt-out default (store, state type, station card, docs) —
       `33e79c1`.
 - [x] Activity log + wiring + tests — `fa9af4b`.
@@ -168,7 +168,7 @@ Cameron (2026-09-30):
       startup `fillInPastMatches(matchRecorder.finishedMatches())` queues a
       chunk for every finished match still on disk that has none, skipping
       ones older than chunk retention (60 d) and ones the live capture
-      already covers for more than half the match. steamboat has ~71
+      already covers for more than half the match. The field server has ~71
       matches from 09-13 to 09-27 (12 on 09-27), all within 60 days.
 - [ ] After deploy: open `/timelapse` on a real practice night and check
       enables/robots against what happened; check the first match-derived

@@ -15,7 +15,7 @@ import type { DsClientState, RoutePreferenceState } from '../src/types.js';
 
 const mode = process.argv[2] === 'clean' || process.argv[2] === 'hostname' ? process.argv[2] : 'ds';
 const DS_IP = '10.16.78.101';
-const YOUR_IP = mode === 'ds' ? DS_IP : '10.255.0.99';
+const YOUR_IP = mode === 'ds' ? DS_IP : '10.20.0.99';
 const verdict: DsClientState =
   mode === 'clean'
     ? { type: 'dsClientState', station: null }

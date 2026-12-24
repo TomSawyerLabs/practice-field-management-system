@@ -53,10 +53,10 @@ const report = (over: Record<string, unknown> = {}) =>
 describe('the Wi-Fi check script', () => {
   test('calls back to the address the laptop used to fetch it', async () => {
     const { base } = await serve();
-    const res = await fetch(`${base}/api/diag/wifi.ps1`, { headers: { host: 'pfms.tsl' } });
+    const res = await fetch(`${base}/api/diag/wifi.ps1`, { headers: { host: 'pfms.example' } });
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/plain');
-    expect(await res.text()).toContain("$Server = 'http://pfms.tsl'");
+    expect(await res.text()).toContain("$Server = 'http://pfms.example'");
   });
 
   test('honours the proxy scheme, and refuses a host it could not safely quote', async () => {
@@ -71,10 +71,10 @@ describe('the Wi-Fi check script', () => {
 
   test('downloads as a Windows file named for "Run with PowerShell"', async () => {
     const { base } = await serve();
-    const res = await fetch(`${base}/api/diag/wifi.ps1?download`, { headers: { host: 'pfms.tsl' } });
+    const res = await fetch(`${base}/api/diag/wifi.ps1?download`, { headers: { host: 'pfms.example' } });
     expect(res.headers.get('content-disposition')).toBe('attachment; filename="pfms-wifi-check.ps1"');
     const text = await res.text();
-    expect(text).toContain("'http://pfms.tsl')\r\n");
+    expect(text).toContain("'http://pfms.example')\r\n");
     expect(text).not.toMatch(/[^\r]\n/);
   });
 
@@ -105,7 +105,7 @@ describe('uploading a report', () => {
     const { base, reportsDir } = await serve({ teamForIp: ip => (ip === '10.55.48.12' ? 840 : undefined) });
     const body = report({
       addresses: [
-        { family: 'IPv6', address: '2600:1700:459:8a1f:c4bf:3132:2acc:2ae2' },
+        { family: 'IPv6', address: '2001:db8:459:8a1f:c4bf:3132:2acc:2ae2' },
         { family: 'IPv4', address: '10.55.48.12' },
       ],
     });

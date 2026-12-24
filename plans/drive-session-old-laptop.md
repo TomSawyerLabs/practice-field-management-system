@@ -28,7 +28,7 @@ a session behind, instead of patching the slot-keyed code with team checks.
   `-i br-slotN -d 10.TE.AM.254`, a duplicate block is `-o br-slotN`, and a
   route preference points at slot N's routing table. The slot is looked up
   from the robot at the moment a rule is built; it is never the key.
-- Steamboat runs `d936144` (2026-09-27 17:33), which has the roster fix but
+- The field server runs `d936144` (2026-09-27 17:33), which has the roster fix but
   none of this.
 - Other Claude threads commit to this working tree. Stage only this task's
   files.
@@ -106,7 +106,7 @@ Current step: **done** — committed; not pushed or deployed.
 
 ## Progress log
 
-- [x] Diagnosis from steamboat's journal (see the roster plan).
+- [x] Diagnosis from the field server's journal (see the roster plan).
 - [x] First attempt `ec9094e` (team checks on slot-keyed state) — rejected.
 - [x] Step 1 — `src/driveSessions.ts`, 19 tests in `src/driveSessions.test.ts`
       replaying the 2026-09-27 slot4/slot1 incidents.

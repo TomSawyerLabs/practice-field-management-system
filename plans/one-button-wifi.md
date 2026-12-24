@@ -174,7 +174,7 @@ stationStatuses`) plus `stagedChanges`. A deferred immediate change lives
       bar, match page panel, docs), `051264b` (admin page: Release / Kick /
       Forget, hold checkbox), plan commit. Typecheck, prettier, full test
       suite and a production frontend build all pass.
-- [x] Deploy to steamboat: `819291b` and `051264b` are in `c08e287`.
+- [x] Deploy to the field server: `819291b` and `051264b` are in `c08e287`.
 - [ ] Watch a real team press the button
 
 ## Open questions for the user

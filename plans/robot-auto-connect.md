@@ -26,7 +26,7 @@ treated as the truth, with "Enable anyway" kept as the escape hatch.
 - Worktree `C:\Users\camer\.t3\worktrees\practice-field-configurator\t3-99175ea5-8cfed23adaed4ea4`,
   branch `t3/auto-connect-robots-smoke-test-passphrase`, base `master` @ `ca468b7`.
 - Builds on the robot Wi-Fi scan: `src/robotWifiScan.ts`, plan
-  `plans/robot-wifi-scan.md`. The scan is ON at steamboat (card `wlp0s20f3`).
+  `plans/robot-wifi-scan.md`. The scan is ON at the field server (card `wlp0s20f3`).
 - Saved robots: `src/savedTeamStore.ts` (`saved-teams.json`). Every config the
   radio takes is auto-saved there (index.ts config-change listener).
 - Field changes: `radioManager.configure()` → pending list → apply/hold/in-line.
@@ -148,7 +148,7 @@ Current step: **8 — deploy and verify on a real robot** (implementation done, 
 - [x] Round 3: CSA page robot Wi-Fi activity panel. Tests: scanner +5,
       activity log 1, under-way lines 3. Panel not looked at in a browser.
 - [x] Merged into local master (`8f4f25c`, 2026-11-16); not pushed or deployed.
-- [ ] Verify on a real robot at steamboat (needs a deploy + a team)
+- [ ] Verify on a real robot at the field server (needs a deploy + a team)
 
 ## Open questions for the user
 

@@ -9,10 +9,10 @@ we can. Reported by the user 2026-10-14.
 
 ## Environment / context
 
-- Production: steamboat, `practice-field-management-system` service, running
+- Production: the field server, `practice-field-management-system` service, running
   on Bun since 2026-10-13.
 - DS laptops reach the field over guest Wi-Fi (`10.55.x.x`, VLAN 3, IPv4
-  only). The site router's static route sends `10.0.0.0/8` to steamboat, which
+  only). The site router's static route sends `10.0.0.0/8` to the field server, which
   masquerades onto the station bridges (`br-slotN`, gateway `10.TE.AM.254`).
 - Robot→DS UDP 1150 reaches the laptop only through the drive session's DNAT
   rule (`docs/network.md`, "DS ↔ RIO UDP and Dynamic DNAT"). A session starts
@@ -127,16 +127,16 @@ we can. Reported by the user 2026-10-14.
 - [x] Checked "no activity" session endings: real silence.
 - [x] Symptom details from the user.
 - [x] Diagnostics for the next occurrence: built and tested.
-- [x] Deploy the diagnostics: `73ed821` live on steamboat 2026-10-14 23:52
+- [x] Deploy the diagnostics: `73ed821` live on the field server 2026-10-14 23:52
       (no drive sessions at the time, so no `Robot link` line seen yet).
 - [x] 2026-10-16: still no drive sessions since the deploy, so no lines yet.
 - [x] Cover laptops sending to their robot with no drive session (gap above).
-- [x] Deploy that addition: `3ef6456` live on steamboat 2026-10-16 19:28
+- [x] Deploy that addition: `3ef6456` live on the field server 2026-10-16 19:28
       (capture listening, frontend bundle matches).
 - [x] Read team 114's 2026-10-28 occurrence from the logs (findings above).
 - [x] Split "no robot answers" from "pFMS isn't forwarding", fix the
       no-session wording.
-- [x] Deployed: `0586d9a` live on steamboat 2026-10-30 3:33 PM PDT (22:33Z),
+- [x] Deployed: `0586d9a` live on the field server 2026-10-30 3:33 PM PDT (22:33Z),
       with the rest of that day's work in one push (`579d716` included).
 - [ ] Next occurrence: confirm with the split line, and with what the team did.
 

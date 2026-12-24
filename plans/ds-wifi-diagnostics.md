@@ -5,7 +5,7 @@
 Give teams a one-step way to run a Wi-Fi diagnostic on their Driver Station
 laptop, served by pFMS, that uploads what Windows recorded about the laptop's
 Wi-Fi to the pFMS backend. An agent later reads the stored reports on
-steamboat to work out why DS laptops drop off the Wi-Fi mid-match.
+the field server to work out why DS laptops drop off the Wi-Fi mid-match.
 
 Why: on 2026-09-27 the DS laptops dropped off the Wi-Fi repeatedly
 (`plans/blue-ds-dropout-2026-09-27.md`). UniFi proved it was not one AP, not
@@ -16,10 +16,10 @@ own WLAN-AutoConfig log does.
 
 - DS laptops: Windows 10/11, Windows PowerShell 5.1 (no PS7-only syntax: no
   `??`, no ternary, no `-Parallel`). Usually not run as admin.
-- pFMS reaches them over the site Wi-Fi at `http://pfms.tsl` (steamboat,
+- pFMS reaches them over the site Wi-Fi at `http://pfms.example` (the field server,
   Caddy in front). Caddy gates `/api/*` for non-local clients with the
   access cookie, so everything lives under `/api/diag/`.
-- pFMS's working dir on steamboat is `~/practice-field-management-system`;
+- pFMS's working dir on the field server is `~/practice-field-management-system`;
   reports land in `diag-reports/wifi/<day>/` there.
 - Pieces: `diag/ds-wifi-report.ps1` (collector), `src/diagReportApi.ts`
   (+ test), wired in `src/index.ts`, UI `LaptopWifiCheck` on the team page's
@@ -54,12 +54,12 @@ own WLAN-AutoConfig log does.
 8. [x] Committed as `048368f` and pushed. Built and verified in a clean
        worktree at HEAD with only these changes (typecheck, tests, prettier,
        frontend build), then fast-forwarded `master` with a compare-and-swap.
-9. [x] Deployed `7234307` to steamboat 2026-09-28 13:54:55 on the user's
+9. [x] Deployed `7234307` to the field server 2026-09-28 13:54:55 on the user's
        go-ahead, with the 20 other sessions' commits it carried. Discarded
-       steamboat's one-line `"configVersion": 0` bun.lock change first
-       (backup in `/tmp/bun.lock.steamboat-*`). Verified: `/health` and the
-       frontend bundle both `7234307`; the script from `pfms.tsl` carries
-       `$Server = 'http://pfms.tsl'`; a real download from this desktop, run
+       the field server's one-line `"configVersion": 0` bun.lock change first
+       (backup in `/tmp/bun.lock.field-server-*`). Verified: `/health` and the
+       frontend bundle both `7234307`; the script from `pfms.example` carries
+       `$Server = 'http://pfms.example'`; a real download from this desktop, run
        with Explorer's command under Restricted, uploaded through Caddy and
        was stored and journaled. That test report was then deleted. Zero
        Defender detections.
@@ -69,18 +69,18 @@ own WLAN-AutoConfig log does.
 ## Findings / gotchas
 
 - **IPv6 arrivals now tagged (2026-09-28).** The live test came from
-  `2600:1700:459:8a1f:…` (staff network) and got no `teamFromIp`, because
+  `2001:db8:459:8a1f:…` (staff network) and got no `teamFromIp`, because
   pFMS knows Driver Stations by IPv4. The server now falls back to the
   addresses the laptop lists (`report.addresses`, both families since the
   same change) and records which matched in `teamMatchedAddress`.
 - **The team network has no IPv6 today (checked 2026-09-28, read-only).**
   UniFi's "Public" network (VLAN 3, 10.55.0.0/16) is set to IPv6 by prefix
   delegation with SLAAC, but 0 of its 9 clients held a global address,
-  steamboat's `eno1.3` has only link-local, and a 20 s capture there saw no
+  the field server's `eno1.3` has only link-local, and a 20 s capture there saw no
   router advertisements. The WAN (AT&T Business Fiber) requests the
   default delegation size (`wan_dhcpv6_pd_size_auto: true`); the WAN has
-  `2600:1700:459:8a10::48` and the only delegated /64 in use is
-  `2600:1700:459:8a1f::/64` on the staff "TSL" network. So every IPv6 web
+  `2001:db8:459:8a10::48` and the only delegated /64 in use is
+  `2001:db8:459:8a1f::/64` on the staff "TSL" network. So every IPv6 web
   client in three days (5 addresses, 182 connections) was on the staff
   network. Changing the delegation is an infrastructure change and needs
   the user's per-change approval.
@@ -88,7 +88,7 @@ own WLAN-AutoConfig log does.
   button acts on the page's source address (`src/websocketServer.ts`
   `isDriveAction` → `setRoutePreference(clientIp, …)`), and every drive
   rule is IPv4. A dual-stack DS laptop whose page arrives over IPv6 would
-  hand pFMS an address it cannot route. Steamboat has no global address on
+  hand pFMS an address it cannot route. The field server has no global address on
   VLAN 3, so such a page would arrive through the gateway and the kernel
   neighbour table could not pair it with the laptop's IPv4 either. Not
   reachable today; not built.

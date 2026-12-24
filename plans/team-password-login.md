@@ -1,7 +1,7 @@
 # Team passwords and network lock
 
 **Status: built and verified off the field (unit tests, headless browser,
-real-kernel netns test). Read-only steamboat checks passed (2026-11-16). Merged
+real-kernel netns test). Read-only field server checks passed (2026-11-16). Merged
 into local master 2026-11-16 (`c2c6472`), not deployed. The deploy thread
 takes it from there; the first real lock test needs the user's go-ahead.**
 
@@ -35,7 +35,7 @@ what it does today.
 - Notifications: `src/slackBridge.ts` (`postToChannel`), `src/pushService.ts`
   (web push, VAPID). Push subscriptions today are team-only
   (`src/teamPrefsStore.ts`); admin has none yet.
-- `LAN_URL` (e.g. `http://pfms.tsl/`) is the address field devices use.
+- `LAN_URL` (e.g. `http://pfms.example/`) is the address field devices use.
 - Team pages have no login, and everything they send is `anyone`
   (`src/wsAccess.ts`). This feature changes that only for teams that opt in.
 - Never test on field hardware: fake `RADIO_URL`, dry-run network backend,
@@ -127,7 +127,7 @@ what it does today.
   DHCP lease, or forges its address on guest Wi-Fi, gets through until the
   binding ends. This is a lock for honest mistakes and casual snooping, not a
   security boundary against a determined attacker on the same Wi-Fi.
-- Over `http://pfms.tsl` the password crosses Wi-Fi unencrypted, like the admin
+- Over `http://pfms.example` the password crosses Wi-Fi unencrypted, like the admin
   passphrase does.
 - Non-browser traffic (DS app, code deploys, SSH) can't be redirected. A laptop
   whose address changed has to open the team page or any robot web page once.
@@ -179,18 +179,18 @@ what it does today.
 - **Real-kernel test** (`scripts/test-team-lock-netns.sh`, WSL Ubuntu 24.04,
   iptables 1.8.10 nf_tables): 16/16 pass, including the REDIRECT → portal
   → 302, tcp-reset, admin-prohibited ping, robot-started flows, moving a
-  binding, counters, and cleanup. Steamboat's iptables flavour (legacy vs
+  binding, counters, and cleanup. The field server's iptables flavour (legacy vs
   nft) is unchecked: the script must never run on
   the field server itself.
-  Check `iptables --version` on steamboat (read-only) before deploying.
+  Check `iptables --version` on the field server (read-only) before deploying.
 - Frontend `eslint` is broken repo-wide (`typescript-eslint` not installed),
   pre-existing and not in the commit hooks.
 
 ## Deploy checks
 
-1. Done 2026-11-16 (read-only): steamboat has `iptables v1.8.11 (nf_tables)`,
+1. Done 2026-11-16 (read-only): the field server has `iptables v1.8.11 (nf_tables)`,
    the same flavour as the WSL test; `-P INPUT ACCEPT`; port 8180 free.
-2. Done: `/etc/pfms/environment` has `LAN_URL=http://pfms.tsl/` and
+2. Done: `/etc/pfms/environment` has `LAN_URL=http://pfms.example/` and
    `VLAN_INTERFACE=eno1`, so the lock is available and the portal sends
    laptops to the right place.
 3. First real use: a test team on a station, lock on, one laptop logged in and
@@ -216,7 +216,7 @@ what it does today.
 - [x] Ask-an-admin requests with Let in / Deny, and "Here now" on `/admin`
       (unit tests, headless browser: ask → admin lets in → page carries on to
       `/1234#network`)
-- [x] Read-only steamboat checks (deploy checks 1–2)
+- [x] Read-only field server checks (deploy checks 1–2)
 - [x] Merged into local master (`c2c6472`, 2026-11-16) after the timeline
       thread finished. Master had added `setRobotAutoConnect` (now `team`
       tier) and re-listed saved-robot/port messages as `anyone`; the
@@ -229,4 +229,4 @@ what it does today.
 
 - Don't gate any stop, or anything a Driver Station needs to stop a robot.
 - Don't change the default for teams without a password.
-- Don't test against the real radio or steamboat's firewall.
+- Don't test against the real radio or the field server's firewall.

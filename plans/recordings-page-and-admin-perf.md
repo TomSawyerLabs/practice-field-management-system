@@ -25,14 +25,14 @@ Round 2 (after the first deploy, same day):
   `frontend/src/roots/<name>.tsx`, listed in `frontend/vite.config.ts`
   (`rollupOptions.input` + the dev `stationRoutes` rewrite).
 - Production: `src/staticServer.ts` maps clean URLs to `<name>.html`
-  automatically. Caddy (`ops/servers/steamboat/sites.d/pfms.caddy`) gates
+  automatically. Caddy (`ops/servers/<field-server>/sites.d/pfms.caddy`) gates
   every external path except `/admin`, `/scores`… behind the auth check and
   `try_files {path} {path}.html` — so `/recordings` works like `/timelapse`
   with **no Caddy change**.
 - Admin sections live in `frontend/src/components/AdminPage.tsx`
   (`MatchRecordingSection` is inline, ~L1326–1597);
   `TimelapseSection.tsx`, `RecordingsInventorySection.tsx` are separate.
-- steamboat (measured 2026-10-06): `recordings/` 21 GB, 145 dirs, 1258 files
+- The field server (measured 2026-10-06): `recordings/` 21 GB, 145 dirs, 1258 files
   (621 under `.timelapse`; `active` 1.1 GB, `frames` 143 MB). Full stat walk
   of the tree: **0.01 s** — server-side sync walks are not the problem at
   this size. 144 match/clip mp4s, only 90 `.thumb.jpg`.
@@ -79,7 +79,7 @@ Round 2 (after the first deploy, same day):
 - `MatchRecorder.thumbnail()` dedupes per file but has **no concurrency cap**:
   a table of rows without thumbnails spawns ffprobe+ffmpeg per row at once.
 - Can't profile live `/admin` without the passphrase → profiled locally:
-  metadata-only copy of steamboat's recordings in
+  metadata-only copy of the field server's recordings in
   `C:\Users\camer\pfms-perf-sample\` (mp4s are empty placeholders, so
   uncached thumbnails fail there in ~1.5 s instead of generating), dry-run
   backend run from that dir (`DRY_RUN=1 MATCH_RECORDINGS_DIR=…`), Vite on
@@ -88,10 +88,10 @@ Round 2 (after the first deploy, same day):
   53.8 s of request time (max 3 s), 19 timelapse stills up to 2 s each, the
   timelapse listing 575 ms — yet each endpoint alone is fast: cached thumb
   6 ms local / ~25 ms prod, listing 20 ms local and prod. **Cause: browser
-  HTTP/1.1 limit of 6 connections per origin** (pfms.tsl is plain http);
+  HTTP/1.1 limit of 6 connections per origin** (pfms.example is plain http);
   every uncached thumbnail holds a slot for ffprobe+ffmpeg while everything
   else on the page queues behind it.
-- Thumbnail generation on steamboat: ffprobe 0.24 s + ffmpeg 0.49 s, works.
+- Thumbnail generation on the field server: ffprobe 0.24 s + ffmpeg 0.49 s, works.
   15 of the newest 40 recordings (recent practice clips) have no thumb yet —
   never requested, so the first admin view pays for them all at once.
 - Idle /admin: no long tasks over 10 s (dev build). DOM 2418 nodes, 82 imgs.
@@ -127,20 +127,20 @@ Round 2 (after the first deploy, same day):
 3. ~~Perf fixes~~ — timelapse listing refetch `3e6349f`; thumbnail warm-up
    and cap `4559638`.
 4. ~~Typecheck, tests (836 pass), production build~~ — done.
-5. ~~Deploy to steamboat~~ — `42fddcd` deployed 2026-10-06 15:38. The log
+5. ~~Deploy to the field server~~ — `42fddcd` deployed 2026-10-06 15:38. The log
    showed `making 54 missing thumbnail(s) in the background` at 15:39:17
    (one minute after start); thumbnails went from 90 to 144 of 144 mp4s
-   with no failures. `http://pfms.tsl/recordings` → 200, title Recordings.
+   with no failures. `http://pfms.example/recordings` → 200, title Recordings.
 6. ~~Round 2~~ — log redaction `bc5ab21`, admin re-auth on reconnect
    `9407804`, tabs + public /recordings + /timelapse `574aa3e`. Verified
    locally with headless Chromium (`harness/e2e.ts`: 20/20; and
    `harness/reconnect.ts`: delete accepted after a real backend restart,
    log shows `token: '***'`). 841 tests pass.
-7. ~~Deploy round 2~~ — `4a4b57d` deployed 2026-10-06 16:42. Fresh browser on pfms.tsl: /recordings opens without login (25 rows, no Delete, no settings), /timelapse opens, /admin still asks for the passphrase. Journal shows `token: '***'`.
+7. ~~Deploy round 2~~ — `4a4b57d` deployed 2026-10-06 16:42. Fresh browser on pfms.example: /recordings opens without login (25 rows, no Delete, no settings), /timelapse opens, /admin still asks for the passphrase. Journal shows `token: '***'`.
 
 ## Progress log
 
-- [x] Mapped code, routing, Caddy; measured steamboat disk + ws traffic
+- [x] Mapped code, routing, Caddy; measured the field server disk + ws traffic
 - [x] Local profile (load is request-queue bound, not render bound)
 - [x] /recordings page (`a5fd57e`)
 - [x] Timelapse listing no longer refetches every 15 s (`3e6349f`)
@@ -149,20 +149,20 @@ Round 2 (after the first deploy, same day):
       headless before/after measurement
 - [x] Logged the 122 kB `matchHistoryState`-on-connect issue in ISSUES.md
       (bigger fix, out of scope)
-- [x] Deployed `42fddcd` to steamboat; warm-up filled all 144 thumbnails
+- [x] Deployed `42fddcd` to the field server; warm-up filled all 144 thumbnails
 - [x] Server log no longer records passphrase / tokens (`bc5ab21`)
 - [x] Open admin pages re-authenticate after reconnect (`9407804`)
 - [x] /admin tabs, match status removed, Force stop beside E-STOP;
       video settings only in Admin → Video; /recordings and /timelapse
       open to anyone, admin controls only for admins (`574aa3e`)
-- [x] Deployed round 2 (`4a4b57d`), verified on pfms.tsl
+- [x] Deployed round 2 (`4a4b57d`), verified on pfms.example
 
 ## Open questions for the user
 
 None. Closed:
 
 1. Deploy round 2 — done (`4a4b57d`).
-2. Plain-text passphrase in steamboat's journal — Cameron (2026-10-06): it
+2. Plain-text passphrase in the field server's journal — Cameron (2026-10-06): it
    is a low-security passphrase, **don't change it** and **don't vacuum the
    journal**; normal log rotation ages the old lines out. New lines are
    redacted since `bc5ab21`.
@@ -172,7 +172,7 @@ None. Closed:
 ## Things not to do
 
 - Don't touch Caddy/ops — not needed, and needs per-change authorization.
-- Don't bypass the admin passphrase on steamboat to profile.
-- Don't rotate the admin passphrase or vacuum steamboat's journal — Cameron
+- Don't bypass the admin passphrase on the field server to profile.
+- Don't rotate the admin passphrase or vacuum the field server's journal — Cameron
   declined both (2026-10-06).
 - Don't read the logged passphrase out of the journal; count matches only.

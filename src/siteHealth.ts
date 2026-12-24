@@ -11,7 +11,7 @@ import { request as httpsRequest } from 'node:https';
  * page the way a browser would and read which page came back.
  *
  * One address serving the public-only page means some devices on the field
- * network are shut out. That is exactly how pfms.tsl broke in August 2026: the
+ * network are shut out. That is exactly how pfms.example broke in August 2026: the
  * name gained an AAAA record, devices that prefer IPv6 connected from a global
  * address, and the proxy's private-range test sent them the public page.
  *

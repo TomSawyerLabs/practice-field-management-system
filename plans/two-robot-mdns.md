@@ -11,9 +11,9 @@ robot for a match.
 
 ## Environment / context
 
-- Field server: steamboat (`ssh steamboat`, passwordless sudo). The backend
+- Field server: the field server (`ssh field-server`, passwordless sudo). The backend
   runs `node dist`, Node v22.20.0. Python 3 is on the host. pFMS's websocket
-  is behind Caddy: `ws://10.55.0.5/ws` with `Host: pfms.tsl` from the team
+  is behind Caddy: `ws://10.55.0.5/ws` with `Host: pfms.example` from the team
   network (TLS there is refused).
 - Each station has a bridge `br-slotN` (VLAN 10×N). A team's station gets
   `10.TE.AM.<VLAN_HOST_OCTET>` (default `.254`) as a /24 on its bridge, so
@@ -58,7 +58,7 @@ laptop.
 - **One mDNS system for every team**, no old/new or duplicated-team split
   (user, 2026-10-12).
 - **Prove it on a live robot from this PC before deploying** (the laptop
-  test above), not with probes from steamboat alone.
+  test above), not with probes from the field server alone.
 - **Next design: one socket per station pinned to its bridge with
   `SO_BINDTODEVICE`**, sending ordinary queries from `.254:5353` and
   receiving only that bridge's answers. No extra addresses, NAT exceptions
@@ -67,18 +67,18 @@ laptop.
   the DNAT would take). Node can't set `SO_BINDTODEVICE`.
 - **The helper is a native addon, Rust preferred** (modern C++ acceptable),
   **not Python** (user, 2026-10-12). How it's built and shipped (CI
-  prebuilds vs building on steamboat) is still open.
+  prebuilds vs building on the field server) is still open.
 
 ## Findings / gotchas
 
 - **Rust addon works, but sends collide in conntrack (2026-10-12, 13:04).**
   Built in WSL (rustup in WSL Ubuntu, napi-rs 2, libc), live-tested from
-  `/tmp/pfms-mdns-test/` on steamboat. A pinned socket on `br-slot1`:
+  `/tmp/pfms-mdns-test/` on the field server. A pinned socket on `br-slot1`:
   `sendto` returns EPERM exactly when conntrack holds a
   `10.19.67.254:5353 → 224.0.0.251:5353` entry made by the reflector's
   socket going out the _other_ bridge, and works when there's none.
   Correlated over 10 tries. Cause: the bridge MASQUERADE
-  (`-o br-slotN -j MASQUERADE`) also matches steamboat's own output, and
+  (`-o br-slotN -j MASQUERADE`) also matches the field server's own output, and
   the kernel drops a masqueraded connection whose output interface
   changed (`nf_nat_oif_changed`). Python's identical sequence gets the same
   EPERM, so it isn't the addon's code.
@@ -86,12 +86,12 @@ laptop.
 - **Per-station addresses didn't work.** 11:35, from this PC: queries went
   out the right bridges from `.253`/`.252`, but no device answered any of
   them. 11:18 capture: the Limelights, roboRIO and radio each sent
-  `who-has 10.19.67.253` about once a second. Steamboat replied every time,
+  `who-has 10.19.67.253` about once a second. The field server replied every time,
   and they never sent the answer. Something on the robot side drops ARP
   replies for an address it hasn't seen (cause not found). Don't revisit.
 - **MASQUERADE applies to pFMS's own output.** `-o br-slotN -j MASQUERADE`
   rewrote `.253` to `.254` (proved by the roboRIO answering
-  `.254:<same port>`). Remember this for anything sent from steamboat onto
+  `.254:<same port>`). Remember this for anything sent from the field server onto
   a bridge.
 - Probes from `.254` are ambiguous while a team is on two stations: the
   kernel picks the bridge. Several mid-day "nothing answers .254" results
@@ -102,7 +102,7 @@ laptop.
 - Robots can power off between tests (11:03:35 "Robot dropped off the field
   radio"). Check `ping 10.19.67.2` before reading anything into silence.
 - The leftover `.253`/`.252` /32s and `pfms-nat-mdns-*` RETURN rules stay
-  on steamboat until the next reconfigure of those stations. Harmless.
+  on the field server until the next reconfigure of those stations. Harmless.
 - `br-slot1` showed 57 members of 224.0.0.251 in `/proc/net/igmp` (logged
   in ISSUES.md).
 
@@ -143,7 +143,7 @@ laptop.
 - [x] Verified from this PC (VLAN 3): routed to slot3 (1700-franz),
       `roboRIO-1700-FRC.local → 10.17.0.2` and `radio.local → 10.17.0.1`.
       The capture showed a QM query out br-slot3 from .254 and multicast
-      answers. `/tmp/pfms-mdns-test` deleted on steamboat.
+      answers. `/tmp/pfms-mdns-test` deleted on the field server.
 - [ ] Not yet seen live: two robots of one team both on. 1967's robots
       were off at 14:32. Check with `laptop-test.mjs` on slot1 + slot2
       when they're both up.

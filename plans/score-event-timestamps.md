@@ -76,8 +76,8 @@ land in the right period automatically.
   GoalProcessor.process), `main.py` (loop, forwarder.send calls),
   `match.py` (review tally), `config.py`. Smoke tests:
   `uv run --extra web python scripts/smoke_match.py`.
-- Counter runs as a user systemd service on `sentinel`; pFMS at
-  `http://pfms.tsl`. Deploy of pFMS is via the `deploy` skill (not part of
+- Counter runs as a user systemd service on `gpu-host`; pFMS at
+  `http://pfms.example`. Deploy of pFMS is via the `deploy` skill (not part of
   this task unless asked).
 
 ## Plan / steps
@@ -169,11 +169,11 @@ land in the right period automatically.
 
 - 2026-09-13: plan written. pFMS side implemented, tested (33 `bun test`
   cases) and committed as 6839df2. Counter side implemented, smoke-tested
-  and committed. Both deployed 2026-09-13 ~15:12 PDT: pFMS on steamboat (origin/master 7840156, cherry-picked onto the remote tip from a temp worktree because a peer session had this tree dirty), counter on sentinel (897046d on branch fix/package-for-latest-uv, PR #1 still unmerged). Verified: new API live via pfms.tsl, counter holds a WebSocket to pFMS. Steamboat gotcha: its bun.lock had a `configVersion` line added by a newer bun that blocked `git pull`; discarded (metadata only).
+  and committed. Both deployed 2026-09-13 ~15:12 PDT: pFMS on the field server (origin/master 7840156, cherry-picked onto the remote tip from a temp worktree because a peer session had this tree dirty), counter on the GPU host (897046d on branch fix/package-for-latest-uv, PR #1 still unmerged). Verified: new API live via pfms.example, counter holds a WebSocket to pFMS. The field server gotcha: its bun.lock had a `configVersion` line added by a newer bun that blocked `git pull`; discarded (metadata only).
 
 ## Open questions for the user
 
-1. `pfms_capture_latency_ms` defaults to 0. Worth measuring on sentinel
+1. `pfms_capture_latency_ms` defaults to 0. Worth measuring on the GPU host
    (e.g. film a clock visible to the camera and compare with the
    counter's logged frame time) and setting in `config.json`.
 2. Deploy: both sides need deploying together-ish. Old counter + new pFMS

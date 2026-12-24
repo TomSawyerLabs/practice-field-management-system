@@ -133,7 +133,7 @@ describe('sorting out what was heard', () => {
 });
 
 describe('knowing the field AP by its addresses', () => {
-  // As heard on steamboat 2026-10-05: one access point per station slot,
+  // As heard on the field server 2026-10-05: one access point per station slot,
   // `no-team-<n>` on slots with no team.
   const fieldAp = (slot: number, ssid: string, signal = -57) => bss(`4a:da:35:b1:24:0${slot}`, ssid, 13, signal);
 

@@ -2,7 +2,7 @@
 
 What can only be settled at the field, with what to try and what each result
 means. Written from the 2026-10-30 audit of `ISSUES.md`, which also settled
-everything that code, the steamboat journal and the ops repo could answer.
+everything that code, the field server journal and the ops repo could answer.
 
 ## Goal
 
@@ -12,10 +12,10 @@ change.
 
 ## Environment / context
 
-- Read results off steamboat, read-only:
+- Read results off the field server, read-only:
   `journalctl -u practice-field-management-system --since "10 minutes ago"`.
   Journald drops some lines, so a missing line proves nothing on its own.
-- `recordings/<id>/telemetry.csv` on steamboat has about 4 rows a second per
+- `recordings/<id>/telemetry.csv` on the field server has about 4 rows a second per
   station. Its `enabled` column is the DS's status byte
   (`src/sessionMetadata.ts`), so it shows what the DS thinks, for matches and
   practice runs.
@@ -102,10 +102,10 @@ Needs 5940 or another SystemCore robot, driven for a few minutes on a 2027 DS.
 Note the time of an enable, a disable and any brownout. This is step 3 of
 `plans/systemcore-robot-capture.md`.
 
-| Result                                                                                                   | Meaning                                                                                 |
-| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `systemcore-captures/systemcore-YYYY-MM-DD.pcap` exists on steamboat with traffic both ways on UDP 1110. | Ready to decode.                                                                        |
-| No file, though the DS drove the robot through the field.                                                | The capture isn't seeing it: check the tcpdump filter is live and the robot was marked. |
+| Result                                                                                                          | Meaning                                                                                 |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `systemcore-captures/systemcore-YYYY-MM-DD.pcap` exists on the field server with traffic both ways on UDP 1110. | Ready to decode.                                                                        |
+| No file, though the DS drove the robot through the field.                                                       | The capture isn't seeing it: check the tcpdump filter is live and the robot was marked. |
 
 Also look at the team page while the robot is outside a match. No battery there
 is expected until the parser exists. In a match, battery does show, because the
@@ -153,15 +153,15 @@ an NI DS and a 2027 DS. Try to clear it during the wait. Clear it, then try the
 
 - **Out-of-match release.** The status-2 reply was removed on 2026-10-04. A DS
   outside a match now gets no reply (`resolveTeamSlot` in `src/index.ts`; 304
-  `no reply: local control` lines since). steamboat doesn't set
+  `no reply: local control` lines since). The field server doesn't set
   `FMS_TCP_REPLY_STATIONS`, and its question has been answered: any assignment
   hides Enable. Whether every DS really comes back is checks 3 and 4.
 - **Public match links work.** The change is in ops (`5dd09da`, `cedfaae`) and
-  live: Caddy's running config on steamboat has the `/api/public/*`,
+  live: Caddy's running config on the field server has the `/api/public/*`,
   `/matches/*` and `/practice/*` rules. `pfms.log` shows off-site addresses
   getting JSON and video from `/api/public/*`, most recently JSON at 9:53 AM PDT
   (16:53Z) on 2026-10-30. No proxy change is needed.
-- **balls-counter** still runs the unmerged branch. sentinel is at `897046d` on
+- **balls-counter** still runs the unmerged branch. The GPU host is at `897046d` on
   `fix/package-for-latest-uv`, and the service is up. `cinderblock/balls-counter`
   PR #1 is open, mergeable, 9 ahead of master and 0 behind, with no reviews or
   checks. Its last commit is from 2026-09-13.

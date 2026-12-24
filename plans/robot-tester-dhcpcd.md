@@ -7,7 +7,7 @@ answered, so its timeout and retry path never ran. Make that path actually work.
 
 ## Environment
 
-- steamboat: Debian `dhcpcd-base` 1:10.1.0-8, `TEST_INTERFACE` = `eno1.99`
+- The field server: Debian `dhcpcd-base` 1:10.1.0-8, `TEST_INTERFACE` = `eno1.99`
 - WSL Ubuntu: dhcpcd 10.0.6, used as a lab
 - Lab: `unshare -Urnm` namespace with a veth pair and a small Python DHCP server, so
   no route to anything. `/etc/passwd` is bind-mounted without the `dhcpcd` user,
@@ -31,7 +31,7 @@ the tester as stuck as before.
    `DHCPCD_DAEMONISE`, and that bit is what arms `handle_exit_timeout`. In the lab,
    `--waitip=4 --nobackground --timeout 1` was still running after 8 s.
 3. **`--timeout 1` would have been fatal if it had worked.** A fresh lease with ARP
-   probing took 6.7 s in the lab, and steamboat takes about 1 s to send its first
+   probing took 6.7 s in the lab, and the field server takes about 1 s to send its first
    DISCOVER.
 4. **dhcpcd exits 0 on SIGTERM**, so a timed-out attempt looks like a lease to code
    that only checks the exit code.
@@ -57,11 +57,11 @@ the tester as stuck as before.
 
 ## Progress
 
-- [x] Reproduce and confirm the causes (lab plus steamboat journal)
+- [x] Reproduce and confirm the causes (lab plus the field server journal)
 - [x] Fix `src/robotTestMonitor.ts`, with tests in `src/robotTestMonitor.test.ts`
 - [x] Update `docs/robot-tester.md`
 - [x] Log the separate `--reboot 0` problem on dhcpcd 10.0.x in `ISSUES.md`, since fixed
       with `--reboot 2` (`plans/station-test-port-fixes.md`)
-- [x] Confirmed on steamboat after the `0586d9a` deploy, 2026-10-30 3:34 PM PDT
+- [x] Confirmed on the field server after the `0586d9a` deploy, 2026-10-30 3:34 PM PDT
       (22:34Z): `ps` shows `dhcpcd: eno1.99 [ip4]`, and the journal shows it
       started and stopped by turns, with no `[manager]`

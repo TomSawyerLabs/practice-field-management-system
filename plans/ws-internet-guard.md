@@ -1,6 +1,6 @@
 # Keep internet visitors from running the field over `/ws`
 
-**Status: finished and live. The guard (pFMS `4c4b24a`), the Caddy change (ops `f9bec1c`), the admin login limit (`26f552c`), the stranger's view and the scrypt passphrase hash are all running. The last two arrived in `8a2dd38`, running on `steamboat` since 1:09 PM PDT (20:09Z) 2026-10-31.**
+**Status: finished and live. The guard (pFMS `4c4b24a`), the Caddy change (ops `f9bec1c`), the admin login limit (`26f552c`), the stranger's view and the scrypt passphrase hash are all running. The last two arrived in `8a2dd38`, running on `field-server` since 1:09 PM PDT (20:09Z) 2026-10-31.**
 
 ## Goal
 
@@ -14,12 +14,12 @@ Read from Caddy's log, the journal's unit list and the ops repo on 2026-10-30,
 around 5:30 PM PDT (2026-10-31 00:30Z). Read-only. The live site was not probed
 from outside.
 
-| Path                                       | Peer pFMS sees | `X-Forwarded-For` pFMS receives                            |
-| ------------------------------------------ | -------------- | ---------------------------------------------------------- |
-| On site, `pfms.tsl` or split DNS, to Caddy | loopback       | the client's own address, one entry, private               |
-| Internet, through Cloudflare, to Caddy     | loopback       | `<whatever the client sent>, <real client>, <Cloudflare>`  |
-| Internet, straight to the origin, to Caddy | loopback       | the real client, one entry. Caddy replaces what was sent   |
-| Straight to `:9005`                        | the client     | Whatever it sent. Only read if the peer is a trusted proxy |
+| Path                                           | Peer pFMS sees | `X-Forwarded-For` pFMS receives                            |
+| ---------------------------------------------- | -------------- | ---------------------------------------------------------- |
+| On site, `pfms.example` or split DNS, to Caddy | loopback       | the client's own address, one entry, private               |
+| Internet, through Cloudflare, to Caddy         | loopback       | `<whatever the client sent>, <real client>, <Cloudflare>`  |
+| Internet, straight to the origin, to Caddy     | loopback       | the real client, one entry. Caddy replaces what was sent   |
+| Straight to `:9005`                            | the client     | Whatever it sent. Only read if the peer is a trusted proxy |
 
 `pfms.tomsawyerlabs.com` is proxied by Cloudflare. In the log every external
 `/ws` has a Cloudflare `remote_ip`, a public `client_ip` and a `Cf-Connecting-Ip`.
@@ -142,11 +142,11 @@ Refused from outside with no credential, that a reader might expect to stay:
 - **`trusted_proxies_strict` doesn't protect pFMS on its own.** It fixes Caddy's
   own `client_ip`, but Caddy keeps what a trusted upstream sent when it forwards.
   Reproduced with a throwaway Caddy v2.11.3 on loopback, Cloudflare's address
-  stood in for by `127.0.0.1`. Sent `X-Forwarded-For: 10.255.0.50, 203.0.113.7`:
+  stood in for by `127.0.0.1`. Sent `X-Forwarded-For: 10.20.0.50, 203.0.113.7`:
 
   ```
   X-Caddy-Client-Ip: 203.0.113.7
-  {"xff":"10.255.0.50, 203.0.113.7, 127.0.0.1", ...}
+  {"xff":"10.20.0.50, 203.0.113.7, 127.0.0.1", ...}
   ```
 
   `getRealClientIp` read the leftmost entry, so it believed the forgery. An
@@ -174,7 +174,7 @@ Refused from outside with no credential, that a reader might expect to stay:
   on site. So a connection whose `Origin` doesn't match its `Host` counts as an
   outsider too, and its cookie doesn't count. `X-Forwarded-Host` is also accepted,
   for a proxy that rewrites `Host`. Tools with no `Origin` are judged on address.
-- `steamboat` has no global IPv6 on any interface today, so neither Caddy's
+- `field-server` has no global IPv6 on any interface today, so neither Caddy's
   `onlink` nor pFMS sees an IPv6 prefix. The /60 widening matters only if it
   comes back.
 - With `TRUSTED_PROXIES` unset, a proxy on the same host made everyone look like
@@ -236,7 +236,7 @@ passphrases.
   unclaimed. Sessions already open keep working. Rolling back needs a copy of
   `admin-auth.json` from before the first login.
 - **Saves are now atomic,** temp file then rename, and `0600`. Before, a torn write
-  read as a field nobody had claimed. On `steamboat` the file was `root:root 0644`
+  read as a field nobody had claimed. On `field-server` the file was `root:root 0644`
   and the service runs as root in a directory it can write, so the rename works
   and the file becomes `0600`. Nothing else reads it.
 - **Logins check one at a time, off the event loop,** with 8 waiting at most; a try
@@ -244,7 +244,7 @@ passphrases.
   decision above), so without this a flood would cost 128 MiB per try.
 - **The operator code isn't the same weakness, and wasn't changed.** It has been
   scrypt since it was built, at Node's default N=2^14, with an 8-character minimum,
-  a limit on every try, and no way to try it from outside. `steamboat` has no
+  a limit on every try, and no way to try it from outside. `field-server` has no
   `operator-auth.json` yet. Raising its cost would be a stored-format change for
   little gain.
 - `AdminAuthGate` said "Invalid passphrase" a fixed second after every try, so a
@@ -286,10 +286,10 @@ hardening design, which keeps `{client_ip}` placeholders. Checked: `caddy adapt`
 passes with the `onlink` blocks removed (the local Caddy doesn't have that
 plugin), and all three proxies set the header. The header's effect was seen on the
 loopback Caddy: `{"xff":"203.0.113.7"}`. Pushing to ops starts Server Deploys, which
-reloads Caddy on `steamboat`.
+reloads Caddy on `field-server`.
 
 Seen live, read-only: all 6 pFMS proxies that matter carry the header (3 for each of
-the two site blocks), strict mode is on, Caddy reloaded in place, `pfms.tsl` and a
+the two site blocks), strict mode is on, Caddy reloaded in place, `pfms.example` and a
 WebSocket upgrade through Caddy answer, and the journal shows a real visitor address
 (`99.47.71.x`) where a Cloudflare edge would have shown. Server Deploys and Perimeter
 Check both passed. No forged request was sent to the live site.
@@ -318,7 +318,7 @@ the live site wasn't touched.
 ### The stranger's view, the passphrase hash and the firmware API
 
 All on this PC, 2026-10-30, stub engine and radio, fake `RADIO_URL`, headless. The
-live site and `steamboat`'s auth files weren't touched; the file's owner, mode and
+live site and `field-server`'s auth files weren't touched; the file's owner, mode and
 key names were read over SSH.
 
 - Real sockets in `src/wsAccess.test.ts`: a stranger hears only `serverInfo`, every

@@ -18,7 +18,7 @@ the site: an internet visitor to the same page sees a notice, not the queue.
   On site, split DNS points the public name at the host, so a TV on the LAN
   reaches it directly.
 - `/scores` and `/ws/scores` are open to the internet (ops
-  `servers/steamboat/sites.d/pfms.caddy`). `/ws/scores` is the read-only socket
+  `servers/<field-server>/sites.d/pfms.caddy`). `/ws/scores` is the read-only socket
   (`publicConnections` in `src/websocketServer.ts`).
 
 ## Decisions (don't re-ask)
@@ -47,7 +47,7 @@ the site: an internet visitor to the same page sees a notice, not the queue.
 
 ## Findings / gotchas
 
-- The Caddy log (`/var/log/caddy/pfms.log`) is root-only on steamboat, so
+- The Caddy log (`/var/log/caddy/pfms.log`) is root-only on the field server, so
   whether Chromecasts arrive from a LAN address could not be read there. The
   public socket now logs its address and on/off-site verdict, which answers
   it after a deploy. A Chromecast that ignores DHCP DNS (hardcoded 8.8.8.8)

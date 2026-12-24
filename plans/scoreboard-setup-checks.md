@@ -196,13 +196,13 @@ The ladder, as asked for (usually turns green in this order):
 
 - **Joysticks.** `countDsJoysticks` follows the documented DS→robot packet
   layout and is unit-tested against hand-built packets, not a capture. The
-  first time a legacy DS drives through steamboat, check the column shows
+  first time a legacy DS drives through the field server, check the column shows
   the right count. Two things could leave it reading `?`: DS→robot traffic
-  not crossing steamboat (memory `ds-out-of-match-observability` says it
+  not crossing the field server (memory `ds-out-of-match-observability` says it
   only sometimes does), or the DS sending a tag layout that differs from
   the docs. To look: `tcpdump -i <vlan parent> -X 'udp and dst port 1110'`.
 - **Comms without DS status.** The fallback (robot→DS 1150 replies mean
-  comms) relies on those replies always crossing steamboat, which the
+  comms) relies on those replies always crossing the field server, which the
   memory notes say is true.
 
 ## Open questions for the user

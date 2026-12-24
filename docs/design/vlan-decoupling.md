@@ -207,7 +207,7 @@ Use Linux bridges on the pFMS host to dynamically connect physical port VLANs to
 - ARP/DHCP behavior across bridges needs testing
 - The pFMS host becomes a L2 bridge, which has different failure modes than L3 routing
 
-**"Steamboat" variant:** If the project uses a dedicated Linux box (sometimes called "steamboat" in FRC contexts) as the network bridge between field-side ports and the radio trunk, the bridging happens on that box instead of the pFMS host. Same Linux bridge approach, different physical location.
+**Dedicated-server variant:** If the project uses a dedicated Linux box as the network bridge between field-side ports and the radio trunk, the bridging happens on that box instead of the pFMS host. Same Linux bridge approach, different physical location.
 
 #### Approach C: 802.1Q Trunk to DS Laptops + Software Routing
 

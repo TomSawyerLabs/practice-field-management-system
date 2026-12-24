@@ -10,7 +10,7 @@ to slot4.
 
 ## Environment / context
 
-- Host: steamboat, pFMS PID 571425 (running `e4e2768`), journal
+- Host: the field server, pFMS PID 571425 (running `e4e2768`), journal
   `journalctl -u practice-field-management-system`, ground truth
   `~/practice-field-management-system/match-history.json` entry 64
   (`e2fc6b70-…`).

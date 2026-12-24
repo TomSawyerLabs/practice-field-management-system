@@ -22,9 +22,9 @@ join, longer scan cycle) was judged a non-issue.
   `src/types.ts` (`RobotWifiScanState`, `SixGhzWatchState`, `WifiCardInfo`),
   admin UI in `frontend/src/components/AdminPage.tsx`, docs
   `docs/robot-tester.md` (Robot Wi-Fi scan + 6 GHz watch sections).
-- steamboat cards: `wlp0s20f3` Intel AC 9560 (2.4 + 5 GHz, robot scan) and
+- The field server cards: `wlp0s20f3` Intel AC 9560 (2.4 + 5 GHz, robot scan) and
   `wlx90de80351083` MT7921AU (2.4/5/6 GHz, 6 GHz watch).
-- steamboat has **no `iw`** (checked 2026-10-12: `iw: command not found`), so
+- The field server has **no `iw`** (checked 2026-10-12: `iw: command not found`), so
   a card's bands can't be read before pFMS runs wpa_supplicant on it.
 - Earlier plans: `plans/robot-wifi-scan.md`, `plans/competing-ap-6ghz-watch.md`,
   `plans/admin-wifi-cards.md`.
@@ -76,7 +76,7 @@ Current step: done — committed `af79f1a`, deployed `c6dfb5e`; both jobs on `wl
   card's ~100 channels ≈ 20 s), then a 10 s rest.
 - `get_capability freq` skips disabled channels, so 6 GHz shows only once the
   country is applied; read it each cycle (cheap) rather than once.
-- Bands for a card pFMS has never run are unknown (no `iw` on steamboat),
+- Bands for a card pFMS has never run are unknown (no `iw` on the field server),
   so the pickers allow it and the job reports a missing band once it runs.
   Known bands are in-memory only (re-learned at startup from configured cards).
 - `fmsServer.test.ts` fails on this Windows machine with `listen EACCES
@@ -87,7 +87,7 @@ Current step: done — committed `af79f1a`, deployed `c6dfb5e`; both jobs on `wl
   in a scratch worktree, then committed normally once the other thread
   landed `341c1ef`.
 
-- steamboat's `NRestarts` climbs by one per deploy: the graceful reload is
+- The field server's `NRestarts` climbs by one per deploy: the graceful reload is
   SIGHUP → exit → `Restart=always`. Not a crash; match each "Scheduled
   restart job" with a "Deploy announcement posted" line.
 
@@ -99,8 +99,8 @@ Current step: done — committed `af79f1a`, deployed `c6dfb5e`; both jobs on `wl
 - [x] 4 wifiCards classify by jobs + bands, test joins via the card; index pool wiring
 - [x] 5 admin page: job chips, band notes, robot problem alert, channel per robot heard
 - [x] 6 docs (`docs/robot-tester.md` "One card or two", `docs/configuration.md`), typecheck, tests — committed `af79f1a`
-- [x] 7 deployed `c6dfb5e` 2026-10-12 23:38: `wlp0s20f3` 38 channels (2.4: 13, 5: 25), `wlx90de80351083` 98 (2.4: 11, 5: 28, 6: 59), watch learned the field AP's addresses, no scan errors. Optional next: both jobs on `wlx90de80351083` (a setting change on steamboat — needs the user's OK)
-- [x] 8 both jobs on the MT7921AU (user's go-ahead 2026-10-13): steamboat
+- [x] 7 deployed `c6dfb5e` 2026-10-12 23:38: `wlp0s20f3` 38 channels (2.4: 13, 5: 25), `wlx90de80351083` 98 (2.4: 11, 5: 28, 6: 59), watch learned the field AP's addresses, no scan errors. Optional next: both jobs on `wlx90de80351083` (a setting change on the field server — needs the user's OK)
+- [x] 8 both jobs on the MT7921AU (user's go-ahead 2026-10-13): the field server
       `setup-config.json` `robotWifiInterface` `wlp0s20f3` → `wlx90de80351083`
       (backup `setup-config.json.bak-20261013-110844`), `./update.sh force` at
       11:09 with the field idle. One pFMS wpa_supplicant on the card, 98
@@ -113,5 +113,5 @@ None.
 
 ## Things not to do
 
-- Don't install `iw` (or anything) on steamboat without per-change approval.
+- Don't install `iw` (or anything) on the field server without per-change approval.
 - Don't stage other threads' changes in `src/types.ts` / `src/matchEngine.ts`.

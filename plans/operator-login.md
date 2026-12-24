@@ -25,7 +25,7 @@ slowing down a volunteer, and without ever slowing down a stop.
 - `src/externalAccessAuth.ts`: `/admin/auth/<token>` sets a 365-day `Secure`,
   `HttpOnly` cookie. The reverse proxy asks `/api/auth/check` about external
   visitors. This is about who sees the internal UI, not who may act.
-- Reference deployment: `servers/steamboat/sites.d/pfms.caddy` in the ops repo
+- Reference deployment: `servers/<field-server>/sites.d/pfms.caddy` in the ops repo
   (read at `edf48bd`, not changed). Private addresses, which include guest
   Wi-Fi, get the internal UI with no check.
 - Never test on field hardware. Tests use the stub engine and stub radio in
@@ -45,7 +45,7 @@ slowing down a volunteer, and without ever slowing down a stop.
 This assumes volunteers change from day to day and use their own phones on
 guest Wi-Fi; correct this if it is wrong, since the recommendation leans on it. `/match` and `/staff` send a Driver Station to a phone with a QR code,
 so that phone has to be able to get in within seconds. The field is served as
-both `http://pfms.tsl` and `https://pfms.tomsawyerlabs.com`. Those are separate
+both `http://pfms.example` and `https://pfms.tomsawyerlabs.com`. Those are separate
 origins, so a browser would log in once for each.
 
 These pages stay as they are: team pages, `/scores` and Cast TVs, `/queue` and
@@ -90,7 +90,7 @@ Say this plainly so the login isn't mistaken for more than it is.
   team: `/overview`'s station cards can clear another team's Wi-Fi today.
 - **Reading stays open on site.** Every `/ws` socket there gets the field state.
   From outside it takes a credential: `plans/ws-internet-guard.md`.
-- **The credential can be read off the air.** On `http://pfms.tsl` a login
+- **The credential can be read off the air.** On `http://pfms.example` a login
   crosses Wi-Fi unencrypted, as the admin passphrase does today.
 - **The internet.** See the first finding below. Fixed separately:
   `plans/ws-internet-guard.md`.
@@ -182,7 +182,7 @@ Say this plainly so the login isn't mistaken for more than it is.
   the page: it takes the stop controls away.
 - Don't gate anything a team page sends.
 - Don't expire a token on a timer, or add a confirm-your-login step to a stop.
-- Don't touch Caddy, steamboat or the ops repo for this. Don't test against the
+- Don't touch Caddy, the field server or the ops repo for this. Don't test against the
   live site or the real radio.
 - Don't change e-stop behaviour here. `issues/stop-cut` owns it.
 - Don't show the pairing QR in a dialog: on `/match` it would cover the E-STOP.

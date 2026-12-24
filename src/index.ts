@@ -392,7 +392,7 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
   matchEngine.setOutOfMatchHold(outOfMatchHoldReason);
 
   // A team Stop, network layer: while a station is stopped from its team's
-  // page out of a match, steamboat drops its Driver Station's control packets
+  // page out of a match, the field server drops its Driver Station's control packets
   // to the robot, so the robot stops within ~100 ms. That DS isn't under field
   // control, so nothing else would stop it (ISSUES.md: replacing this with
   // field control). The cut lasts until the team lets the robot drive again.

@@ -16,7 +16,7 @@ import { TimelapseArchiveSection } from './TimelapseSection';
  * server checks those again whoever sends them.
  *
  * Its own page rather than part of /admin: these sections load dozens of
- * thumbnails and stills, and on plain-HTTP pfms.tsl the browser fetches only
+ * thumbnails and stills, and on plain-HTTP pfms.example the browser fetches only
  * six things at a time per host.
  */
 export function RecordingsPage() {

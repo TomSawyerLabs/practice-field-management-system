@@ -60,7 +60,7 @@ set and managed by admins only.
 - [x] Backend: `hostTeams` setting, `keep` on the clear, `stays` on the
       post-match release, scheduler and match-end wiring.
 - [x] Scrimmage follows the queue instead of a checkbox.
-- [x] Steamboat runs the reset: `RADIO_CLEAR_SCHEDULE=0 6 * * *` in
+- [x] The field server runs the reset: `RADIO_CLEAR_SCHEDULE=0 6 * * *` in
       `/etc/pfms/environment`, last fired 2026-10-30 6:00 AM PDT (13:00Z).
 - [x] Frontend: Host team card on `/admin`, host last and labelled on Teams &
       Controls and the CSA page.
@@ -71,7 +71,7 @@ set and managed by admins only.
 - [x] Field-full message counts parked host robots (`656230f`).
 - [x] Usage ignores a host robot with no Driver Station (`8d0c5ee`).
 - [x] `ba4fbf7`, `656230f`, `8d0c5ee` deployed: all three are in `c08e287`,
-      running on steamboat since 9:02 PM PDT (04:02Z Oct 31) 2026-10-30.
+      running on the field server since 9:02 PM PDT (04:02Z Oct 31) 2026-10-30.
 - [x] Host team card and the new alerts seen in headless Chrome, 2026-10-30, on
       the built pages with the real backend, `DRY_RUN=1` and a loopback fake
       radio. On `/admin` the team saves as a chip and persists; opening the
@@ -85,7 +85,7 @@ set and managed by admins only.
 
 ## Findings / gotchas
 
-- The unit on steamboat is `practice-field-management-system.service`, not
+- The unit on the field server is `practice-field-management-system.service`, not
   `pfms`.
 - The last match of a queue still counts as a scrimmage. The release listener
   runs before the queue's own listener marks the match played, so a host robot

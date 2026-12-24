@@ -21,7 +21,7 @@ system.
 ## Environment / context
 
 - Repo: `C:\Users\camer\git\practice-field-configurator` (pFMS), deploys to
-  steamboat. ~5 days of lead time before the event.
+  the field server. ~5 days of lead time before the event.
 - Relevant code:
   - `src/matchEngine.ts` — the only thing in pFMS that controls robot
     enable/disable. Phases, timing, ready check, e-stop, DS packets.
@@ -372,7 +372,7 @@ correctly yields DNFs.
       number = robots home, "Fastest relay" leaderboard table, station
       console "Relay — not your leg".
 - [x] Docs (README bullet, docs/match-system.md "Relay race").
-- [x] Deployed to steamboat 2026-09-25 15:39 (e38e602), Slack announcement posted.
+- [x] Deployed to the field server 2026-09-25 15:39 (e38e602), Slack announcement posted.
 - [x] Staff page got a Both/Red/Blue side picker (the URL-only side select was
       not usable from a phone); it writes ?alliance= so a bookmark still works.
 - [ ] **Unverified on real hardware** — same caveat as the speed challenge.

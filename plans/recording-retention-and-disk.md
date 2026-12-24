@@ -14,13 +14,13 @@ every team (`plans/timelapse-viewer.md`, open question 1):
 ## Environment / context
 
 - One retention number existed: `SetupSettings.recordingRetentionDays`
-  (default 30, **360 on steamboat**), applied by `MatchRecorder.sweep()` to
+  (default 30, **360 on the field server**), applied by `MatchRecorder.sweep()` to
   every non-dot directory under `recordings/` — matches and `practice-*`
   runs alike. The sweep ran at startup and every 24 h.
 - Timelapse has its own store and sweep (`.timelapse/`): chunks 60 days,
   archival frames forever. Untouched by this work.
 - Team clips cost ~5.5 GB per hour of enable time, one copy per enabled
-  robot. steamboat: 387 GB free.
+  robot. The field server: 387 GB free.
 - Practice clips were already skipped from countdown through post-match
   (`isPracticePhase` = idle/created).
 
@@ -72,7 +72,7 @@ every team (`plans/timelapse-viewer.md`, open question 1):
 - [x] Low-space Slack note, unclaimed-team notes dropped, forgotten queue
       line auto-closes — built and tested 2026-10-01; deployed 21:19 PDT
       (`0e908b4`).
-- [x] ~~steamboat's stored `recordingRetentionDays` is 360 — to become 90.~~
+- [x] ~~the field server's stored `recordingRetentionDays` is 360 — to become 90.~~
       Superseded 2026-10-02: Cameron, asked who sets it, answered "just make
       sure it's clear how much storage is being used, and what's left". The
       360 stays as stored; visibility is the requirement instead.
@@ -85,14 +85,14 @@ every team (`plans/timelapse-viewer.md`, open question 1):
       matches + timelapse only (clips level off at a week). Units now GiB
       everywhere on these pages, matching the floor setting, `df -h` and
       Slack (the floor used to show as "26.84 GB" beside a setting of 25).
-      Seen in headless Chrome, light and dark, with steamboat's du/df numbers
+      Seen in headless Chrome, light and dark, with the field server's du/df numbers
       and with the sample measured for real
       (`C:\Users\camer\pfms-timelapse-sample\harness-storage.ts`,
       `pw\storage.mjs`).
 
 ## Decisions from the walk-through (2026-10-01)
 
-- **Match videos on steamboat: 90 days** ("90 days is fine"). The oldest
+- **Match videos on the field server: 90 days** ("90 days is fine"). The oldest
   recording there is 18 days old, so nothing is deleted by the change.
 - **Low space is posted to the support channel, once per change.** Cameron
   said "#pfms-support or DM to admin"; the channel is what
@@ -104,7 +104,7 @@ every team (`plans/timelapse-viewer.md`, open question 1):
 ## Open questions for the user
 
 1. _(Resolved 2026-10-02: leave it; make storage clear instead — see the
-   progress log.)_ Setting steamboat's saved `recordingRetentionDays` from
+   progress log.)_ Setting the field server's saved `recordingRetentionDays` from
    360 to 90.
 
 ## Findings / gotchas
@@ -118,11 +118,11 @@ every team (`plans/timelapse-viewer.md`, open question 1):
 - Low space is posted to Slack once per crossing; `/health/site` still does
   not report it.
 - The timelapse's "last 7 days" is by file mtime, so a one-off rewrite reads
-  as growth: on 2026-10-02, 619 MB of steamboat's 663 MB of timelapse was
+  as growth: on 2026-10-02, 619 MB of the field server's 663 MB of timelapse was
   "recent" because every old chunk got its scrub copy that week (and the
   match fill-in will do the same once). It settles after a week.
 - "Everything else on the disk" includes the ~5% of blocks ext4 reserves
-  for root: on steamboat, 468 GB total − 384 GB available − 14.5 GB of
+  for root: on the field server, 468 GB total − 384 GB available − 14.5 GB of
   recordings = 69 GB, of which ~23 GB is the reserve.
 
 ## Things not to do

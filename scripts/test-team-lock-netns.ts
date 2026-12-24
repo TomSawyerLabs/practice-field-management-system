@@ -10,7 +10,7 @@ const { createLockPortal } = await import(`${REPO}/src/teamAuthApi.ts`);
 
 const net = createLinuxBackend();
 const auth = new TeamAuth(`/tmp/team-auth-${Date.now()}.json`);
-const portal = createLockPortal({ loginBase: () => 'http://pfms.tsl' });
+const portal = createLockPortal({ loginBase: () => 'http://pfms.example' });
 await new Promise<void>(r => portal.listen(8180, r));
 
 const lock = new TeamLock({
@@ -59,7 +59,7 @@ console.log(
 check(
   'locked: HTTP goes to the login page',
   await http('lap', 'http://10.12.34.2/dash?x=1'),
-  /^302 http:\/\/pfms\.tsl\/login\?team=1234&return=http%3A%2F%2F10\.12\.34\.2%2Fdash%3Fx%3D1/,
+  /^302 http:\/\/pfms\.example\/login\?team=1234&return=http%3A%2F%2F10\.12\.34\.2%2Fdash%3Fx%3D1/,
 );
 check('locked: other TCP is reset at once', await tcp('lap', 5800), /^000|exit/);
 check('locked: ping is refused', await ping('lap'), /exit|Prohibited|Unreachable|100% packet loss/i);

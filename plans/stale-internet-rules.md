@@ -13,12 +13,12 @@ Then list what's unticked in `plans/` that can be finished from here.
 ## Environment
 
 - Branch `t3/fix-stale-nat-rules-ws-test`, ends in a fast-forward of local master.
-- Steamboat is read-only. No push, no deploy.
+- The field server is read-only. No push, no deploy.
 - Real `iptables` only in a sealed namespace in WSL.
 
 ## Findings
 
-**The leftover rules are the internet rules, not the bridge NAT.** Steamboat,
+**The leftover rules are the internet rules, not the bridge NAT.** the field server,
 9:31 PM PDT (2026-10-31 04:31Z) on 2026-10-30, `active-config.json` is `{}`:
 
 ```
@@ -89,7 +89,7 @@ test that runs `setupWebSocket`, and the stand-in server has no other timer: the
 
 ## Lab
 
-WSL has no `iptables` and no route to the apt mirrors, so the lab used steamboat's
+WSL has no `iptables` and no route to the apt mirrors, so the lab used the field server's
 `xtables-nft-multi` 1.8.11, its libraries and its `ld.so`, run from a copy under
 `unshare -n` with only a dummy `eno1`. It drove the real `RadioManager` on the real
 Linux backend. `--argv0 iptables` picks the applet: a further `iptables` argument
@@ -108,7 +108,7 @@ Reviewed 2026-10-30, against git and `c08e287`, the deployed commit. Not started
 - `resolve-open-issues-2026-10.md:78`: `6fb8d54`, the last item, is in `c08e287`.
 - `out-of-match-enable-check.md:196`: `c08e287` is well after the 2026-09-28 fix.
 - `drive-session-old-laptop.md:117`: push and deploy. Later plans build on it.
-- `field-timelapse.md:538`: scheduled captures ran on steamboat on 2026-09-22.
+- `field-timelapse.md:538`: scheduled captures ran on the field server on 2026-09-22.
 
 **Half stale:** the deploy part of `one-button-wifi.md:177` and
 `operator-login.md:173`. Watching a real team and setting a code remain.
@@ -135,6 +135,6 @@ or authorization for ops (`field-timelapse.md:537`).
 
 ## Things not to do
 
-- Don't test `iptables` on steamboat or the field PC.
+- Don't test `iptables` on the field server or the field PC.
 - Don't flush `pfms-nat-`.
 - Don't use a fixed filename in `$TEMP`.

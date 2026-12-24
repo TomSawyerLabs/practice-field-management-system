@@ -128,12 +128,12 @@ describe('timelapse light secrets', () => {
         preActions: [
           {
             method: 'POST',
-            url: 'http://homeassistant.tsl:8123/api/services/light/turn_on',
+            url: 'http://homeassistant.example:8123/api/services/light/turn_on',
             headers: { Authorization: 'Bearer real-token', 'X-Other': 'plain' },
             body: '{"entity_id":"light.all_lights"}',
           },
         ],
-        postActions: [{ method: 'POST', url: 'http://homeassistant.tsl:8123/api/services/scene/turn_on' }],
+        postActions: [{ method: 'POST', url: 'http://homeassistant.example:8123/api/services/scene/turn_on' }],
       },
     },
   });
@@ -143,7 +143,7 @@ describe('timelapse light secrets', () => {
       ...TIMELAPSE_DEFAULTS,
       lights: {
         mode: 'homeAssistant',
-        baseUrl: 'http://homeassistant.tsl:8123',
+        baseUrl: 'http://homeassistant.example:8123',
         token: 'real-token',
         entityIds: ['light.all_lights'],
       },
@@ -158,7 +158,7 @@ describe('timelapse light secrets', () => {
   test('custom header values are masked on the way out, everything else kept', () => {
     const out = redactSetupSettings(storedHttp());
     expect(httpLights(out).preActions![0].headers).toEqual({ Authorization: SECRET_KEPT, 'X-Other': SECRET_KEPT });
-    expect(httpLights(out).preActions![0].url).toBe('http://homeassistant.tsl:8123/api/services/light/turn_on');
+    expect(httpLights(out).preActions![0].url).toBe('http://homeassistant.example:8123/api/services/light/turn_on');
     expect(httpLights(out).preActions![0].body).toBe('{"entity_id":"light.all_lights"}');
     expect(JSON.stringify(out)).not.toContain('real-token');
   });
@@ -166,7 +166,7 @@ describe('timelapse light secrets', () => {
   test('the Home Assistant token is masked, the rest of the config is not', () => {
     const out = redactSetupSettings(storedHa());
     expect(haLights(out).token).toBe(SECRET_KEPT);
-    expect(haLights(out).baseUrl).toBe('http://homeassistant.tsl:8123');
+    expect(haLights(out).baseUrl).toBe('http://homeassistant.example:8123');
     expect(haLights(out).entityIds).toEqual(['light.all_lights']);
     expect(JSON.stringify(out)).not.toContain('real-token');
   });
@@ -314,7 +314,7 @@ describe('FieldTimelapse light handshake over webhooks', () => {
         enabled: true,
         lights: {
           mode: 'haWebhook',
-          baseUrl: 'http://homeassistant.tsl:8123',
+          baseUrl: 'http://homeassistant.example:8123',
           startWebhookId: 'pfms_lights_start_abcdefgh',
           doneWebhookId: 'pfms_lights_done_abcdefgh',
           readyTimeoutSeconds,
@@ -427,7 +427,7 @@ describe('FieldTimelapse talking to Home Assistant', () => {
         ...TIMELAPSE_DEFAULTS,
         lights: {
           mode: 'homeAssistant',
-          baseUrl: 'http://homeassistant.tsl:8123/',
+          baseUrl: 'http://homeassistant.example:8123/',
           token: 'tok',
           entityIds: ['light.all_lights'],
         },
@@ -483,7 +483,7 @@ describe('FieldTimelapse talking to Home Assistant', () => {
     await timelapse.stop();
 
     const services = requests.filter(r => r.url.includes('/api/services/'));
-    expect(services.map(r => r.url.replace('http://homeassistant.tsl:8123/api/services/', ''))).toEqual([
+    expect(services.map(r => r.url.replace('http://homeassistant.example:8123/api/services/', ''))).toEqual([
       'scene/create',
       'light/turn_on',
       'scene/turn_on',
@@ -505,7 +505,7 @@ describe('FieldTimelapse talking to Home Assistant', () => {
   test('the picker lists lights and reports the version', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'pfms-ha-'));
     const { timelapse } = haInstance(dir);
-    const probe = await timelapse.probeLights('http://homeassistant.tsl:8123', 'tok');
+    const probe = await timelapse.probeLights('http://homeassistant.example:8123', 'tok');
     await timelapse.stop();
 
     expect(probe.ok).toBe(true);
@@ -539,7 +539,7 @@ describe('FieldTimelapse talking to Home Assistant', () => {
       tickMs: 60_000,
       fetchImpl: async () => ({ ok: false, status: 401, text: async () => '401: Unauthorized' }),
     });
-    const probe = await timelapse.probeLights('http://homeassistant.tsl:8123', 'wrong');
+    const probe = await timelapse.probeLights('http://homeassistant.example:8123', 'wrong');
     await timelapse.stop();
 
     expect(probe.ok).toBe(false);

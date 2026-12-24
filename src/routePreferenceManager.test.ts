@@ -19,7 +19,7 @@ const SYSTEM_RULES: IpRuleInfo[] = [
   { priority: 32767, src: 'all', table: 'default' },
 ];
 
-/** The kernel's rule list, as far as steamboat (6.14) showed it: without a
+/** The kernel's rule list, as far as the field server (6.14) showed it: without a
  *  priority, a rule goes one below the lowest in use and a duplicate is
  *  accepted; a removal takes the first rule that fits. */
 function fakeKernel(start: IpRuleInfo[] = []) {
@@ -74,7 +74,7 @@ afterEach(async () => {
 
 describe('reading ip rules', () => {
   test('a subnet keeps the prefix length ip -j reports separately', () => {
-    // Verbatim from `ip -j rule list` on steamboat.
+    // Verbatim from `ip -j rule list` on the field server.
     const raw = { priority: 31927, src: '10.55.231.82', dst: '10.1.14.0', dstlen: 24, table: '20' };
     expect(parseIpRule(raw)).toEqual({ priority: 31927, src: '10.55.231.82', dst: '10.1.14.0/24', table: '20' });
   });

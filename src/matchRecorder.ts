@@ -90,7 +90,7 @@ const DISK_CHECK_INTERVAL_MS = 60_000;
  *  a practice clip has one within minutes of being cut. */
 const THUMB_WARM_INTERVAL_MS = 5 * 60 * 1000;
 /** Poster frames made at once for a page that is asking for them. Each is an
- *  ffprobe + ffmpeg (~0.75 s on steamboat), and a browser on plain HTTP has
+ *  ffprobe + ffmpeg (~0.75 s on the field server), and a browser on plain HTTP has
  *  only six connections to the host: unbounded, a table of uncached rows
  *  starts a dozen ffmpegs and every other request on the page waits. */
 const THUMB_CONCURRENCY = 2;

@@ -116,7 +116,7 @@ describe('team login API', () => {
     await auth.setPassword(1234, 'gearbox42!');
     const cross = await post('/api/team-auth/1234/login', { password: 'gearbox42!' }, undefined, {
       origin: 'http://evil.example',
-      host: 'pfms.tsl',
+      host: 'pfms.example',
     });
     expect(cross.status).toBe(403);
     const form = await fetch(`${base}/api/team-auth/1234/login`, {
@@ -201,7 +201,7 @@ describe('the login portal', () => {
   let portal: Server;
   let port: number;
   beforeAll(async () => {
-    portal = createLockPortal({ loginBase: () => 'http://pfms.tsl' });
+    portal = createLockPortal({ loginBase: () => 'http://pfms.example' });
     await new Promise<void>(r => portal.listen(0, '127.0.0.1', r));
     port = (portal.address() as AddressInfo).port;
   });
@@ -215,7 +215,7 @@ describe('the login portal', () => {
     expect(res.status).toBe(302);
     expect(res.headers.get('cache-control')).toBe('no-store');
     const location = new URL(res.headers.get('location')!);
-    expect(location.origin + location.pathname).toBe('http://pfms.tsl/login');
+    expect(location.origin + location.pathname).toBe('http://pfms.example/login');
     expect(location.searchParams.get('team')).toBe('1234');
     expect(location.searchParams.get('return')).toBe('http://10.12.34.2:5800/dashboard?x=1');
   });

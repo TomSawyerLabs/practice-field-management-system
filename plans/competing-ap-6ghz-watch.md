@@ -18,7 +18,7 @@ SSID … if we detect a second SSID configured, we should warn."
 - Robots join the field on **6 GHz** only. The field AP (`10.0.100.2`,
   firmware `VH-109_AP_PRACTICE_1.2.9-02102025`) serves each station's SSID on
   6 GHz, e.g. channel 13 @ 40 MHz on 2026-10-04.
-- **Verified 2026-10-04:** a full 2.4 + 5 GHz scan from steamboat's
+- **Verified 2026-10-04:** a full 2.4 + 5 GHz scan from the field server's
   `wlp0s20f3` heard **neither** of the two SSIDs the field was serving
   (`8-ubot`, `6036-DELTA`). The field AP does not announce team SSIDs off
   6 GHz, so the existing robot scan card (Intel AC 9560, no 6 GHz) cannot
@@ -26,7 +26,7 @@ SSID … if we detect a second SSID configured, we should warn."
   (same base MACs as Tom Sawyer Labs / TwillTech / TSL IoT), not a VH radio.
 - The user ordered a **USB Wi-Fi 6E adapter**, arriving 2026-10-05; deploy
   and test then.
-- steamboat: kernel 6.14, wpa_supplicant 2.10, `wireless-regdb` 2025.07
+- The field server: kernel 6.14, wpa_supplicant 2.10, `wireless-regdb` 2025.07
   (`/lib/firmware/regulatory.db`), `linux-firmware` 20250317 (MediaTek
   mt79xx firmware present). cfg80211 regdomain is **`00` (world)**, which
   has **no 6 GHz** — a country must be set for 6 GHz to work at all.
@@ -87,11 +87,11 @@ get_capability freq`), with `non_coloc_6ghz=1` so the driver doesn't
 6. Checks (typecheck, prettier, tests), commit.
 7. 2026-10-05: plug in the adapter, deploy, pick it on /admin, verify.
 
-Current step: **spare-radio test** — watch live on steamboat since
+Current step: **spare-radio test** — watch live on the field server since
 2026-10-05 (`9ecc139`). Bring-up checklist (steps 1–4 done 2026-10-05; 5
 is the spare-radio test):
 
-1. Plug the adapter into steamboat; `ls /sys/class/net` for its name
+1. Plug the adapter into the field server; `ls /sys/class/net` for its name
    (likely `wlx…`), `dmesg | tail` for the driver loading (mt7921u etc.).
 2. Deploy (it is in the next deploy; the watch stays off until picked).
 3. Pick the card on `/admin` → _6 GHz watch_ (needs the user's OK — it
@@ -108,7 +108,7 @@ is the spare-radio test):
 
 ## Findings / gotchas
 
-- **Live on steamboat 2026-10-05 18:28** (user: "yes"): adapter is a
+- **Live on the field server 2026-10-05 18:28** (user: "yes"): adapter is a
   MediaTek MT7921AU (`0e8d:7961`, `mt7921u`, firmware 20241106) on USB 3,
   `wlx90de80351083`, MAC `90:de:80:35:10:83`. Turned on by adding
   `"sixGhzWatchInterface": "wlx90de80351083"` to `setup-config.json`
@@ -117,7 +117,7 @@ is the spare-radio test):
   `scan non_coloc_6ghz=1 freq=…` is accepted (no scan failures).
 - **The field AP does not hide its SSIDs.** With no stations set up it
   broadcasts `no-team-1` … `no-team-6` on ch 13 (6015 MHz), BSSIDs
-  `4a:da:35:b1:24:00`–`0f` (one per slot; all -57 dBm from steamboat).
+  `4a:da:35:b1:24:00`–`0f` (one per slot; all -57 dBm from the field server).
   The watch now learns the field's address family (first five bytes) from
   those placeholders and keeps it, so a copy on the field's channel is
   caught even when louder; "strongest on the field channel is the field" is
@@ -182,6 +182,6 @@ watch can't look: off, stopped, or hearing no 6 GHz. Built.)
 ## Things not to do
 
 - Don't let the watch join anything, or touch any card but the chosen one.
-- Don't install packages on steamboat without approval (`iw` is absent; we
+- Don't install packages on the field server without approval (`iw` is absent; we
   don't need it — wpa_supplicant sets the country and lists channels).
 - Don't run the watch and the robot scan on one card.

@@ -20,14 +20,14 @@ a robot enabled from its own Driver Station for a minute at a time. Cameron
 
 ## Environment / context
 
-- Backend: Node 22 on steamboat (`node dist`), Bun locally for scripts/tests.
+- Backend: Node 22 on the field server (`node dist`), Bun locally for scripts/tests.
   Recordings live under `recordings/<id>/` next to `match-history.json`;
-  steamboat's retention is 360 days, stream `all-field` from
-  `rtsp://sentinel.tsl:8554/all-field`.
-- ffmpeg 7.1 on steamboat; no `zip` binary there, so the zip is written by
+  the field server's retention is 360 days, stream `all-field` from
+  `rtsp://gpu-host.example:8554/all-field`.
+- ffmpeg 7.1 on the field server; no `zip` binary there, so the zip is written by
   pFMS itself (`src/zipStream.ts`, store-only, ZIP64).
 - Public paths are enumerated in Caddy (ops repo,
-  `servers/steamboat/sites.d/pfms.caddy`): `/matches/*`, `/api/public/*`,
+  `servers/<field-server>/sites.d/pfms.caddy`): `/matches/*`, `/api/public/*`,
   `/assets/*`. The new page path `/practice/<token>` needs the same treatment —
   **a Caddy change Cameron must authorise per-change**; the API part
   (`/api/public/practice/…`) is already public by prefix.
@@ -104,7 +104,7 @@ a robot enabled from its own Driver Station for a minute at a time. Cameron
 16. [x] Merge window is 6 s from the disable, and every recording in the
         practice-day list carries an activity strip (scoring density per
         alliance + enabled spans, tap to seek) — 2026-09-20.
-17. [x] Deployed to steamboat 2026-09-21 00:06 PDT (a782360, 13 changes
+17. [x] Deployed to the field server 2026-09-21 00:06 PDT (a782360, 13 changes
         announced). Backend reports a782360; practice recorder up; the public
         practice API and `/practice/<token>` both serve from the internet.
 18. [ ] First real use: a team ticks the box, enables, and the clip + Slack DM are checked end to end on the field.
@@ -123,7 +123,7 @@ a robot enabled from its own Driver Station for a minute at a time. Cameron
   Both the DS UDP status (`TelemetryManager`) and the sniffed robot packets
   (`RobotPacketCapture`) carry `dsStatus.enabled`; the practice recorder
   listens to the coalesced telemetry stream, so either source works.
-- **No `zip` on steamboat** — hence the in-process store-only ZIP64 writer.
+- **No `zip` on the field server** — hence the in-process store-only ZIP64 writer.
 - **A concurrent thread's broad `git add` swept this work into its own
   commit** (f029c9e, the timelapse lights commit) on 2026-09-20. Nothing was
   lost and nothing was rewritten — the user-facing news for the merge window

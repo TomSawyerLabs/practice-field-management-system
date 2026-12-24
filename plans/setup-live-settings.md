@@ -87,10 +87,10 @@ index.ts orchestrates the services.
   dev PC reaches the real radio at `10.0.100.2`. DRY_RUN only swapped the
   host network backend; RadioManager still POSTed, and its config-sync check
   "repaired" the real radio to the dry run's empty config after ~15 s.
-  steamboat's journal: radio cleared 16:03:45 and 16:46:18 (my dry-run
+  the field server's journal: radio cleared 16:03:45 and 16:46:18 (my dry-run
   boots), and overwritten 17:34:26 with the main checkout's stale
   `active-config.json` SSIDs (1234, 972, 4159-Comp, 751, 840-Beta) by an
-  instance running from there (not one of mine). steamboat re-applied each
+  instance running from there (not one of mine). The field server re-applied each
   within ~34 s. User: never test on production hardware without explicit
   consent; DRY_RUN should actually not change anything.
 - DRY_RUN write sites found (all unguarded before this work): radio
@@ -176,7 +176,7 @@ recommendation for each:
    when 10.0.100.5 is present and on every trunk rebuild, stopped before a
    teardown. Telemetry, drive sessions and the Wi-Fi commit deferral run
    regardless (they were wrongly behind the flag). A leftover
-   `FMS_ENDPOINT=…` in a host's `/etc/pfms/environment` (steamboat's likely
+   `FMS_ENDPOINT=…` in a host's `/etc/pfms/environment` (the field server's likely
    has one — not checked) is now simply ignored.
 7. **Sounds** — user suggested making it part of the "theme" setup. No
    theme setup exists yet (Stage 2 of plans/multi-site-adoption.md).

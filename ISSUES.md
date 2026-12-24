@@ -7,10 +7,10 @@
 `robotkey`. Looks like passphrases saved in the same millisecond tie on their
 timestamp. A flaky test makes every other thread's full run look red.
 
-## Check per-laptop `ip rule` entries on steamboat on a day with teams
+## Check per-laptop `ip rule` entries on the field server on a day with teams
 
 The cleanup (`480bc89`) deployed in `0586d9a` with no team on the field, so two
-things have only run against a fake kernel. Read-only on steamboat, while laptops
+things have only run against a fake kernel. Read-only on the field server, while laptops
 are driving or routed:
 
 - `ip rule list` should show rules numbered from 32765 down, one per laptop, no
@@ -84,7 +84,7 @@ Each needs a field visit. What to try and what each result means is in
 
 ## Depends on things outside this repo
 
-- The balls-counter deployed on sentinel runs from the unmerged branch
+- The balls-counter deployed on the GPU host runs from the unmerged branch
   `fix/package-for-latest-uv` (`897046d`, PR #1 open, mergeable, 9 ahead of
   master, as of 2026-10-30), not its master. A `git pull` on master there
   silently breaks match score recording.

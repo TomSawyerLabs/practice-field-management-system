@@ -38,8 +38,8 @@ Answered by the user 2026-07-27:
 ## Environment / context
 
 - Repo: `github.com/TomSawyerLabs/practice-field-management-system` (**public**).
-- Reference deployment: host `steamboat`, `/opt/practice-field-management-system`,
-  Caddy at `pfms.tsl` / `pfms.tomsawyerlabs.com`, backend port 9005.
+- Reference deployment: host `field-server`, `/opt/practice-field-management-system`,
+  Caddy at `pfms.example` / `pfms.tomsawyerlabs.com`, backend port 9005.
 - Docs were just reorganized into `docs/` (commit 0135539) — the new
   structure is the natural home for a "Getting Started" guide.
 
@@ -69,7 +69,7 @@ Answered by the user 2026-07-27:
 ## Portability blockers (verified, agent sweep)
 
 Backend `src/` is **clean of org branding** (zero hits for tomsawyer/TSL/
-steamboat/cinderblock). The lock-in is in assets, network literals, and
+the field server/cinderblock). The lock-in is in assets, network literals, and
 the deploy chain.
 
 ### Branding (mechanical, easy)
@@ -111,11 +111,11 @@ the deploy chain.
   `WorkingDirectory=/home/cameron/...`; `:4` `Conflicts=` a legacy
   service.
 - `pfms.caddy` (now managed in the ops repo at
-  `servers/steamboat/sites.d/pfms.caddy`; the local `update-caddy` skill
+  `servers/<field-server>/sites.d/pfms.caddy`; the local `update-caddy` skill
   copy was removed 2026-09-10) — every hostname
-  (`pfms.tsl`, `*.tomsawyerlabs.com`), path, and the internal/external
+  (`pfms.example`, `*.tomsawyerlabs.com`), path, and the internal/external
   auth split. Effectively a template to rewrite wholesale.
-- `.claude/skills/{deploy,steamboat}` — SSH host `steamboat` throughout.
+- `.claude/skills/{deploy,field-server}` — SSH host `field-server` throughout.
 - `environment.default` seeds **our** choices: `VLAN_INTERFACE=eno1`,
   `RADIO_CLEAR_SCHEDULE=0 6 * * *`, `America/Los_Angeles`,
   `TRUSTED_PROXIES=...,10.0.0.0/8`.
@@ -187,7 +187,7 @@ public}` already exists; nothing creates it and `docs/setup.md` never
    never engages and deploys interrupt live matches.
 4. **All real production topology lives in `.claude/skills/`**, not docs —
    the only working systemd unit, Caddyfile, and env seed are
-   steamboat-shaped artifacts a human deployer will never find.
+   field-server-shaped artifacts a human deployer will never find.
 5. **`.env` documented as working in production; it doesn't.** No dotenv
    anywhere; systemd runs `/usr/bin/node dist`. **FIXED** in
    `docs/configuration.md` this session.
@@ -359,6 +359,6 @@ whether or not anyone else adopts pFMS.
 - Don't fork-per-site. The whole point is one codebase, per-site config.
 - Don't put site config in env vars only — restart-required config is
   hostile to the non-sysadmin adopter.
-- Don't touch the reference deployment (steamboat/Caddy/DNS) as part of
+- Don't touch the reference deployment (the field server/Caddy/DNS) as part of
   this work — infrastructure changes need explicit per-change
   authorization.

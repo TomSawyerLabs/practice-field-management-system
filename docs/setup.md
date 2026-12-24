@@ -261,7 +261,7 @@ over the internet**, the page only says to join the field Wi-Fi.
 Some traps worth knowing before you change any of this:
 
 - **Don't trust the `Host` header to mean "internal."** The IPv4
-  port-forward means anyone on the internet can send `Host: pfms.tsl`. The
+  port-forward means anyone on the internet can send `Host: pfms.example`. The
   on-link check is address-based for that reason.
 - **Relay `Set-Cookie` only when it's present.** With Caddy's `forward_auth`
   plus `handle_response`, an unconditional relay of

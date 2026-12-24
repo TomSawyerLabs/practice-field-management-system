@@ -96,7 +96,7 @@ function setRequestCookie(req: IncomingMessage, team: number, secret: string | n
 
 function cookie(req: IncomingMessage, name: string, value: string | null, maxAgeS: number): string {
   const parts = [`${name}=${value ?? ''}`, 'Path=/', `Max-Age=${value ? maxAgeS : 0}`, 'HttpOnly', 'SameSite=Lax'];
-  // http://pfms.tsl is plain HTTP: a Secure cookie would never come back there.
+  // http://pfms.example is plain HTTP: a Secure cookie would never come back there.
   if (isHttps(req)) parts.push('Secure');
   return parts.join('; ');
 }

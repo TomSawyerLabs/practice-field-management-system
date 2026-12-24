@@ -1,4 +1,4 @@
-# Per-laptop ip rules piling up on steamboat
+# Per-laptop ip rules piling up on the field server
 
 ## Goal
 
@@ -8,7 +8,7 @@ while live rules survive a graceful restart.
 
 ## Environment
 
-- steamboat, kernel 6.14.0-37, iproute2 6.14.0. Read-only for this work: the
+- The field server, kernel 6.14.0-37, iproute2 6.14.0. Read-only for this work: the
   cleanup reaches it through pFMS at the next deploy.
 - Rule code: `src/routePreferenceManager.ts`, `src/node-ip/linux.ts`. Tests:
   `src/routePreferenceManager.test.ts`, with a fake kernel, so no `ip` command
@@ -16,7 +16,7 @@ while live rules survive a graceful restart.
 
 ## Why they leaked
 
-Read from steamboat on 2026-10-30: 485 rules, down to priority 31927.
+Read from the field server on 2026-10-30: 485 rules, down to priority 31927.
 
 1. **Restore never worked.** `ip -j rule list` gives
    `{"dst":"10.1.14.0","dstlen":24}`. `listIpRules` dropped `dstlen`, so the
@@ -24,7 +24,7 @@ Read from steamboat on 2026-10-30: 485 rules, down to priority 31927.
    with no preferences, while the kernel kept all the rules.
 2. **Every pick after that added a copy.** With no preference known, auto-connect
    and the UI added the rule again. With no explicit priority the kernel gives
-   it the next one down and does not treat it as a duplicate: steamboat has
+   it the next one down and does not treat it as a duplicate: the field server has
    `10.55.65.16 → 10.59.40.0/24 lookup 10` 37 times.
 3. **Nothing could remove them.** Clearing removed one copy of what memory knew
    about, and a team leaving only cleared what memory knew about, which after a
@@ -67,11 +67,11 @@ Read from steamboat on 2026-10-30: 485 rules, down to priority 31927.
 
 ## Progress
 
-- [x] Found the causes on steamboat's real output
+- [x] Found the causes on the field server's real output
 - [x] Parse the prefix length; `priority` on add and remove
 - [x] Startup sync, one-at-a-time changes, no-op for an unchanged route
 - [x] Tests, docs, ISSUES.md
-- [x] Next deploy: check `ip rule list` on steamboat drops to about one rule per
+- [x] Next deploy: check `ip rule list` on the field server drops to about one rule per
       laptop on the field. The user does the deploy.
       Seen 2026-10-30 3:34 PM PDT (22:34Z), `0586d9a`, no laptops on: 3 rules.
 - [x] Same check, taken over from the robot-tester dhcpcd thread: confirm the
@@ -79,7 +79,7 @@ Read from steamboat on 2026-10-30: 485 rules, down to priority 31927.
       (`plans/robot-tester-dhcpcd.md`).
 - [x] Handed off: a rule added with an explicit priority and a graceful reload that
       keeps a live rule were not seen on real hardware, because no team was on the
-      field. Tracked in `ISSUES.md`, "Check per-laptop `ip rule` entries on steamboat
+      field. Tracked in `ISSUES.md`, "Check per-laptop `ip rule` entries on the field server
       on a day with teams".
 
 The deploy was a graceful reload at 3:33 PM PDT (22:33Z). The journal says
@@ -92,4 +92,4 @@ had a team.
 
 - Don't match rules by subnet alone: two robots of a team share it.
 - Don't add a rule without a priority.
-- Don't test `ip rule` commands on steamboat or the field PC.
+- Don't test `ip rule` commands on the field server or the field PC.

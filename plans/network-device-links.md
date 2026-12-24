@@ -9,10 +9,10 @@ streams, and a copy-to-clipboard SSH hint. Requested by the user 2026-11-15
 
 ## Environment / context
 
-- Probes live in `src/subnetScanner.ts`, run on steamboat as root, with curl
+- Probes live in `src/subnetScanner.ts`, run on the field server as root, with curl
   pinned to the station bridge (`--interface br-slotN`), like `fping -I` and
   `src/interfaceFetch.ts`. A team on two stations has its subnet on two bridges.
-- Steamboat curl is 8.12.1: `--max-filesize` aborts a transfer of unknown size
+- The field server curl is 8.12.1: `--max-filesize` aborts a transfer of unknown size
   mid-way (behaviour since 8.4), which is what keeps a probe of a camera stream short.
 - Browser links go from the viewer's browser, not from pFMS: they work only from a
   network routed to `10.0.0.0/8` (guest Wi-Fi via the site router's static route).
@@ -97,7 +97,7 @@ streams, and a copy-to-clipboard SSH hint. Requested by the user 2026-11-15
   0xFF bytes; curl's ws CLI can't send. Chosen: add a pinned TCP socket
   (`InterfaceTcp`) to the existing Rust addon `native/mdns-socket` (repo is public,
   so its CI release build is free), and a small WebSocket + msgpack client in TS.
-  Rejected: a python3 helper (steamboat has 3.13, but a system-python dependency).
+  Rejected: a python3 helper (the field server has 3.13, but a system-python dependency).
 - Addon release needs a version bump + `mdns-socket-v<version>` tag push before
   the deploy that uses it.
 - Server answering = robot code running. `$clients` = dashboards by name and
@@ -110,7 +110,7 @@ streams, and a copy-to-clipboard SSH hint. Requested by the user 2026-11-15
   a temporary view on the main display, or an inline view in the browser. pFMS
   already knows the limit (`qosEnabled`, `evaluateQosLimit` in `src/teamChecker.ts`).
   Catches: an inline `<img src=http://10.x…>` is blocked as mixed content on the
-  https site (works on `http://pfms.tsl`); every extra viewer is another copy of the
+  https site (works on `http://pfms.example`); every extra viewer is another copy of the
   stream over the robot's Wi-Fi link unless pFMS relays one copy.
 - **Reading the non-web ports** (user asked what we could show):
   - 5810 / 1735 NetworkTables (NT4 / NT3): a read-only subscribe could show that robot
@@ -155,7 +155,7 @@ connected once given the IPs. Looked into it at 11:20 PM PST (07:20Z, Nov 16):
   Node script from this PC, not a Windows resolver or a real app). Untested:
   whether Windows (or the app) accepts the reflector's unicast answer to a QM
   query sent from port 5353, and how the app discovers cameras at all.
-- Laptop mDNS does reach steamboat on VLAN 3 (`eno1.3`): tcpdump saw queries
+- Laptop mDNS does reach the field server on VLAN 3 (`eno1.3`): tcpdump saw queries
   from Wi-Fi clients directly. Most VLAN-3 mDNS comes from 10.55.0.1, the site
   router's own mDNS proxy, which pFMS can never place.
 - Unverified alternatives: the app discovers by broadcast (never crosses the

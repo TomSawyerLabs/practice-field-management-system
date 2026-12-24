@@ -148,7 +148,7 @@ Design:
 - The re-arm cut on the field: that the capture sees DS→robot control
   packets for a station whose DS routes through pFMS (it already reads them
   for joysticks), and what the real FRC DS does when the cut starts (does it
-  drop to Disabled by itself?). Check on steamboat: field E-Stop, clear, and
+  drop to Disabled by itself?). Check on the field server: field E-Stop, clear, and
   watch the journal for `re-armed (its Driver Station shows Disabled)` vs.
   the robot staying cut while the DS says Enabled.
 - The re-arm notice on the team page (in DRY_RUN there is no capture, so

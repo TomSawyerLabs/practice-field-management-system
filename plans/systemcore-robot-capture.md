@@ -102,7 +102,7 @@ below. Analysis scripts are in `C:/Users/camer/sc-pcap-scripts/`
   same field at a similar signal (-52 vs -47 dBm). Either 9940's code answers
   late, or its link is slow. Not investigated.
 
-Separate captures on steamboat, in `~/sc-capture/`:
+Separate captures on the field server, in `~/sc-capture/`:
 
 - `sc-20261103-181545.pcap` (550 MB): every packet to or from either robot,
   6:15–6:26 PM PST (02:15–02:26Z), camera streams included.
@@ -165,7 +165,7 @@ Also seen in the journal that evening: a third SystemCore robot at
 
 1. [x] Capture SystemCore traffic raw. `src/port 1110` added to the filter.
        A robot answering from 1110 is marked SystemCore, and both directions
-       go to `systemcore-captures/systemcore-YYYY-MM-DD.pcap` on steamboat
+       go to `systemcore-captures/systemcore-YYYY-MM-DD.pcap` on the field server
        (`src/rawPacketLog.ts`; 50 MB/day, 300 MB total, oldest days pruned).
        They are no longer misread as NI packets. NI traffic is unchanged.
 2. [x] Deployed (user OK, 2026-10-29).

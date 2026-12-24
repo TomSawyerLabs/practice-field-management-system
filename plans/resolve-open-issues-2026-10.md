@@ -51,7 +51,7 @@ issue, and surface the entries that need a user decision or real hardware.
 - SystemCore passive telemetry on UDP 1110.
 - Linux standalone binary run + self-update.
 - pFMS own traffic to a duplicated team subnet (routing design, bigger).
-- IGMP membership leak on steamboat (needs observation on the server).
+- IGMP membership leak on the field server (needs observation on the server).
 - Ops proxy change for public match links (infra, needs per-change OK).
 - Per-station firmware progress UI and StationStatus re-render: low value,
   left as logged.
@@ -67,7 +67,7 @@ commit:
 - [x] 4 teamSubnet consolidation — `5fd8a21`
 - [x] 5 setupWebSocket options object — `8a2364c`
 - [x] 6 Route preference IPv6 — `badf2ba` (unit-tested; not yet seen on
-      steamboat with a real IPv6 laptop)
+      the field server with a real IPv6 laptop)
 - [x] 7 Lazy network backend — `6577db1`
 - [x] 8 postMatch frozen snapshot — `6028928`
 - [x] 9 matchRecorder race — `cb3a013` (`scripts/test-recorder-adopt.ts`
@@ -107,4 +107,4 @@ commit:
 ## Things not to do
 
 - Don't touch `frontend/public/tomsawyerlabs.svg` (pre-existing change).
-- Don't deploy or touch steamboat/ops without explicit per-change OK.
+- Don't deploy or touch the field server/ops without explicit per-change OK.

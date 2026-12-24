@@ -405,8 +405,8 @@ async function updateStation(
 
 /**
  * The MASQUERADE on a station's bridge: traffic forwarded into the robot's
- * VLAN (from laptops) leaves with steamboat's address, so the robot's
- * replies come back through steamboat. Forwarded traffic only: steamboat's
+ * VLAN (from laptops) leaves with the field server's address, so the robot's
+ * replies come back through the field server. Forwarded traffic only: the field server's
  * own packets already carry its address. Matching them too broke two
  * things on 2026-10-12, when one team had robots on two bridges that share
  * an address: a second address on a bridge was rewritten to the gateway

@@ -7,13 +7,13 @@ Fix four `ISSUES.md` entries, one commit each, on `issues/station-test-port`:
 1. No button starts a firmware update from station test port mode
 2. `/test` progress bars keep animating after the operation ends
 3. Robot checks keep running during a radio configure or firmware update
-4. Robot tester can't complete a lease on dhcpcd 10.0.x, without breaking steamboat's 10.1.0
+4. Robot tester can't complete a lease on dhcpcd 10.0.x, without breaking the field server's 10.1.0
 
 ## Environment
 
 - dhcpcd lab (scratch, not committed): WSL Ubuntu, `unshare -Urnm`, a veth pair with a
   scriptable Python DHCP server in its own network namespace. Real binaries: Ubuntu's
-  10.0.6, Debian's `dhcpcd-base` 1:10.1.0-8 (steamboat's package, from
+  10.0.6, Debian's `dhcpcd-base` 1:10.1.0-8 (the field server's package, from
   snapshot.debian.org) and 10.5.2.
 - Browser harness (scratch, not committed): the real `src/index.ts` with `DRY_RUN=1` and a
   loopback `RADIO_URL`, Vite, and a private headless Chrome over CDP. A preload locked
@@ -77,8 +77,8 @@ Fix four `ISSUES.md` entries, one commit each, on `issues/station-test-port`:
 - New tests fail on the old monitor where the behaviour changed: the in-flight check, the
   firmware probe and restart, the overlap, and both `stop()` cases.
 
-Not exercised: a real radio, the real `dhcpcd` on a real field port, or steamboat. After the
-next deploy, `ps` on steamboat should show `dhcpcd` with `--reboot 2`, and a robot should get
+Not exercised: a real radio, the real `dhcpcd` on a real field port, or the field server. After the
+next deploy, `ps` on the field server should show `dhcpcd` with `--reboot 2`, and a robot should get
 a lease as before.
 
 ## Progress

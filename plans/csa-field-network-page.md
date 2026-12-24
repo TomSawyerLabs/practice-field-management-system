@@ -148,5 +148,5 @@ length connected." Done:
 
 ## Things not to do
 
-- Don't deploy (`bun run deploy` / steamboat) — explicitly not asked for.
+- Don't deploy (`bun run deploy` / the field server) — explicitly not asked for.
 - Don't add a `package-lock.json`; Bun only.

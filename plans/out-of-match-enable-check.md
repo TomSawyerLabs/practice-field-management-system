@@ -8,15 +8,15 @@ if not, which change broke it and how to get it back.
 
 ## Environment / context
 
-- Production: `steamboat`, checkout `/home/cameron/practice-field-management-system`,
+- Production: `field-server`, checkout `/home/cameron/practice-field-management-system`,
   running `605a20a` (pulled 2026-09-25 16:44). Setup config at
   `setup-config.json` in that directory: `outOfMatchControl: true`,
   `controllerPolicy` unset (so nothing is policy-blocked).
 - Investigation ran 2026-09-27 ~11:45–12:10 PDT, during a live field session
   with four teams (972, 840, 2813, 6238) on stations and three more (581,
   8048, 1967) whose DS was connected but no station configured.
-- Read-only diagnostics only (journalctl, tcpdump on steamboat). No changes
-  made to steamboat or to code.
+- Read-only diagnostics only (journalctl, tcpdump on the field server). No changes
+  made to the field server or to code.
 
 ## Decisions already made (don't re-ask)
 
@@ -50,7 +50,7 @@ waiting" it would park every freeplay DS instead of freeing it.
 
 ## Findings / evidence (2026-09-27)
 
-Facts from `journalctl` and `tcpdump` on steamboat:
+Facts from `journalctl` and `tcpdump` on the field server:
 
 - **No out-of-match enable was observed in any capture.** Three captures of
   DS↔robot UDP (1110/1150) totalling ~6 minutes across the four released
@@ -94,9 +94,9 @@ seconds (below).
 
 ### Side finding: routing loop for unprovisioned team subnets
 
-DS packets to a robot whose team subnet has no VLAN on steamboat
-(e.g. 581 → 10.5.81.2) bounce between steamboat and the UniFi gateway
-(`10.255.0.1`, route `ip route get 10.5.81.2`) until TTL expires: the same
+DS packets to a robot whose team subnet has no VLAN on the field server
+(e.g. 581 → 10.5.81.2) bounce between the field server and the UniFi gateway
+(`10.20.0.1`, route `ip route get 10.5.81.2`) until TTL expires: the same
 IP id seen on `eno1` In/Out with TTL 19, 18, 17, … Three such DSes produced
 ~6 000 pps each. Infrastructure; needs the user's per-change authorization
 to touch (ops repo / UniFi).
@@ -170,14 +170,14 @@ time. Your wording in the admin made me think the inverse was correct."
 - Routing loop fix lives in pFMS (`networkManager.dropHairpinForwarding`):
   `iptables -I FORWARD -i eno1 -o eno1 -j DROP` with the `pfms-` comment so
   the normal flush/cleanup covers it. Installed at `configureNetwork`. It is
-  a firewall change on steamboat, so the **deploy needs the user's explicit
+  a firewall change on the field server, so the **deploy needs the user's explicit
   yes** even though the code is committed.
 
 ## Plan / steps
 
 - [x] Rule out code changes after 09-16 on the enable path (only matchEngine
       changed; all new gates are behind `joined`).
-- [x] Confirm live settings on steamboat (switch on, no controller policy).
+- [x] Confirm live settings on the field server (switch on, no controller policy).
 - [x] Look for any out-of-match enable in traffic and recorder logs (none).
 - [x] Implement "switch off = held + DS message" (index.ts hold loop and
       resolver, matchEngine `setOutOfMatchHold` / `dsProtocolFor`,
@@ -187,7 +187,7 @@ time. Your wording in the admin made me think the inverse was correct."
 - [x] User said "do it" (12:4x). Deployed `57ea647` at 12:50 and `2a4188b`
       at 12:53 (the first deploy installed no hairpin rule: KEEP_NETWORK
       skips the flush and configureNetwork only runs on a radio commit, so
-      the rule is now also installed at startup). Verified on steamboat:
+      the rule is now also installed at startup). Verified on the field server:
       service active, `-A FORWARD -i eno1 -o eno1 … pfms-no-hairpin -j DROP`
       present, unjoined DSes logged as held ("out-of-match control off").
 - [x] ~~Switch on = no reply~~ — wrong, reverted 2026-09-28 (see Resolution).
@@ -206,7 +206,7 @@ time. Your wording in the admin made me think the inverse was correct."
 - Do not label robot-related switches "Enabled"/"Disabled"; on this field
   those words mean robot state.
 
-- Do not flip the admin switch or touch steamboat/UniFi from a session
+- Do not flip the admin switch or touch the field server/UniFi from a session
   without the user's explicit per-change yes.
 - Do not read "DS attached to FMS" log lines as parked DSes: they fire when a
   station joins a match (the DS starts sending 1160 status).

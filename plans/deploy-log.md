@@ -15,12 +15,12 @@ and nothing is lost between threads.
   `TomSawyerLabs/practice-field-management-system`. Commit only your own paths:
   `git commit -- <paths>`.
 - Ignore the older clone at `C:\Users\camer\git\practice-field-management-system`.
-- Steamboat: `http://localhost:9005/health` gives `phase` and `version`. Port
-  9005, not 3000. Everything read from steamboat here is read-only.
+- The field server: `http://localhost:9005/health` gives `phase` and `version`. Port
+  9005, not 3000. Everything read from the field server here is read-only.
 - Bookings: Google calendar "All Field Events"
   (`bea8g5ik32q9mljspkcmpc5a30brlpd5@import.calendar.google.com`), an import of
   the scheduler, so it can lag. pFMS itself knows nothing about bookings.
-- Deploy: `ssh steamboat "cd practice-field-management-system && ./update.sh"`.
+- Deploy: `ssh field-server "cd practice-field-management-system && ./update.sh"`.
   It waits out a live match. See `.claude/skills/deploy/SKILL.md`.
 
 ## Rules (from the user, 2026-10-30)
@@ -35,25 +35,25 @@ and nothing is lost between threads.
 
 ## Deployed
 
-| What                   | State                                                                                                 |
-| ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| Running on steamboat   | `7ba9b79`, 1:36 AM PST (09:36Z) 2026-12-21, user's yes in the front door tablet thread                |
-| `origin/master`        | `7ba9b79`                                                                                             |
-| Last published release | `build-20261221-0128-7ba9b79`                                                                         |
-| Addon                  | `mdns-socket-v0.3.0` (pinned TCP), published 1:02 PM PST (21:02Z) 2026-11-20; steamboat fetched 0.3.0 |
-| Release workflow       | Passed on `7ba9b79`                                                                                   |
-| Checked after deploy   | Health, bundle, journal and page status codes; see the `7ba9b79` entry below                          |
+| What                        | State                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Running on the field server | `7ba9b79`, 1:36 AM PST (09:36Z) 2026-12-21, user's yes in the front door tablet thread                       |
+| `origin/master`             | `7ba9b79`                                                                                                    |
+| Last published release      | `build-20261221-0128-7ba9b79`                                                                                |
+| Addon                       | `mdns-socket-v0.3.0` (pinned TCP), published 1:02 PM PST (21:02Z) 2026-11-20; the field server fetched 0.3.0 |
+| Release workflow            | Passed on `7ba9b79`                                                                                          |
+| Checked after deploy        | Health, bundle, journal and page status codes; see the `7ba9b79` entry below                                 |
 
 `8a2dd38` (2026-10-31). Before the deploy, at 1:08 PM PDT (20:08Z): phase idle, no team on any slot, no DS, no
 pending radio commit, all six `eStop` false, no `fieldEStop`, no bookings. The admin
 file is copied to `admin-auth.json.bak-before-scrypt-20261031` beside the original on
-steamboat, `0600`, identical to the original at the time. It's the only way back from
+the field server, `0600`, identical to the original at the time. It's the only way back from
 the scrypt upgrade.
 
 After it: `/health` reports `8a2dd38` and `eStopped:false`. All three stale NAT rules
 removed, none left. No `has team X but the config says`, no `Could not check the
 bridges`, no radio reconfiguration, nothing matching error or exception in the journal.
-From this PC, `ws://pfms.tsl/ws` still delivers `robotDropouts`, `firmwareStoreUpdate`
+From this PC, `ws://pfms.example/ws` still delivers `robotDropouts`, `firmwareStoreUpdate`
 and `networkStats`, and `https://pfms.tomsawyerlabs.com/` answers 200.
 
 Seen since: the user confirmed the login page from outside (2026-10-31), and
@@ -73,8 +73,8 @@ Those two ran inside
 Team 8048's 7:00–10:00 PM PDT booking, with the user's yes. Nobody was there: no team
 on a station, no DS connected, no recording that night.
 
-The on-site check sends a read-only `subscribe` to `ws://pfms.tsl/ws` from this PC
-(`10.255.0.77`). An outsider gets `This only works from the field network`; this got
+The on-site check sends a read-only `subscribe` to `ws://pfms.example/ws` from this PC
+(`10.20.0.77`). An outsider gets `This only works from the field network`; this got
 its data, both before and after the Caddy `X-Forwarded-For` change went live. A laptop
 on the team network hasn't been tried. Look for that refusal next time teams are on.
 
@@ -84,7 +84,7 @@ Game layers (`1239b28`, from `563e474`): pushed and deployed from the game-layer
 thread on the user's "deploy". Before: phase idle, no e-stop, no bookings in "All
 Field Events" that night. After: `/health` `1239b28`, idle, `eStopped:false`; the
 served bundle is `1239b28`; the journal shows `Games: rebuilt-2026, generic` and no
-errors. No `games/` directory on steamboat yet, so REBUILT runs as before. Not seen
+errors. No `games/` directory on the field server yet, so REBUILT runs as before. Not seen
 yet: the /admin Game card in a browser, and a match on another game.
 
 Web links (`64949cd`): pushed and deployed from the Web-links thread on the user's
@@ -124,7 +124,7 @@ thread, on the user's "yes" there at 1:33 AM PST (09:33Z), read before acting. B
 typecheck, 1589 tests and the frontend build passed on that commit; field empty and
 idle, no bookings. After: `/health` `7ba9b79`, `eStopped:false`; served bundle
 `7ba9b79`; no errors in the journal; `/test` 200. Brings back picking a field port to
-test, now on `/test`. `http://pfms.tsl/line` now answers 301 to
+test, now on `/test`. `http://pfms.example/line` now answers 301 to
 `https://pfms.tomsawyerlabs.com/line` (200): that's the Caddy change, ops `6d503f7f`,
 not this deploy. Not seen yet: a field port test with a real robot.
 
@@ -197,7 +197,7 @@ what's landed, and raises one only if it gates a deploy.
   flaky test thread.
 - **The batch's merged worktrees removed** (user's yes, 2026-10-31). Their branches
   stayed, because the yes covered worktrees only. All eight are fully on master.
-- **No reboot test for steamboat's Caddy container** (2026-10-31). The user will wait
+- **No reboot test for the field server's Caddy container** (2026-10-31). The user will wait
   for a power outage to prove it comes back. There's no bare-metal Caddy: the host's
   was retired by ops `e3e3a09`. After any outage, check pFMS answers through Caddy.
 - **Setup-page restart idea dropped:** already solved by `edc128c` and `56185eb`.
@@ -218,11 +218,11 @@ None.
 - `/health` on port 3000 returns nothing, which looks like a dead service. Use 9005.
 
 - A worktree installed by pnpm has newer frontend TypeScript, and its frontend build
-  fails on `NudgeSettings.tsx`. Steamboat installs from `bun.lock` and builds fine.
+  fails on `NudgeSettings.tsx`. The field server installs from `bun.lock` and builds fine.
   Run a pre-deploy build in a `bun install` tree, not one of those.
 - `curl` in Git Bash on this PC fails HTTPS with `(43) A libcurl function was given a
 bad argument`, before any request. It says nothing about the server. Use
-  `Invoke-WebRequest`, or `curl` on steamboat.
+  `Invoke-WebRequest`, or `curl` on the field server.
 - **A finished thread can start again at any moment.** On 2026-10-31 the "nothing
   running" check passed 13 s before the user messaged the `/ws` thread, which then
   committed from `issues-ws-internet-guard` while its removal was being prepared. Nothing

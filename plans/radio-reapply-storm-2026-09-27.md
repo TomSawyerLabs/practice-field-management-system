@@ -67,7 +67,7 @@ a re-apply during setup drops every robot's Wi-Fi for the reconfigure.
 
 ## Unrelated: the 15:40:36 manual restart
 
-An SSH session with the user's key from 10.255.0.1 ran a full stop/start
+An SSH session with the user's key from 10.20.0.1 ran a full stop/start
 at 15:40:36 (not `update.sh`, not a reload). The new process died within a
 second:
 

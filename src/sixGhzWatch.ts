@@ -48,7 +48,7 @@ const KIND_ORDER: Record<SixGhzNetwork['kind'], number> = { competing: 0, teamAp
 const FIELD_PLACEHOLDER = /^no-team-\d+$/;
 
 /** The field AP's access points differ only in the last byte — one per
- *  station slot (`4a:da:35:b1:24:00`–`0f` on steamboat's field). */
+ *  station slot (`4a:da:35:b1:24:00`–`0f` on the field server's field). */
 export const bssidFamily = (bssid: string): string => bssid.toLowerCase().slice(0, 14);
 
 /** The field AP's address families, learned from its `no-team-<n>`

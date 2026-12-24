@@ -9,7 +9,7 @@ plans, and tick the boxes whose work is already deployed. Follows the list in
 ## Environment
 
 - Branch `t3/fix-dhcp-clear-issues-tick-plans`, ends in a fast-forward of local master. No push, no deploy.
-- Steamboat read-only. It was running `c08e287`, idle, with no team on any bridge.
+- The field server read-only. It was running `c08e287`, idle, with no team on any bridge.
 - Browser harness, scratch and not committed: real `src/index.ts`, `DRY_RUN=1`,
   built pages through `WEB_ROOT`, data in a private temp directory, a loopback fake
   radio that counted POSTs, a preload that refused `fetch` past loopback, and
@@ -52,7 +52,7 @@ checks found.
   would have done and which still held the team.
 - **Unreadable bridges mean commit.** That matches the old check.
 - **`field-timelapse.md:538` is ticked** on `1581678`, the plan commit `c7522cd` and a
-  read of steamboat, since "switch it on" isn't in code.
+  read of the field server, since "switch it on" isn't in code.
 
 ## Progress
 
@@ -75,7 +75,7 @@ checks found.
 
 - No real `iptables`, bridge or dnsmasq. The recovery ran against a fake kernel, and
   the real `index.ts` run had the dry-run backend, whose bridges are always empty.
-- The first time `listInterfaces()` output drives a teardown is on steamboat.
+- The first time `listInterfaces()` output drives a teardown is on the field server.
 - The real radio and a real phone were not used. Chrome was desktop-sized.
 
 ## Things not to do

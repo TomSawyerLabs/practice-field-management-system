@@ -15,7 +15,7 @@ Two linked things, both raised on 2026-10-04 while team 8 was on the field:
 
 ## Environment / context
 
-- Production: steamboat, service `practice-field-management-system`
+- Production: the field server, service `practice-field-management-system`
   (`sudo journalctl -u practice-field-management-system`).
 - Team 8: DS 10.55.36.193 (legacy NI DS), robot 10.0.8.2, SSID `8-ubot`,
   station slot1. A second team-8 laptop, 10.55.14.73, was online and was
@@ -84,7 +84,7 @@ Two linked things, both raised on 2026-10-04 while team 8 was on the field:
   cycle as team 8's ("38 rapid reconnects in the last 5m"). Open question:
   does 6036 get Enable only in gaps between FMS connections (the 18:21:48
   enable was 33 s after a pFMS restart; 18:37:37 came 37 s after its DS went
-  silent for 20 s and its drive session ended)? Capture running on steamboat:
+  silent for 20 s and its drive session ended)? Capture running on the field server:
   `/tmp/enable-vs-fms.pcap` (18:58–19:13), FMS TCP for both DSes + 1150 from
   both robots.
 - Two readings remain: (1) team 8's DS parks on status 2 specifically, so
@@ -106,7 +106,7 @@ Two linked things, both raised on 2026-10-04 while team 8 was on the field:
      for staff to release one DS. Needs a design decision from the user.
 2. ~~**Done:** per-team no-reply list (`silentReleaseTeams`, admin page →
    Freeplay card → "Driver Stations that hide Enable outside matches").
-   Commit `1a5a599`, deployed to steamboat 18:57 2026-10-04.~~ Rejected (no
+   Commit `1a5a599`, deployed to the field server 18:57 2026-10-04.~~ Rejected (no
    per-team modes); reverted in `b080f84`, not yet deployed (no behaviour
    change while the list was empty).
 3. ~~Correlate 6036's enables with its FMS TCP connections.~~ Done: 6036
@@ -145,7 +145,7 @@ Two linked things, both raised on 2026-10-04 while team 8 was on the field:
 ## Progress log
 
 - [x] Live diagnosis: pFMS treats team 8 and 6036 identically; captures saved
-      on steamboat at `/tmp/team8-enable.pcap` (18:21–18:25).
+      on the field server at `/tmp/team8-enable.pcap` (18:21–18:25).
 - [x] At-the-DS observation after release: Enable briefly back, then gone.
 - [x] No-reply list built, tested (779 tests pass), deployed (`1a5a599`).
 - [x] ~~Field test with team 8 on the list~~ dropped: no per-team modes.
@@ -167,9 +167,9 @@ Two linked things, both raised on 2026-10-04 while team 8 was on the field:
 - [x] Field-timed robot link (`9d84464`): roboRIO echoes the DS sequence
       number (verified on the 18:22 capture: DS 5358 → robot 5358 ~2 ms
       later); RobotLinkTimer gives robotLinkRttMs / robotLinkLossPct.
-- [x] All deployed to steamboat 2026-10-04 20:23 (`9d84464`), 797 tests pass.
+- [x] All deployed to the field server 2026-10-04 20:23 (`9d84464`), 797 tests pass.
       CSA and team page checked visually against the live backend before
-      deploy (Vite dev server tunnelled to steamboat :9005).
+      deploy (Vite dev server tunnelled to the field server :9005).
 - [x] CSA FMS-control display: `86df58f`, ticked above, is in `c08e287`.
 
 ## Open questions for the user

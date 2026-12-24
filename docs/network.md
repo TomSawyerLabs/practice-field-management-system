@@ -620,7 +620,7 @@ It is a per-laptop bridge, not a flood:
   unicast answer to the gateway address would be caught by the drive
   session's DNAT. Without the addon (not Linux, or the prebuilt binary
   missing), pFMS logs an error and robot networks get no mDNS.
-- **The bridges' MASQUERADE skips steamboat's own packets**
+- **The bridges' MASQUERADE skips the field server's own packets**
   (`-m addrtype ! --src-type LOCAL`). Masquerading them did nothing useful,
   and conntrack then dropped a pinned socket's query (EPERM) when the same
   flow had already gone out the other bridge of a two-robot team.

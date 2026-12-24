@@ -426,7 +426,7 @@ describe('after a graceful restart', () => {
     return manager();
   };
 
-  test('what steamboat held on 2026-10-30 is removed', async () => {
+  test('what the field server held on 2026-10-30 is removed', async () => {
     kernel.rules.push(
       internetRule('slot1', '10.1.0.0/24'),
       internetRule('slot3', '10.17.0.0/24'),
@@ -712,7 +712,7 @@ describe('a commit lost to a restart', () => {
   });
 });
 
-test('reads a rule as steamboat prints it', () => {
+test('reads a rule as the field server prints it', () => {
   const line =
     '-A POSTROUTING -s 10.1.0.0/24 ! -d 10.0.0.0/8 -o eno1 -m comment --comment pfms-nat-slot1 -j MASQUERADE';
   expect(parseIptablesRule('nat', line)).toEqual({

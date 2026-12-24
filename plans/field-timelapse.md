@@ -21,17 +21,17 @@ Not a replacement for match/practice recording (`matchRecorder.ts`,
 
 ## Environment / context
 
-- Backend: Node 22 on steamboat (`node dist`), Bun locally. ffmpeg 7.1.
-- Field stream today: `rtsp://sentinel.tsl:8554/all-field` — stitched panorama,
+- Backend: Node 22 on the field server (`node dist`), Bun locally. ffmpeg 7.1.
+- Field stream today: `rtsp://gpu-host.example:8554/all-field` — stitched panorama,
   **3686×3290 (12.1 MP), 30 fps, h264 Main, ~12.3 Mbit/s**. Measured
-  2026-09-20 by ffprobe from steamboat.
+  2026-09-20 by ffprobe from the field server.
 - Source list is admin config: `SetupConfig.recordingStreams`
   (`RecordingStreamConfig[]`, ≤ 8 entries, `isStreamSourceUrl` validated).
-- steamboat: i5-8259U (4c/8t), 16 GB, `/` = 468 GB with **390 GB free**;
+- The field server: i5-8259U (4c/8t), 16 GB, `/` = 468 GB with **390 GB free**;
   `recordings/` is 9.6 GB today. `/dev/dri/renderD128` exists (Iris Plus 655),
   so VAAPI decode is available if CPU becomes the constraint.
 - `MatchRecorder.sweep()` deletes directories under the recordings root older
-  than `recordingRetentionDays` (360 on steamboat) but **skips dot-prefixed
+  than `recordingRetentionDays` (360 on the field server) but **skips dot-prefixed
   names** — that is how `.practice-buffer` survives. A timelapse store must be
   either dot-prefixed or outside the recordings root; it must never be swept
   by age like a match.
@@ -43,7 +43,7 @@ Not a replacement for match/practice recording (`matchRecorder.ts`,
   (`light.bay_1_2_lights`, `light.bay_2_3_north_lights`, …). pFMS itself has
   **no** HA/light integration today — nothing in `src/` touches lights.
 
-## Measurements (steamboat, 2026-09-20, daylight scene)
+## Measurements (the field server, 2026-09-20, daylight scene)
 
 Single JPEG frame off the live stream (`-frames:v 1`), ~2.8 s wall per capture
 including RTSP connect:
@@ -95,10 +95,10 @@ yields exactly 0.5 fps for a fifth of the CPU of decoding all 30 fps just to
 throw 29 of them away. That is the whole argument for it — storage is a wash.
 
 VAAPI hardware decode would give 1 fps at keyframe-only cost, but is **not
-available to pFMS on steamboat today**: `-hwaccel vaapi -hwaccel_device
+available to pFMS on the field server today**: `-hwaccel vaapi -hwaccel_device
 /dev/dri/renderD128` fails with `Device creation failed: -22` even though the
 node exists, most likely a missing driver or render-group membership. Chasing
-it is a steamboat change needing separate authorisation; not on this feature's
+it is a field server change needing separate authorisation; not on this feature's
 path.
 
 ### What that means in season terms
@@ -160,7 +160,7 @@ and a list of built films with play/download/delete.
 ### Verified against the real stream (2026-09-20)
 
 `scripts.local/timelapse-live-check.ts` runs the real engine against
-`rtsp://sentinel.tsl:8554/all-field`:
+`rtsp://gpu-host.example:8554/all-field`:
 
 - archival frame: **3.45 MB**, 3.6 s per capture
 - 56 s of field time → a 297 KB chunk, 1920×1714, 30 fps, 28 frames, 0.93 s
@@ -216,10 +216,10 @@ are here, the lights are already on."
 
 What was checked, so a future session does not redo it:
 
-- **steamboat already reaches HA.** `http://homeassistant.tsl:8123` answers
+- **the field server already reaches HA.** `http://homeassistant.example:8123` answers
   200, `/api/` answers 401 without a token. Note the bare name
-  `homeassistant` does **not** resolve on steamboat; `homeassistant.tsl` does
-  (2600:1700:459:8a1f::793, also 10.255.0.9). No network or Caddy change is
+  `homeassistant` does **not** resolve on the field server; `homeassistant.example` does
+  (2001:db8:459:8a1f::793, also 10.20.0.9). No network or Caddy change is
   needed.
 - **The bay lights are on/off only** (`supported_color_modes: ["onoff"]`), so
   there is no brightness to set — "full blast" just means on.
@@ -249,7 +249,7 @@ against the real instance: with no token the UI shows "Home Assistant refused
 the token (401)", which is the whole path working.
 
 So for TSL the remaining setup is: **Home Assistant** mode, URL
-`http://homeassistant.tsl:8123`, a token, and tick `light.all_lights`. The
+`http://homeassistant.example:8123`, a token, and tick `light.all_lights`. The
 32-leaf snapshot list no longer has to be pasted by hand — pFMS derives it.
 
 ### Not done, deliberately
@@ -276,9 +276,9 @@ Facts established before building:
 - **So HA calls back.** `rest_command` gives the automation an outbound POST;
   pFMS waits on it with a nonce, shoots on arrival, and reports
   `lights: failed` if it never comes.
-- **Addressing:** `pfms.tsl` is a CNAME to `steamboat.tsl` (10.255.0.5) and
-  pFMS listens on `*:9005`; HA is 10.255.0.9 on the same /20, so
-  `http://pfms.tsl:9005` works from HA. HA is 2026.9.3, supervised.
+- **Addressing:** `pfms.example` is a CNAME to `field-server.example` (10.20.0.5) and
+  pFMS listens on `*:9005`; HA is 10.20.0.9 on the same /20, so
+  `http://pfms.example:9005` works from HA. HA is 2026.9.3, supervised.
 - **Webhook ids are capabilities**, so they are masked like a token. The
   admin page keeps the generated ids in component state only long enough to
   render the YAML — after a save or reload they are gone from the browser.
@@ -302,7 +302,7 @@ otherwise restore the lights mid-shutter.
 
 ### Deployed 2026-09-22
 
-`17366d1` is live on steamboat. `/api/timelapse/lights-ready` answers (a
+`17366d1` is live on the field server. `/api/timelapse/lights-ready` answers (a
 bogus nonce gets `409 No capture is waiting for that nonce`), and the daily
 frames are still running — 2026-09-22 09:00 was captured unattended.
 
@@ -331,20 +331,20 @@ What now exists **inside Home Assistant** (2026.9.3, supervised):
 | `script.pfms_lights_ready`         | One step: call that notify with the nonce                            |
 | `automation.pfms_timelapse_lights` | The seven-step sequence, triggered by the start webhook              |
 
-And in pFMS on steamboat: `setup-config.json` → `timelapse.lights` is
-`haWebhook`, pointing at `http://10.255.0.9:8123` with the two webhook ids
+And in pFMS on the field server: `setup-config.json` → `timelapse.lights` is
+`haWebhook`, pointing at `http://10.20.0.9:8123` with the two webhook ids
 (backups of the file are beside it, `setup-config.json.bak-*`).
 
 ### Two traps, both hit for real
 
 **`local_only` is judged on the source address, and IPv6 fails it.**
 (Resolved 2026-09-22 with `connectAddress` — see "https, kept" below.)
-`homeassistant.tsl` resolves to a _global_ IPv6 address, so steamboat's
+`homeassistant.example` resolves to a _global_ IPv6 address, so the field server's
 request arrived from a GUA and HA logged
 `Received remote request for local webhook …` and dropped it. The webhook had
 answered `200` — HA answers unregistered and rejected webhooks identically —
 so the only evidence was that log line and `last_triggered: null`. Fixed by
-addressing HA as `http://10.255.0.9:8123` (its DHCP reservation). Not an
+addressing HA as `http://10.20.0.9:8123` (its DHCP reservation). Not an
 IPv6-disabling change: pFMS simply talks to this host over v4.
 
 **`continue_on_error` does not cover a missing service, and that left every
@@ -380,9 +380,9 @@ Cameron wanted `https://homeassistant.tomsawyerlabs.com`, not a bare IP. That
 works **and** keeps `local_only: true`, because only the _last hop into HA_
 has to be IPv4:
 
-- The HA box answers 443 on its v4 address (10.255.0.9) with a real Let's
+- The HA box answers 443 on its v4 address (10.20.0.9) with a real Let's
   Encrypt certificate for the public name.
-- Its own Caddy then forwards `X-Forwarded-For: 10.255.0.5` to HA core, and
+- Its own Caddy then forwards `X-Forwarded-For: 10.20.0.5` to HA core, and
   HA trusts 127.0.0.1 as a proxy, so the client reads as private → local.
 
 Proven before writing any code, with a throwaway `local_only` webhook and
@@ -397,8 +397,8 @@ control and `dns.setDefaultResultOrder` would change every lookup the
 process makes.
 
 Live config: `baseUrl = https://homeassistant.tomsawyerlabs.com`,
-`connectAddress = 10.255.0.9`. Verified against the deployed build on
-steamboat: `pinnedFetch` to `/api/` returned 401 in 45 ms — a completed TLS
+`connectAddress = 10.20.0.9`. Verified against the deployed build on
+the field server: `pinnedFetch` to `/api/` returned 401 in 45 ms — a completed TLS
 handshake checked against the hostname, over the pinned v4 address.
 
 ### Not needed: the `onlink` Caddy matcher
@@ -409,7 +409,7 @@ address and is treated as a stranger" — but on Caddy's side of the fence. It
 cannot change HA's verdict, because HA runs its own `is_local()` further down.
 Using it would mean setting `local_only: false` and having Caddy police
 locality instead, which is weaker here: the HA box has its own globally
-routable IPv6 address and its own Caddy, so a Caddy rule on steamboat does
+routable IPv6 address and its own Caddy, so a Caddy rule on the field server does
 not necessarily sit in front of every path to HA. Pinning the address keeps
 HA's own check doing the work.
 
@@ -499,9 +499,9 @@ all eight switches, or set `zha`/`zigpy` to debug around a scheduled frame.
 ## Progress log
 
 - [x] 2026-09-20 Measured the real stream: 3686×3290 @30 fps, 12.3 Mbit/s.
-- [x] 2026-09-20 Measured JPEG and h264 timelapse sizes + CPU on steamboat,
+- [x] 2026-09-20 Measured JPEG and h264 timelapse sizes + CPU on the field server,
       then re-measured after finding the 1 fps-timebase error (tables above).
-      Scratch files under `/tmp/tltest` on steamboat were removed.
+      Scratch files under `/tmp/tltest` on the field server were removed.
 - [x] 2026-09-20 All four open questions answered; see decisions above.
 - [x] Config schema + validators (`src/types.ts`), with tests.
 - [x] `src/fieldTimelapse.ts` — scheduler, active capture, sweep, render.
@@ -535,9 +535,9 @@ all eight switches, or set `zha`/`zigpy` to debug around a scheduled frame.
 - [ ] Pin down the fixture that intermittently does not respond — logs do not
       name it; Bay 4/5 North is the suspect (weak link, late both times).
 - [ ] Track the automation and script in ops (`homeassistant/ha-tsl`).
-- [x] Deploy to steamboat and switch it on: `1581678` is in `c08e287`, and
+- [x] Deploy to the field server and switch it on: `1581678` is in `c08e287`, and
       `c7522cd` records unattended captures there on 2026-09-22. On 2026-10-30
-      steamboat had it enabled, with 9 files written in the last day.
+      the field server had it enabled, with 9 files written in the last day.
 - [ ] After a week, check the actual disk growth against the 19 MB/field-hour
       estimate and settle the retention numbers.
 

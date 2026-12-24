@@ -21,8 +21,8 @@ const cam = { station: 'slot1' as const, ip: '10.28.54.2', port: 1181 };
 describe('main display camera', () => {
   test('staff put a camera up and take it down; every display hears both', () => {
     const { control, sent } = setup();
-    expect(control.set(cam, '10.255.0.77')).toBeNull();
-    expect(control.set(null, '10.255.0.77')).toBeNull();
+    expect(control.set(cam, '10.20.0.77')).toBeNull();
+    expect(control.set(null, '10.20.0.77')).toBeNull();
     expect(sent).toEqual([
       { type: 'mainDisplayCamera', camera: { ...cam, team: 2854, since: 1000 } },
       { type: 'mainDisplayCamera', camera: null },

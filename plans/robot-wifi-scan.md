@@ -27,7 +27,7 @@ teams that capitalization matters.
 - Repo `C:\Users\camer\git\practice-field-configurator`, `master`, shared
   working tree — other threads have uncommitted work (notably `src/index.ts`,
   `src/utils.ts`); stage only own hunks.
-- **steamboat hardware (read-only check 2026-09-28):** Intel Wireless-AC
+- **field server hardware (read-only check 2026-09-28):** Intel Wireless-AC
   9560 (CNVi, `iwlwifi`, firmware 46 loads fine), interface `wlp0s20f3`,
   **DOWN and unused** — no netplan / networkd config for it,
   NetworkManager inactive. `wpa_supplicant` 2.x and `wpa_cli` installed;
@@ -48,7 +48,7 @@ teams that capitalization matters.
 - **Off unless an interface is chosen.** New setting `robotWifiInterface`
   (admin page picker listing the host's wireless interfaces, env fallback
   `ROBOT_WIFI_INTERFACE`). Bringing a radio up on a host is not something to
-  do by surprise. Enabling it on steamboat is the user's call after deploy.
+  do by surprise. Enabling it on the field server is the user's call after deploy.
 - **Scan 2.4 GHz only** (`scan freq=2412…2472,2484`), every 20 s. Entries
   expire 90 s after last seen.
 - **Matching:** strip `FRC-`, compare to the team's saved robot SSIDs
@@ -113,15 +113,15 @@ teams that capitalization matters.
    table.
 7. Checks, commit.
 
-Current step: **deployed and ON at steamboat (2026-09-29 14:31, `ade56ed`, card `wlp0s20f3`); waiting for a real robot to verify against.**
-Round 1 was deployed in `58d91a8`; the scan is still off on steamboat.
+Current step: **deployed and ON at the field server (2026-09-29 14:31, `ade56ed`, card `wlp0s20f3`); waiting for a real robot to verify against.**
+Round 1 was deployed in `58d91a8`; the scan is still off on the field server.
 
 ## Findings / gotchas
 
 - **Not yet proven on real hardware.** Everything above the runner is unit
   tested; the runner itself (spawning wpa_supplicant under stdbuf, wpa_cli
   output, the event lines) is written from wpa_supplicant's documented
-  behaviour and has not run on steamboat. First things to watch on deploy:
+  behaviour and has not run on the field server. First things to watch on deploy:
   "Robot Wi-Fi scan starting on wlp0s20f3" then the status chip reading
   Listening; `journalctl -u practice-field-management-system | grep "Robot Wi-Fi"`.
 - Unverified assumption: the robot radio's 2.4 GHz SSID carries the same
@@ -163,7 +163,7 @@ Round 1 was deployed in `58d91a8`; the scan is still off on steamboat.
       (DOWN, no address, not the default route, rfkill off, networkd
       "unmanaged", system wpa_supplicant's socket dir empty, no netplan
       wifis). Turned on by adding `"robotWifiInterface": "wlp0s20f3"` to
-      steamboat's `setup-config.json` (backup
+      the field server's `setup-config.json` (backup
       `setup-config.json.bak-20260929-143106`) just before `update.sh`, so
       one reload picked up both. Result: status Listening, card shown as
       Robot scan, still no address; pFMS's own wpa_supplicant (`scan_results`) hears 29 networks (building Wi-Fi, `FRC-VH-COMPETITION`
@@ -191,12 +191,12 @@ Round 1 was deployed in `58d91a8`; the scan is still off on steamboat.
 
 ## Open questions for the user
 
-None open. (Turning the scan on at steamboat: done 2026-09-29. Passphrase
+None open. (Turning the scan on at the field server: done 2026-09-29. Passphrase
 before Enable: answered (c), round 4.)
 
 ## Things not to do
 
-- Don't install `iw` or other packages on steamboat without approval.
+- Don't install `iw` or other packages on the field server without approval.
 - Don't let the scanner touch any interface other than the chosen one.
 - Don't retry a passphrase test in a loop — robot radios may rate-limit or
   log it; once per key is the rule (per heard SSID + key hash, for both the

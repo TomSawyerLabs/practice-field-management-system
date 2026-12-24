@@ -112,7 +112,7 @@ checkout-index -z --stdin`), the other thread's uncommitted frontend
 
 ## Follow-up found: the old team's laptop keeps the slot's drive session
 
-Not fixed by this task (which is display-only). Evidence from steamboat's
+Not fixed by this task (which is display-only). Evidence from the field server's
 journal, 2026-09-27, running `e4e2768`:
 
 - **slot4.** 840's laptop `10.55.48.12` drove slot4 from 14:20:40 (five

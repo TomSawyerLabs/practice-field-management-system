@@ -8,7 +8,7 @@ and record the evidence so the next incident can be compared against it.
 
 ## Environment / context
 
-- Host: steamboat (`ssh steamboat`), pFMS PID 29640, DS VLAN is `eno1.3`
+- Host: the field server (`ssh field-server`), pFMS PID 29640, DS VLAN is `eno1.3`
   (`10.55.0.0/16`). Kernel log had no link events all afternoon.
 - Ground truth: `~/practice-field-management-system/match-history.json`
   entry 61 (`bfea7022-…`), `journalctl -u practice-field-management-system`
@@ -53,9 +53,9 @@ and record the evidence so the next incident can be compared against it.
    neither caused by pFMS or the robots' radios.**
    - Event 1 (~12:18:25–38) took out all four DS laptops at once: their DS
      apps _and_ their browsers reconnected together. Staff clients on the
-     TSL network never dropped, steamboat's NIC logged nothing, and no
+     TSL network never dropped, the field server's NIC logged nothing, and no
      `arp_cache` overflow appeared in dmesg. Whatever failed is common to
-     both alliance stations but not to steamboat: the shared uplink/switch
+     both alliance stations but not to the field server: the shared uplink/switch
      the two station switches hang off, or the station switches' power.
    - Event 2 (12:19:32–12:20:05, ~33 s) took out only the two blue laptops,
      again DS app and browser together, red untouched. User: the Blue
@@ -103,7 +103,7 @@ field)`), going through `undisable` so e-stop/a-stop/admin/relay/finished
 
 ## Match 62 (12:58–13:01): 751 "disabled by admin"
 
-Same session, next match, steamboat still on `2a4188b` (fix not deployed).
+Same session, next match, the field server still on `2a4188b` (fix not deployed).
 Blue: 8048 (slot2, 10.55.199.242), 751 (slot4, 10.55.165.238), 1868
 (slot6, 10.55.21.118). Red: 4159 (slot3), 581 (slot5).
 
@@ -127,7 +127,7 @@ to disable it, which matches what the admins say. The DS-dropout re-enable
 fix (`594e4b8`) would not have helped here: an admin disable is meant to
 survive a DS return.
 
-**Fixed (`e4e2768`, deployed to steamboat 13:24):** stopped the button flipping
+**Fixed (`e4e2768`, deployed to the field server 13:24):** stopped the button flipping
 under the cursor. Render Enable and Disable as two fixed buttons with the
 inapplicable one greyed, and/or ignore a Disable within ~1.5 s of an Enable
 on the same station, and show "DS offline" on the row (the state already
@@ -236,12 +236,12 @@ whether the laptop chose to leave or the AP dropped it.
 
 - [x] Pull match-history entry and journal for 12:16–12:22
 - [x] Decode status bytes against `src/fmsServer.ts`
-- [x] Rule out steamboat-side causes (kernel log, dmesg, NIC counters, staff clients)
+- [x] Rule out server-side causes (kernel log, dmesg, NIC counters, staff clients)
 - [x] Rule out pFMS-side causes (pause path only disables + sends packets; relay hand-off is inert outside relay mode)
 - [x] UniFi client history: not one AP, not RF, DS laptops only, drops follow pFMS releases (2026-09-28)
 - [ ] Windows WLAN-AutoConfig 8003 reason from one affected laptop (needs someone at a team laptop)
 - [x] Decide on finding 4: re-enable on DS return (user said yes)
 - [x] Implement + test + document the re-enable (`src/matchEngine.ts`, `src/matchEngine.test.ts`, `docs/match-system.md`)
 - [x] Committed as `594e4b8` (fix) and `6517e72` (this note), both on `origin/master`
-- [x] Deployed `e4e2768` (both fixes) to steamboat 13:24:40; service active, no errors in the first minute
+- [x] Deployed `e4e2768` (both fixes) to the field server 13:24:40; service active, no errors in the first minute
 - [ ] Watch the journal for `Re-enabled: … (DS back after dropping off the field)` and `Ignoring Disable for …` on the next dropout

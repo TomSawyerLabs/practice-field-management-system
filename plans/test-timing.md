@@ -15,7 +15,7 @@ Follows `plans/test-reliability.md`, which did this for `robotWifiScan` and
 
 ## Decisions already made (don't re-ask)
 
-- Fake `RADIO_URL` always, nothing against field hardware or steamboat.
+- Fake `RADIO_URL` always, nothing against field hardware or the field server.
 - No push and no deploy; ends in a fast-forward of local master.
 - Headless only. Limited load through `compute-budget`.
 

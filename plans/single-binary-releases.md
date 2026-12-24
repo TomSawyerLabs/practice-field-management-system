@@ -6,7 +6,7 @@ Publish a self-contained pFMS executable from CI (frontend, sounds, diag
 script and the mdns-socket native addon all inside one file) so a field
 host can run pFMS without git, bun or a build. The binary can update itself
 from the admin page, and optionally on its own. The git-checkout +
-`update.sh` deploy stays as the fast path for development and steamboat.
+`update.sh` deploy stays as the fast path for development and the field server.
 
 ## Environment / context
 
@@ -141,7 +141,7 @@ revert / error / not-a-service notices, policy editor. WS
 - [x] Signing secret `PFMS_RELEASE_SIGNING_KEY` set on the repo
       (2026-10-14 01:37 UTC; user: "you can make a signing key and put it
       on github … releases only ever happen through github ci")
-- [x] Steamboat deployed to `4c9bae6` (checkout + update.sh, user's go
+- [x] The field server deployed to `4c9bae6` (checkout + update.sh, user's go
       ahead) — clean start, tester dhcpcd `[ip4]` only
 - [x] First CI run failed in tests (order/filesystem dependencies the
       Windows runs never hit); fixed in `7886b29`, verified on Linux bun
@@ -158,7 +158,7 @@ revert / error / not-a-service notices, policy editor. WS
 - [x] Local private key deleted (2026-10-13) — releases are CI-only; the
       only copy is the GitHub secret. A new key would strand installed
       binaries.
-- [x] Steamboat on `2cc3d57` (checkout + update.sh; stays that way)
+- [x] The field server on `2cc3d57` (checkout + update.sh; stays that way)
 
 ## Verification, 2026-10-30
 
@@ -218,7 +218,7 @@ CI's binary is about 117 MB and a local build with bun 1.4.2 about 89 MB. CI use
 
 ## Things not to do
 
-- Don't test self-update against steamboat or the field radio; use a
+- Don't test self-update against the field server or the field radio; use a
   throwaway Linux box/WSL and a fake release feed.
 - Don't put `[skip ci]` anywhere in a commit message on master (skips the
   whole push, including the release).

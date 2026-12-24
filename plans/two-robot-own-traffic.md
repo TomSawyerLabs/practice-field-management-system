@@ -4,7 +4,7 @@
 
 Close the ISSUES.md section "Two robots of one team". When one team is on two
 stations, the Network page and team checks for each station must describe the
-robot on that station. Also find out why steamboat's bridges showed dozens of
+robot on that station. Also find out why the field server's bridges showed dozens of
 members of 224.0.0.251. mDNS was solved in `plans/two-robot-mdns.md`; packet
 capture attribution in `6e290fb`.
 
@@ -13,13 +13,13 @@ capture attribution in `6e290fb`.
 - Each station has a bridge `br-slotN`. A team's station holds `10.TE.AM.254/24`
   on it, so a duplicated team has two identical connected routes in the main
   table, and an unpinned socket always gets the first.
-- Steamboat, read 2026-10-30 9:58 AM PDT (16:58Z), up since 2026-05-05: pFMS
+- The field server, read 2026-10-30 9:58 AM PDT (16:58Z), up since 2026-05-05: pFMS
   runs as root on Bun, `net.ipv4.conf.br-slotN.rp_filter` is 2 (loose), curl
   8.12.1, fping 5.1. The Docker image already installs curl.
 - Lab: `%TEMP%\pfms-two-robot-lab\lab.sh`, run as root in WSL. Sealed network
   namespaces, two bridges holding the same `.254`, a fake robot on each with
   the same `.1`/`.2` plus one unique address. Nothing has a route out, so it
-  can't reach the field. fping there is a copy of steamboat's binary (WSL has
+  can't reach the field. fping there is a copy of the field server's binary (WSL has
   no route to the apt mirrors).
 
 ## Decisions
@@ -30,7 +30,7 @@ capture attribution in `6e290fb`.
   second routing system.
 - **`fping -I` and `curl --interface`.** Both use `SO_BINDTODEVICE`. Node and
   Bun fetch can't bind to a device. Extending the Rust addon would need a
-  tagged release before deploy; curl needs nothing new on steamboat or in the
+  tagged release before deploy; curl needs nothing new on the field server or in the
   Docker image.
 - **Every team takes the same path** whenever pFMS runs the bridges, matching
   the "one system for every team" decision for mDNS. A duplicated-team special
@@ -70,7 +70,7 @@ capture attribution in `6e290fb`.
     Users at 5 with no sockets open. Five more cycles that close without
     dropping added none. Nothing in `src/` calls `dropMembership` now, and the
     addon joins by interface index and only ever closes.
-  - The counts are harmless and stay until steamboat reboots or a bridge is
+  - The counts are harmless and stay until the field server reboots or a bridge is
     deleted. `br-slot1` reading 56 in future is not a new leak; only growth is.
 
 - **Lab, mixed controllers (2026-10-30):** the real `checkRobotController` and
@@ -95,7 +95,7 @@ capture attribution in `6e290fb`.
 ## Addon releases
 
 `bun run build` fetches the addon for the crate's version and fails without that
-release, on steamboat and in `release.yml`. So a version bump's tag has to be
+release, on the field server and in `release.yml`. So a version bump's tag has to be
 pushed, and its `mdns-socket` workflow finished, before master goes out. Pushing
 master first fails safely ("nothing deployed"), but the release run fails.
 
@@ -103,7 +103,7 @@ Addon 0.2.0 went out in that order: published 2026-10-30 3:30 PM PDT (22:30Z).
 
 ## Progress log
 
-- [x] Read IGMP state and socket owners on steamboat (read-only).
+- [x] Read IGMP state and socket owners on the field server (read-only).
 - [x] Prove pinning and reproduce the IGMP orphan in the lab.
 - [x] `fping -I` in `src/subnetScanner.ts`; `src/interfaceFetch.ts` and
       `CheckSource` in `src/teamChecker.ts`; curl in `OPTIONAL_TOOLS`.
@@ -122,5 +122,5 @@ Addon 0.2.0 went out in that order: published 2026-10-30 3:30 PM PDT (22:30Z).
 
 - Don't call `dropMembership` by address on a station bridge. If a socket has to
   leave a group, close it, or leave by interface index.
-- Don't read `/proc/net/igmp` on steamboat as a leak unless the numbers grow.
+- Don't read `/proc/net/igmp` on the field server as a leak unless the numbers grow.
 - Don't add per-station addresses (see `plans/two-robot-mdns.md`).

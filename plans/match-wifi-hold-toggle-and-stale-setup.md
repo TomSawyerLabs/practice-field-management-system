@@ -20,7 +20,7 @@ Two changes so this does not repeat:
 
 - Repo `C:\Users\camer\git\practice-field-configurator`, branch `master`,
   shared working tree (other threads commit here; stage only own hunks).
-- Production: `steamboat`, service `practice-field-management-system`,
+- Production: `field-server`, service `practice-field-management-system`,
   health at `localhost:9005/health`. Running `5425f4c` when this started.
 - Hold logic: `src/index.ts` `radioManager.setShouldHold(...)`; list and
   apply in `src/radioManager.ts`; lifecycle in `src/matchEngine.ts`.
@@ -79,11 +79,11 @@ Two changes so this does not repeat:
 
 ## Progress log
 
-- [x] Diagnosed 840's report from steamboat logs.
+- [x] Diagnosed 840's report from the field server logs.
 - [x] Steps 1–7, 2026-10-01. `MatchState` field ended up named
       `setupExpiresAt`. `docs/configuration.md` needed nothing (it does not
       list these settings). Typecheck clean, 763 tests pass.
-- [x] Deployed 2026-10-02 13:12 with `update.sh`: steamboat runs `b566f37`
+- [x] Deployed 2026-10-02 13:12 with `update.sh`: the field server runs `b566f37`
       (contains `934d850`), service active, no errors in the first minutes,
       the switch text is in the served `match-*.js` bundle. The field was
       already idle before the deploy, so the parked match is gone.
@@ -104,4 +104,4 @@ Two changes so this does not repeat:
 
 - Do not make the switch lift the hold during a running match.
 - Do not auto-apply releases; only joins.
-- Do not clear the parked match on steamboat or deploy without being asked.
+- Do not clear the parked match on the field server or deploy without being asked.

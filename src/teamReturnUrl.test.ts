@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { safeReturnUrl } from './teamReturnUrl.js';
 
-const own = 'http://pfms.tsl';
+const own = 'http://pfms.example';
 
 describe('safeReturnUrl', () => {
   test("goes back to the team's own robots", () => {
@@ -20,7 +20,7 @@ describe('safeReturnUrl', () => {
   });
 
   test('or somewhere on pFMS', () => {
-    expect(safeReturnUrl(1234, '/1234#network', own)).toBe('http://pfms.tsl/1234#network');
+    expect(safeReturnUrl(1234, '/1234#network', own)).toBe('http://pfms.example/1234#network');
     expect(safeReturnUrl(1234, null, own)).toBeNull();
   });
 });

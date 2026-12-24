@@ -85,4 +85,4 @@ the scripted feed.
 - No e-stop or `pfms-estop-*` changes.
 - Leave `src/robotPacketCapture.ts`, `src/robotLinkWatch.ts`,
   `src/robotDropouts.ts` and `src/robotEStopWatch.ts` alone.
-- No real-radio traffic, no steamboat writes.
+- No real-radio traffic, no field server writes.

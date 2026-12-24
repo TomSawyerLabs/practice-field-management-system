@@ -121,7 +121,7 @@ characters), and running the field takes a login. Nothing changes until you
 do, so a new field and the no-hardware demo work as they always have.
 
 - **Volunteers** type the code once per browser and stay logged in. It has no
-  time limit, so a login can't land in the middle of a match. `http://pfms.tsl`
+  time limit, so a login can't land in the middle of a match. `http://pfms.example`
   and the HTTPS address count as separate browsers.
 - **Add a device** on any logged-in page, or on `/admin`, shows a QR code that
   logs in one more device. It works once, for 5 minutes, and needs a code to
@@ -198,7 +198,7 @@ Team logins only work on site.
 What it isn't: the lock goes by address, so a device that takes over a
 logged-in laptop's address (a recycled DHCP lease, or a forged one) gets
 through until the binding ends. It keeps honest mistakes and casual snooping
-out, not someone determined on the same Wi-Fi. On `http://pfms.tsl` the
+out, not someone determined on the same Wi-Fi. On `http://pfms.example` the
 password crosses the network unencrypted.
 
 ## From the internet

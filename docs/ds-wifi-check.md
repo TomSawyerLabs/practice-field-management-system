@@ -49,14 +49,14 @@ host:
 <pFMS working dir>/diag-reports/wifi/<YYYY-MM-DD>/<date>_<time>_team<N>_<ip>.json
 ```
 
-`DIAG_REPORTS_DIR` moves the base directory. On steamboat that is
+`DIAG_REPORTS_DIR` moves the base directory. On the field server that is
 `~/practice-field-management-system/diag-reports/`. Each file wraps the
 laptop's report with `receivedAt`, `sourceIp`, `teamFromIp`,
 `teamMatchedAddress` and `teamFromDriverStation`. `teamFromIp` is the team
 on the station whose Driver Station uses the upload's source address or,
 failing that, any address the laptop lists in `report.addresses` (both
 families). `teamMatchedAddress` says which one matched. The fallback
-matters for a dual-stack laptop that reaches `pfms.tsl` over IPv6, because
+matters for a dual-stack laptop that reaches `pfms.example` over IPv6, because
 pFMS knows Driver Stations by their IPv4 address. The files are owned by root, like everything else the service writes, and
 readable by everyone on the host. The journal gets one line per upload:
 

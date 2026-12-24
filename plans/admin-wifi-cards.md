@@ -19,7 +19,7 @@ card (`robotWifiInterface`) to hear robots' `FRC-<team>` 2.4 GHz networks.
 - Repo `C:\Users\camer\git\practice-field-configurator`, `master`, shared
   working tree. Only `frontend/public/tomsawyerlabs.svg` is modified by
   someone else at the start of this task.
-- steamboat: one card, Intel AC 9560 `wlp0s20f3`, DOWN and unused; the
+- The field server: one card, Intel AC 9560 `wlp0s20f3`, DOWN and unused; the
   system `wpa_supplicant` runs D-Bus only with no interface; no `iw`, no
   `rfkill` tool (sysfs `rfkill*/soft|hard` still readable). pFMS runs as
   root. Scanner not turned on yet (no `robotWifiInterface` set) — that is
@@ -75,7 +75,7 @@ card (`robotWifiInterface`) to hear robots' `FRC-<team>` 2.4 GHz networks.
   UI was checked in a browser against a dry-run backend on Windows (no
   cards there, so card and scan states were injected over a pass-through
   socket; the real server's refusal path — "not a wireless card on this
-  host" — came back through the admin gate). First real use: steamboat's
+  host" — came back through the admin gate). First real use: the field server's
   `wlp0s20f3` should read **Free (switched off)**; a test join logs
   `Wi-Fi test join on … : <outcome>` to the journal.
 - Refactor: the scanner's passphrase check now goes through the shared
@@ -100,7 +100,7 @@ card (`robotWifiInterface`) to hear robots' `FRC-<team>` 2.4 GHz networks.
 - [x] 3 admin UI (Wireless cards card, Test join dialog, recent results,
       picker shows card status)
 - [x] 4 docs (`docs/robot-tester.md` → Wireless cards and test joins)
-- [x] Deployed `ade56ed` (2026-09-29 14:31). Live on steamboat: one card,
+- [x] Deployed `ade56ed` (2026-09-29 14:31). Live on the field server: one card,
       `wlp0s20f3` (iwlwifi, 18:cc:18:c6:42:6a), shown as Robot scan /
       "Listening for robots", test join available.
 - [x] Round 2 (user, 2026-09-29: "try joining the SSID and then disconnect
@@ -109,7 +109,7 @@ card (`robotWifiInterface`) to hear robots' `FRC-<team>` 2.4 GHz networks.
       from the CTRL-EVENT-CONNECTED line, so `disconnect` is the very next
       command after the answer (was: a `status` query first), then
       `remove_network`; the answer time is reported (`joinMs`). Found on
-      steamboat: the card had `accept_ra=1`/`autoconf=1`, so an RA heard
+      the field server: the card had `accept_ra=1`/`autoconf=1`, so an RA heard
       during a join could leave an IPv6 address or default route on it —
       `WpaSupplicantRunner` now holds both at 0 while pFMS has the card and
       restores them on stop (`holdIpv6Autoconf`). DHCP: pFMS's own dhcpcd
@@ -139,5 +139,5 @@ card (`robotWifiInterface`) to hear robots' `FRC-<team>` 2.4 GHz networks.
 
 - Don't touch any card that is in use by the host.
 - No DHCP / addresses / routes on a test join.
-- Don't turn the robot scan on at steamboat without the user's go-ahead.
-- Don't install packages on steamboat (`iw`, `rfkill`) without approval.
+- Don't turn the robot scan on at the field server without the user's go-ahead.
+- Don't install packages on the field server (`iw`, `rfkill`) without approval.

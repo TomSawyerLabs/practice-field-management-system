@@ -20,7 +20,7 @@ test interface and on a station's test port. Background: `plans/two-robot-own-tr
   `routedSystemCoreProbe` stays: `TeamChecker` has no bridge when pFMS doesn't run the
   station networks.
 - **`checkFactoryDefault` requires a source.** Only the tester calls it.
-- **`rp_filter` is left alone.** pFMS doesn't set it anywhere, steamboat is loose, and strict
+- **`rp_filter` is left alone.** pFMS doesn't set it anywhere, the field server is loose, and strict
   fails safe. Documented in `docs/robot-tester.md`.
 - **The firmware step keeps running after a port goes away, and fails.** Before pinning, a
   session stopped mid-update could have reconfigured a station's robot by the route.
@@ -31,7 +31,7 @@ test interface and on a station's test port. Background: `plans/two-robot-own-tr
   the pinned route, so a request to `10.TE.AM.1` leaves from the lease even though
   `192.168.69.8` is the interface's first address. `if!NAME` isn't needed.
 - Strict `rp_filter=1` on the port drops replies when the bridge route wins: curl exit 28.
-  Steamboat, read 2026-10-30 4:00 PM PDT (23:00Z): `all=0`, `default=2`.
+  The field server, read 2026-10-30 4:00 PM PDT (23:00Z): `all=0`, `default=2`.
 - curl says only `Couldn't bind to 'x'` on exit 45, so `fetchOnInterface` now says
   "Network interface x is not available". A port deleted while a request waits gave a
   timeout, exit 28, with a short message.
@@ -62,7 +62,7 @@ and each holding `192.168.69.1`. Real `RobotTestMonitor`, `updateRadioFirmware`,
 Also passed: the pinned SystemCore probe on a veth, with a SystemCore on the test port and a
 roboRIO on the station. HTTP, mDNS and the factory check on a real VLAN sub-interface.
 
-Not exercised: real radios or roboRIOs, a real field port, or steamboat.
+Not exercised: real radios or roboRIOs, a real field port, or the field server.
 
 ## Progress
 

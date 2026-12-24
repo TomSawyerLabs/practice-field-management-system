@@ -354,7 +354,7 @@ param(
 
   if ($NoUpload) { return }
   if (-not $Server -or $Server -like '__PFMS*') {
-    Write-Host 'No pFMS address to send to. Run it with -Server http://pfms.tsl' -ForegroundColor Yellow
+    Write-Host 'No pFMS address to send to. Run it with -Server http://pfms.example' -ForegroundColor Yellow
     return
   }
   try {

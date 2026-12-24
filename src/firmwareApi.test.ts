@@ -71,7 +71,7 @@ describe('the firmware API', () => {
 
   describe('with no operator code', () => {
     test('/test uploads with no login', async () => {
-      const res = await post(UPLOAD, FIELD_IP, { origin: 'http://pfms.tsl', host: 'pfms.tsl' });
+      const res = await post(UPLOAD, FIELD_IP, { origin: 'http://pfms.example', host: 'pfms.example' });
       expect(res.status).toBe(200);
       expect(added).toEqual([{ version: '2.0.2', bytes: 3 }]);
     });

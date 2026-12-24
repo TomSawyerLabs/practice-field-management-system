@@ -50,7 +50,7 @@ Close three `ISSUES.md` entries and check one thing shipped on 2026-10-30:
 ## Things not to do
 
 - No field hardware: always a fake `RADIO_URL`, even with `DRY_RUN`.
-- No steamboat, ops or Caddy. No push or deploy.
+- No field server, ops or Caddy. No push or deploy.
 - Nothing on the user's screen: headless Chrome only.
 
 ## Progress

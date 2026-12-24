@@ -13,7 +13,7 @@ same big states to every client.
   states unconditionally. All later pushes go through one `broadcast(msg)`
   keyed by `msg.type` (public `/ws/scores` sockets already filtered by
   `PUBLIC_SAFE_TYPES`).
-- Measured on pfms.tsl (2026-10-06), per connect: `matchHistoryState`
+- Measured on pfms.example (2026-10-06), per connect: `matchHistoryState`
   122 kB, `usageState` 28 kB, `practiceRecordingState` 15 kB,
   `timelapseState` 12 kB, `savedTeamsState` 10 kB, rest small.
 - Growth: match history has 75 entries (249 kB file), capped at 250
@@ -47,9 +47,9 @@ same big states to every client.
    subscribe while mounted; re-sent on every (re)connect.~~
 4. ~~Team page subscribes with its team; `/match` everything; `/recordings`
    needs no history (share tokens come with the inventory).~~
-5. ~~Measure per page before (pfms.tsl) / after (local, same data).~~
+5. ~~Measure per page before (pfms.example) / after (local, same data).~~
 6. ~~Commit, ISSUES.md entry closed~~ — `01f9578`.
-7. ~~Deploy~~ — `6944f7e` deployed 2026-10-06 17:49. pfms.tsl, fresh
+7. ~~Deploy~~ — `6944f7e` deployed 2026-10-06 17:49. pfms.example, fresh
    browser, bytes in first 8 s: `/` 12 kB, `/5940` 14, `/6036#video` 38
    (its own 15 kB of practice runs + 7 kB of matches), `/match` 65,
    `/admin` 14, `/recordings` 75 (49 kB is the inventory itself),
@@ -90,7 +90,7 @@ same big states to every client.
 - [x] Client hooks (+ team page scoped, usePracticeDayLink fixed)
 - [x] Measure + verify (protocol checks, page renders, 852 tests)
 - [x] Commit, close issue (`01f9578`); scoreboard leaderboard bug logged
-- [x] Deployed `6944f7e`, verified on pfms.tsl
+- [x] Deployed `6944f7e`, verified on pfms.example
 - [x] Deleted `C:\Users\camer\pfms-ws-measure` (checked: no junctions)
 
 ## Open questions for the user

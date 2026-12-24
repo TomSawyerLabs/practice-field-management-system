@@ -49,28 +49,28 @@ describe('dsClientMatch', () => {
 
 describe('isCrossSite', () => {
   test('a tool with no Origin is judged on its address', () => {
-    expect(isCrossSite({ host: 'pfms.tsl' })).toBe(false);
+    expect(isCrossSite({ host: 'pfms.example' })).toBe(false);
   });
 
   test("the field's own names, by any port or case", () => {
-    expect(isCrossSite({ origin: 'http://pfms.tsl', host: 'pfms.tsl' })).toBe(false);
-    expect(isCrossSite({ origin: 'http://PFMS.tsl:8080', host: 'pfms.tsl:9005' })).toBe(false);
+    expect(isCrossSite({ origin: 'http://pfms.example', host: 'pfms.example' })).toBe(false);
+    expect(isCrossSite({ origin: 'http://PFMS.example:8080', host: 'pfms.example:9005' })).toBe(false);
     expect(isCrossSite({ origin: 'https://pfms.tomsawyerlabs.com', host: 'pfms.tomsawyerlabs.com' })).toBe(false);
     expect(isCrossSite({ origin: 'http://[::1]:5173', host: '[::1]:9005' })).toBe(false);
   });
 
   test('a proxy that rewrites Host', () => {
-    const headers = { origin: 'http://pfms.tsl', host: 'localhost:9005' };
+    const headers = { origin: 'http://pfms.example', host: 'localhost:9005' };
     expect(isCrossSite(headers)).toBe(true);
-    expect(isCrossSite({ ...headers, 'x-forwarded-host': 'pfms.tsl' })).toBe(false);
-    expect(isCrossSite({ ...headers, 'x-forwarded-host': 'pfms.tsl, other' })).toBe(false);
+    expect(isCrossSite({ ...headers, 'x-forwarded-host': 'pfms.example' })).toBe(false);
+    expect(isCrossSite({ ...headers, 'x-forwarded-host': 'pfms.example, other' })).toBe(false);
   });
 
   test('anything else', () => {
-    expect(isCrossSite({ origin: 'https://evil.example', host: 'pfms.tsl' })).toBe(true);
-    expect(isCrossSite({ origin: 'https://pfms.tsl.evil.example', host: 'pfms.tsl' })).toBe(true);
-    expect(isCrossSite({ origin: 'null', host: 'pfms.tsl' })).toBe(true);
-    expect(isCrossSite({ origin: 'http://pfms.tsl' })).toBe(true);
+    expect(isCrossSite({ origin: 'https://evil.example', host: 'pfms.example' })).toBe(true);
+    expect(isCrossSite({ origin: 'https://pfms.example.evil.example', host: 'pfms.example' })).toBe(true);
+    expect(isCrossSite({ origin: 'null', host: 'pfms.example' })).toBe(true);
+    expect(isCrossSite({ origin: 'http://pfms.example' })).toBe(true);
   });
 });
 
@@ -1362,7 +1362,7 @@ describe('the WebSocket gate', () => {
     test.each([
       ['a locked operator page', STAFF_IP],
       ['a Driver Station laptop', DS_IP],
-      ['a VPN peer', '10.255.0.50'],
+      ['a VPN peer', '10.20.0.50'],
       ['this host', '127.0.0.1'],
       ['a device with a ULA address', 'fd12:3456:789a::1'],
       ['a link-local neighbour', 'fe80::1'],
@@ -1383,7 +1383,7 @@ describe('the WebSocket gate', () => {
     test("the field's own page connects, whatever name it was opened by", async () => {
       const opened: Record<string, string>[] = [
         { origin: url.replace('ws://', 'http://').replace(/\/ws$/, '') },
-        { origin: 'http://pfms.tsl', 'x-forwarded-host': 'pfms.tsl' },
+        { origin: 'http://pfms.example', 'x-forwarded-host': 'pfms.example' },
       ];
       for (const headers of opened) {
         const page = await client(STAFF_IP, headers);
@@ -1391,7 +1391,7 @@ describe('the WebSocket gate', () => {
       }
     });
 
-    test.each([['https://evil.example'], ['http://pfms.tsl.evil.example'], ['null']])(
+    test.each([['https://evil.example'], ['http://pfms.example.evil.example'], ['null']])(
       'a page from %s on a laptop at the field is an outsider',
       async origin => {
         const page = await client(STAFF_IP, { origin });

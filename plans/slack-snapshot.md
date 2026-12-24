@@ -61,7 +61,7 @@ available and Slack is configured.
       `thread_ts` + `initial_comment` landing in the thread with its
       caption, are from Slack's documented
       behaviour, not observed here. The admin switch is typechecked only.
-- [x] Deployed to steamboat 2026-10-02 17:49 PDT (`e1f6b3f`); started
+- [x] Deployed to the field server 2026-10-02 17:49 PDT (`e1f6b3f`); started
       cleanly, Slack Socket Mode connected. Ships switched off.
 - [x] Reply in the requester's thread, and one every 5 minutes
       (Cameron's change after the first deploy).

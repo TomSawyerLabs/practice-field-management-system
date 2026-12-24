@@ -200,14 +200,14 @@ type IpMatcher = (ip: number) => boolean;
 /**
  * Parse a comma-separated list of IP exclusions into matchers.
  * Supported formats:
- *   "10.255.0.1"        — single IP
- *   "10.255.0.0/24"     — CIDR range
- *   "10.255.0.1-50"     — last-octet range (10.255.0.1 through 10.255.0.50)
+ *   "10.20.0.1"        — single IP
+ *   "10.20.0.0/24"     — CIDR range
+ *   "10.20.0.1-50"     — last-octet range (10.20.0.1 through 10.20.0.50)
  */
 function parseExcludeList(raw: string): IpMatcher[] {
   const matchers: IpMatcher[] = [];
   for (const entry of raw.split(/[,\s]+/).filter(Boolean)) {
-    // CIDR: "10.255.0.0/24"
+    // CIDR: "10.20.0.0/24"
     const cidrMatch = entry.match(/^(\d+\.\d+\.\d+\.\d+)\/(\d+)$/);
     if (cidrMatch) {
       const prefix = parseInt(cidrMatch[2], 10);
@@ -221,7 +221,7 @@ function parseExcludeList(raw: string): IpMatcher[] {
       continue;
     }
 
-    // Last-octet range: "10.255.0.1-50"
+    // Last-octet range: "10.20.0.1-50"
     const rangeMatch = entry.match(/^(\d+\.\d+\.\d+)\.(\d+)-(\d+)$/);
     if (rangeMatch) {
       const base = ipToNumber(rangeMatch[1] + '.0') >>> 0;
@@ -237,7 +237,7 @@ function parseExcludeList(raw: string): IpMatcher[] {
       continue;
     }
 
-    // Single IP: "10.255.0.1"
+    // Single IP: "10.20.0.1"
     if (/^\d+\.\d+\.\d+\.\d+$/.test(entry)) {
       const exact = ipToNumber(entry);
       matchers.push((ip: number) => ip === exact);

@@ -10,12 +10,12 @@ const v6 = (address: string, cidr: string): NetworkInterfaceInfo =>
 const WITH_IPV6: InterfaceTable = {
   eno1: [
     v4('10.0.100.5', '10.0.100.5/24'),
-    v6('2600:1700:459:8a1f::1a5', '2600:1700:459:8a1f::1a5/128'), // a DHCPv6 lease: one address
-    v6('2600:1700:459:8a1f:1e69:7aff:fea2:713c', '2600:1700:459:8a1f:1e69:7aff:fea2:713c/64'),
+    v6('2001:db8:459:8a1f::1a5', '2001:db8:459:8a1f::1a5/128'), // a DHCPv6 lease: one address
+    v6('2001:db8:459:8a1f:1e69:7aff:fea2:713c', '2001:db8:459:8a1f:1e69:7aff:fea2:713c/64'),
     v6('fe80::1e69:7aff:fea2:713c', 'fe80::1e69:7aff:fea2:713c/64'),
   ],
 };
-/** Like steamboat on 2026-10-30, no global IPv6, plus one public network. */
+/** Like the field server on 2026-10-30, no global IPv6, plus one public network. */
 const NO_GLOBAL_IPV6: InterfaceTable = {
   eno1: [v4('10.0.100.5', '10.0.100.5/24'), v6('fe80::1e69:7aff:fea2:713c', 'fe80::1e69:7aff:fea2:713c/64')],
   public: [v4('198.51.100.5', '198.51.100.5/24')],
@@ -27,13 +27,13 @@ describe('onLinkPrefixes', () => {
   test('widening reaches global IPv6 only', () => {
     expect(onLinkPrefixes(WITH_IPV6, 60).map(p => p.cidr)).toEqual([
       '10.0.100.0/24',
-      '2600:1700:459:8a10::/60',
+      '2001:db8:459:8a10::/60',
       'fe80::/64',
     ]);
   });
 
   test('left alone without it', () => {
-    expect(onLinkPrefixes(WITH_IPV6).map(p => p.cidr)).toContain('2600:1700:459:8a1f::/64');
+    expect(onLinkPrefixes(WITH_IPV6).map(p => p.cidr)).toContain('2001:db8:459:8a1f::/64');
   });
 });
 
@@ -72,8 +72,8 @@ describe('isOnSite', () => {
 
   test('IPv6 matches the proxy: the whole delegation, sibling VLANs too', () => {
     const networks = site(WITH_IPV6);
-    expect(isOnSite('2600:1700:459:8a1f::9', networks)).toBe(true);
-    expect(isOnSite('2600:1700:459:8a12::9', networks)).toBe(true);
-    expect(isOnSite('2600:1700:459:8a20::9', networks)).toBe(false);
+    expect(isOnSite('2001:db8:459:8a1f::9', networks)).toBe(true);
+    expect(isOnSite('2001:db8:459:8a12::9', networks)).toBe(true);
+    expect(isOnSite('2001:db8:459:8a20::9', networks)).toBe(false);
   });
 });

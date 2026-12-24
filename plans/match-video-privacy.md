@@ -8,7 +8,7 @@ alone the evening before.
 
 ## Environment / context
 
-- pFMS on steamboat, checkout `~/practice-field-management-system`,
+- pFMS on the field server, checkout `~/practice-field-management-system`,
   history at `match-history.json`, recordings in `recordings/<matchId>/`.
 - What happened: 5940 ran 16 matches on 2026-09-17, 18:00–20:38 PDT, all
   from slot 1, every one with an `all-field` recording (11 of 16 marked
@@ -42,7 +42,7 @@ alone the evening before.
 
 - [x] Station card filters by team number only; docs wording updated
       (f91afaa on origin/master).
-- [x] Deployed to steamboat 2026-09-18 17:59 PDT via `./update.sh`; served
+- [x] Deployed to the field server 2026-09-18 17:59 PDT via `./update.sh`; served
       bundle and backend both report f91afaa, field was idle.
 - [ ] Decide whether the deeper exposure needs closing (see questions).
 
@@ -59,8 +59,8 @@ alone the evening before.
    instead of the raw file. Recommended if privacy matters.
    c. Also put `/match` behind the staff passphrase.
 2. Most of 5940's recordings were `partial`. Worth a look at why the
-   `all-field` pull restarted so often that evening (stitchd/sentinel side
-   or steamboat network) — separate thread.
+   `all-field` pull restarted so often that evening (stitchd/GPU host side
+   or the field server network) — separate thread.
 
 ## Things not to do
 

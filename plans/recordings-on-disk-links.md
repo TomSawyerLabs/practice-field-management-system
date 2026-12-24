@@ -17,11 +17,11 @@ the metadata sidecars, and a link to the match summary when there is one.
 
 ## Environment / context
 
-- Backend: Node 22 on steamboat (`node dist`), Bun locally. Recordings live in
+- Backend: Node 22 on the field server (`node dist`), Bun locally. Recordings live in
   `recordings/<id>/` — one directory per match or practice run, holding
   `<slug>.mp4` per stream, `recording.json` (the manifest), and the sidecars
   `metadata.json` / `scores.csv` / `telemetry.csv`.
-- ffmpeg 7.1 on steamboat; `MatchRecorder` already owns paths to `ffmpeg` and
+- ffmpeg 7.1 on the field server; `MatchRecorder` already owns paths to `ffmpeg` and
   `ffprobe` (`FFMPEG_PATH` / `FFPROBE_PATH` env overrides).
 - `GET /api/recordings/<id>/<file>.mp4` already streams video with Range
   support and `?download=1` for a friendly attachment name
@@ -72,7 +72,7 @@ the metadata sidecars, and a link to the match summary when there is one.
        downloads, sidecar links, match-summary link.
 7. [x] Tests for the inventory's new fields and the thumbnail route.
 8. [x] Docs (`docs/match-system.md`), typecheck, tests, frontend build, commit.
-9. [ ] Deploy to steamboat and look at a real recording through it.
+9. [ ] Deploy to the field server and look at a real recording through it.
 
 ## Findings / gotchas
 
