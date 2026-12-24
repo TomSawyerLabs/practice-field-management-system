@@ -37,12 +37,12 @@ and nothing is lost between threads.
 
 | What                        | State                                                                                                        |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Running on the field server | `7ba9b79`, 1:36 AM PST (09:36Z) 2026-12-21, user's yes in the front door tablet thread                       |
-| `origin/master`             | `7ba9b79`                                                                                                    |
-| Last published release      | `build-20261221-0128-7ba9b79`                                                                                |
+| Running on the field server | `ecfb202`, 2:24 PM PST (22:24Z) 2026-12-22, user's yes in the Vite RCE thread                                |
+| `origin/master`             | `ecfb202`                                                                                                    |
+| Last published release      | `build-20261222-1029-ecfb202`                                                                                |
 | Addon                       | `mdns-socket-v0.3.0` (pinned TCP), published 1:02 PM PST (21:02Z) 2026-11-20; the field server fetched 0.3.0 |
-| Release workflow            | Passed on `7ba9b79`                                                                                          |
-| Checked after deploy        | Health, bundle, journal and page status codes; see the `7ba9b79` entry below                                 |
+| Release workflow            | Passed on `ecfb202`                                                                                          |
+| Checked after deploy        | Health, journal, status codes, and `/`, `/test`, `/queue` in Chrome; see the `ecfb202` entry                 |
 
 `8a2dd38` (2026-10-31). Before the deploy, at 1:08 PM PDT (20:08Z): phase idle, no team on any slot, no DS, no
 pending radio commit, all six `eStop` false, no `fieldEStop`, no bookings. The admin
@@ -128,29 +128,31 @@ test, now on `/test`. `http://pfms.example/line` now answers 301 to
 `https://pfms.tomsawyerlabs.com/line` (200): that's the Caddy change, ops `6d503f7f`,
 not this deploy. Not seen yet: a field port test with a real robot.
 
+`ecfb202`: pushed by sha and deployed 2026-12-22 2:24 PM PST (22:24Z), on the user's
+"yes, you may push and deploy" in
+[Patch the critical Vite dev-server hole across all repos](t3-thread://v2/ab3781d7-a1dd-4bbb-b3e9-6331e19b7569/mcp:launch:1725cb5171a3e019f8a92bad89ae7541cf570de2b9dee92ca9209ed793f78a95),
+read there before acting. Brings Vite 6.4.6 (`6b202a2`) and the /test button-border
+fixes (`195d328`, `a12da90`). Before, at 2:23 PM PST (22:23Z): local master unchanged
+since the checks, field idle with no team, DS or stop, no bookings. After: `/health`
+`ecfb202`, `eStopped:false`; the field server built with `vite v6.4.6`; `/`, `/test`, `/queue`
+and `/line` answer 200; no journal warnings; deploy announcement posted (5 changes). In
+Chrome, `/` and `/test` render normally and `/queue` shows its admin login, with no console
+errors. Release
+[build-20261222-1029-ecfb202](https://github.com/TomSawyerLabs/practice-field-management-system/actions/runs/51185611265)
+passed.
+
 ## On local master only
 
-Check `git log origin/master..master`. As of 2026-12-22: `ae884e8` (plan), `195d328` and
-`a12da90` (/test button borders), `6b202a2` (Vite 6.4.6).
+Only plan notes. Check `git log origin/master..master`.
 
 ## Pending deploy
 
-`a12da90` + `6b202a2`, waiting on the user's yes.
-
-- `6b202a2` Vite 5.4.15 → 6.4.6 (GHSA-p4f5-76q4-ffq7, dev server only; the served build
-  isn't affected, so no rush). Patch from the Vite RCE thread, applied 2026-12-22 with a
-  `Changelog: internal` trailer added. Throwaway-worktree checks at `6b202a2`: typecheck,
-  1589 tests (0 fail), frontend build all pass. Not yet looked at in a browser on Vite 6:
-  check `/`, `/test` and `/queue` on the live site right after the deploy.
-- `bun run lint` in frontend fails with and without the patch (`--ext` rejected by this
-  ESLint). Not a deploy gate.
-- Teams would notice: a ~1 min restart; open pages reload on the version change.
+Nothing waiting.
 
 `/health` has `eStopped`: a forgotten e-stop blocks `update.sh` for 10 minutes and it
 gives up; `./update.sh force` overrides it.
 
-2026-12-22 10:29 AM PST (18:29Z): field idle, no teams, no DS, no stops; no bookings on
-"All Field Events" through Wed Dec 24.
+`bun run lint` in frontend fails (`--ext` rejected by this ESLint). Not a deploy gate.
 
 ## Open threads
 
