@@ -72,6 +72,9 @@ Nothing has been posted; posting is the user's call.
   own SSID/key, and mDNS, deploys and the DS all work unchanged.
 - **Invite support for radios beyond the VH-109/VH-113** (user,
   2026-10-12), given their firmware limits.
+- **The FMS comparison may stay in this public repo** (user, 2026-12-29).
+- **The draft is not hard-wrapped**: Discourse turns single newlines into
+  line breaks.
 
 ## Progress log
 
@@ -89,6 +92,10 @@ Nothing has been posted; posting is the user's call.
 - [x] 2026-11-08: game layers merged to local master (`b9a3f1c`). Applied
       the user-approved wording: scoring bullet ends "a new game file, not
       new code", plus a new "Swappable games" bullet.
+- [x] 2026-12-29: draft refreshed for everything since November
+      (auto-connect, `/line` and the queue TV, team passwords, 99xx spares,
+      the live timeline, robot cameras), made to survive the 2027 kickoff
+      (January 9, BIOCORE), and tightened after a Gemini 4 Neon review.
 - [ ] User fills the placeholders (location, team count, screenshots) and
       reviews the tone.
 - [ ] User posts it (or asks for revisions).
@@ -103,6 +110,9 @@ Nothing has been posted; posting is the user's call.
    (practice days vs event days). Keep it that way?
 4. **Call to action**: ask for other shared fields to try it, ask for
    contributors, or both? The draft asks for both.
+
+5. **BIOCORE**: the draft has a bracketed promise that it gets its own game
+   layer after kickoff. Keep it only if that's the plan.
 
 ## Things not to do
 
