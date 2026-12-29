@@ -73,6 +73,9 @@ Nothing has been posted; posting is the user's call.
 - **Invite support for radios beyond the VH-109/VH-113** (user,
   2026-10-12), given their firmware limits.
 - **The FMS comparison may stay in this public repo** (user, 2026-12-29).
+- **Tone: pFMS complements Cheesy Arena** (user, 2026-12-29).
+- **Ask for both other fields and contributors** (user, 2026-12-29).
+- **Promise a BIOCORE game layer after kickoff** (user, 2026-12-29).
 - **The draft is not hard-wrapped**: Discourse turns single newlines into
   line breaks.
 
@@ -102,17 +105,11 @@ Nothing has been posted; posting is the user's call.
 
 ## Open questions for the user
 
-1. **Placeholders**: the field's location, how many teams have used it, and
-   whether to name Tom Sawyer Labs. The usage page has the team count.
-2. **Screenshots**: which ones? I'd suggest the team page, `/scores` on the
-   TV, `/csa`, and a `/timelapse` frame.
-3. **Tone toward Cheesy Arena**: the draft frames pFMS as complementary
-   (practice days vs event days). Keep it that way?
-4. **Call to action**: ask for other shared fields to try it, ask for
-   contributors, or both? The draft asks for both.
-
-5. **BIOCORE**: the draft has a bracketed promise that it gets its own game
-   layer after kickoff. Keep it only if that's the plan.
+1. **Permission**: the user is asking whether it's OK to publish the field's
+   details (2026-12-29). Location, team count, name, and screenshots wait
+   on that answer. Don't fill them in before then.
+2. **Screenshots**, once that's settled: the team page, `/scores` on the TV,
+   `/csa`, and a `/timelapse` frame are suggested.
 
 ## Things not to do
 
