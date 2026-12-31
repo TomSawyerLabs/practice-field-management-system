@@ -28,11 +28,19 @@ export function formatDuration(since: number): string {
   return `${Math.round(seconds / 3600)}h`;
 }
 
+/** 10.TE.AM.2 is a roboRIO or a SystemCore; only its own web page says which. */
+function describeController(host: DiscoveredHost): string {
+  const page = host.services?.find(s => s.kind === 'web');
+  if (page?.label === 'roboRIO') return 'roboRIO';
+  if (page && /system\s?core/i.test(page.label)) return 'SystemCore';
+  return 'Robot controller';
+}
+
 export function describeIp(host: DiscoveredHost): string | null {
   if (host.source === 'conntrack') return 'Guest Network';
   const lastOctet = parseInt(host.ip.split('.')[3]);
   if (lastOctet === 1) return 'Radio';
-  if (lastOctet === 2) return 'roboRIO';
+  if (lastOctet === 2) return describeController(host);
   if (lastOctet >= 100 && lastOctet <= 199) return 'DHCP client';
   return null;
 }

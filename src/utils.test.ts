@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import CIDRMatcher from 'cidr-matcher';
 import { isUpdateSetupSettings } from './types.js';
-import type { QueueEntry } from './types.js';
+import type { DiscoveredHost, QueueEntry } from './types.js';
 import {
+  describeIp,
   getRealClientIp,
   hostTeamsInEffect,
   isRobotOfTeams,
@@ -13,6 +14,34 @@ import {
   teamSubnet,
 } from './utils.js';
 import { accessOf } from './wsAccess.js';
+
+describe('describeIp', () => {
+  const host = (ip: string, more: Partial<DiscoveredHost> = {}): DiscoveredHost => ({
+    ip,
+    alive: true,
+    firstSeen: 0,
+    lastSeen: 0,
+    onlineSince: 0,
+    ...more,
+  });
+  const web = (label: string): Partial<DiscoveredHost> => ({ services: [{ kind: 'web', port: 80, label }] });
+
+  test('the robot controller is named for what its page says it is', () => {
+    expect(describeIp(host('10.28.54.2', web('roboRIO')))).toBe('roboRIO');
+    expect(describeIp(host('10.28.54.2', web('SystemCore')))).toBe('SystemCore');
+    expect(describeIp(host('10.28.54.2', web('Systemcore')))).toBe('SystemCore');
+  });
+  test('a controller that has not said is neither', () => {
+    expect(describeIp(host('10.28.54.2'))).toBe('Robot controller');
+    expect(describeIp(host('10.28.54.2', { services: [{ kind: 'ssh' }] }))).toBe('Robot controller');
+  });
+  test('other addresses by their place in the subnet', () => {
+    expect(describeIp(host('10.28.54.1'))).toBe('Radio');
+    expect(describeIp(host('10.28.54.150'))).toBe('DHCP client');
+    expect(describeIp(host('10.28.54.11'))).toBeNull();
+    expect(describeIp(host('10.0.0.2', { source: 'conntrack' }))).toBe('Guest Network');
+  });
+});
 
 describe('teamOfSsid', () => {
   test('reads the number before the first hyphen', () => {
