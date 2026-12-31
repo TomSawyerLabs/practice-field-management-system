@@ -2118,6 +2118,9 @@ function VideoTimelineOverlay({
         right: 0,
         px: 0.5,
         pt: 0.5,
+        pb: 2,
+        // The period lengths are light text, lost over a bright picture.
+        background: 'linear-gradient(rgba(0, 0, 0, 0.75) 40%, transparent)',
         zIndex: 1,
         pointerEvents: 'none',
         opacity: visible ? 1 : 0,
