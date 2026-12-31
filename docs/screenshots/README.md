@@ -54,7 +54,7 @@ pFMS running a demo field: the robots, Driver Stations, and camera are simulated
 
 **Network** (`/network`): every device on every robot.
 
-![Network page listing each robot's radio, roboRIO, Limelight, and Driver Station](network.png)
+![Network page listing each robot's radio, controller, camera, and Driver Station](network.png)
 
 **Field timelapse** (`/timelapse`): the whole day, with matches and every team's driving below.
 
