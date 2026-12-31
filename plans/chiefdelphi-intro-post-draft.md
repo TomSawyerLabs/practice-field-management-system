@@ -29,7 +29,15 @@ pFMS is built for that:
 - **E-stop works outside matches too.** Robots in free drive can still be stopped from any staff page, and the robot stops within a second. The field takes the DS under control, the same way a real field does. A DS in free drive may not be talking to the field at that moment, so until it takes the stop, the host briefly holds back that DS's control packets. Nothing else is touched: cameras, NetworkTables, and telemetry keep flowing. An E-stop survives a pFMS restart, and it can't be cleared while a Driver Station is still telling the robot to drive.
 - **Multiple robots per team, all active at once.** Bring your comp bot and your practice bot and drive both together, each from its own laptop, even a roboRIO and a SystemCore side by side. Each laptop's DS link, routing, `.local` names (Limelights, roboRIO), and E-stop reach only the robot it drives. One tap on the team page picks which robot that is. A spare set up on a 99xx number works too, and links to its real team.
 
-[SCREENSHOTS: team page · /scores on the TV]
+A team's own page, with two of its robots on the field (12345 and its practice bot):
+
+![Team 12345's page with a two-minute live timeline of its two robots](https://raw.githubusercontent.com/TomSawyerLabs/practice-field-management-system/master/docs/screenshots/team.png)
+
+The scoreboard on the field TV, with live video:
+
+![Scoreboard in endgame, with every robot's battery along the top and live video of the field](https://raw.githubusercontent.com/TomSawyerLabs/practice-field-management-system/master/docs/screenshots/scoreboard.png)
+
+_(The screenshots in this post are from a demo field, with simulated robots, a simulated camera, and made-up team numbers. There are [more screenshots](https://github.com/TomSawyerLabs/practice-field-management-system/tree/master/docs/screenshots) in the repo.)_
 
 ### Hardware (deliberately boring)
 
@@ -52,7 +60,13 @@ pFMS ships as **one program file** for Linux (x64 or arm64), with its web interf
 - **Logins only where you want them.** A team can set a password to keep its settings to its own devices, and lock its robots so only its own laptops can reach them. Staff can lock the operator pages with a code, or a QR code from a logged-in phone. Stop buttons never need a login.
 - **Smaller things:** robot camera streams on the scoreboard TVs or in OBS, speed challenges and relay races with a leaderboard for outreach days, and a support widget bridged to Slack so teams can ask for help from any page.
 
-[SCREENSHOTS: /csa · a /timelapse frame]
+What field staff see when a robot has trouble:
+
+![CSA page with two problems and what to try for each](https://raw.githubusercontent.com/TomSawyerLabs/practice-field-management-system/master/docs/screenshots/csa.png)
+
+A day on the field, with every match and every team's driving underneath:
+
+![Timelapse of the field above a timeline of matches and robots](https://raw.githubusercontent.com/TomSawyerLabs/practice-field-management-system/master/docs/screenshots/timelapse.png)
 
 ### Limitations
 

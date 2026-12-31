@@ -78,6 +78,10 @@ Nothing has been posted; posting is the user's call.
 - **Promise a BIOCORE game layer after kickoff** (user, 2026-12-29).
 - **The draft is not hard-wrapped**: Discourse turns single newlines into
   line breaks.
+- **The screenshots come from a demo field with fake robots** (user,
+  2026-12-31: "we should have screenshots of the app and it's various
+  pages/features. make fake robot(s) if you need"). They show made-up team
+  numbers and no real field, so they don't wait on the permission below.
 
 ## Progress log
 
@@ -99,17 +103,36 @@ Nothing has been posted; posting is the user's call.
       (auto-connect, `/line` and the queue TV, team passwords, 99xx spares,
       the live timeline, robot cameras), made to survive the 2027 kickoff
       (January 9, BIOCORE), and tightened after a Gemini 4 Neon review.
-- [ ] User fills the placeholders (location, team count, screenshots) and
-      reviews the tone.
+- [x] 2026-12-31: demo field built (`scripts/demo-field/`, "Demo Field" in
+      `docs/internals.md`) and the pages photographed into
+      `docs/screenshots/`; the draft's two screenshot placeholders are filled.
+- [ ] User fills the placeholders (location, team count, name) and reviews
+      the tone.
 - [ ] User posts it (or asks for revisions).
+
+## Findings: the demo field (2026-12-31)
+
+- Fixed from the pictures: three five-digit teams were cut off on `/line` on
+  a phone, the time ran into the next column on `/logs`, and `/csa`'s problem
+  count drew its icon in the chip's own color.
+- Two problems logged in `ISSUES.md`: `/csa` tells staff to release one of a
+  team's two robots, and a Driver Station already running when its robot
+  comes up isn't NATed.
+- A roboRIO must reply to the DS from a port of its own, not 1110. With both
+  robots of one team replying from 1110, their flows collide in conntrack and
+  their telemetry swaps. That was the fake robot's mistake, not pFMS's.
+- `/test` has nothing to show there: it needs `TEST_INTERFACE`.
+- Every number in a picture must be made up, typos included. The robot with a
+  wrong hostname first used 1732, a real team (caught by the Gemini 4 Neon
+  review); it is now 17230.
+- The post's images load from `raw.githubusercontent.com`, so they only show
+  once `docs/screenshots/` is pushed.
 
 ## Open questions for the user
 
 1. **Permission**: the user is asking whether it's OK to publish the field's
-   details (2026-12-29). Location, team count, name, and screenshots wait
-   on that answer. Don't fill them in before then.
-2. **Screenshots**, once that's settled: the team page, `/scores` on the TV,
-   `/csa`, and a `/timelapse` frame are suggested.
+   details (2026-12-29). Location, team count, and name wait on that answer.
+   Don't fill them in before then.
 
 ## Things not to do
 
