@@ -183,16 +183,22 @@ function Match({
 
 function MatchTeams({ entry, big = false, noShows = [] }: { entry: QueueEntry; big?: boolean; noShows?: number[] }) {
   const time = formatQueueTime(entry.scheduledAt);
-  const size = `${(big ? 1.7 : 1.25) * (KIOSK ? 1.3 : 1)}rem`;
+  // Three five-digit teams don't fit a phone at the big size
+  const long = Math.max(entry.red.join('').length, entry.blue.join('').length) > 12;
+  const size = `${(big && (KIOSK || !long) ? 1.7 : 1.25) * (KIOSK ? 1.3 : 1)}rem`;
   const side = (alliance: Alliance) => (
-    <Box role="group" sx={{ color: COLOR[alliance], fontWeight: 700 }} aria-label={`${alliance} alliance`}>
+    <Box
+      role="group"
+      sx={{ color: COLOR[alliance], fontWeight: 700, display: 'flex', flexWrap: 'wrap', columnGap: 1.5 }}
+      aria-label={`${alliance} alliance`}
+    >
       {entry[alliance].length === 0
         ? '—'
         : entry[alliance].map(team => (
             <Box
               key={team}
               component="span"
-              sx={{ mr: 1.5, ...(noShows.includes(team) && { opacity: 0.6, textDecoration: 'line-through' }) }}
+              sx={noShows.includes(team) ? { opacity: 0.6, textDecoration: 'line-through' } : undefined}
             >
               {team}
             </Box>
@@ -222,7 +228,7 @@ function MatchTeams({ entry, big = false, noShows = [] }: { entry: QueueEntry; b
       >
         {side('red')}
         {KIOSK && (
-          <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.7em', mr: 1.5 }}>
+          <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.7em', mx: 1.5 }}>
             vs
           </Box>
         )}
