@@ -161,7 +161,7 @@ const LogRow = memo(function LogRow({ log, searchTerm }: { log: LogEntry; search
         color: msgColor,
       }}
     >
-      <span style={{ color: 'var(--log-text-dim)', flexShrink: 0, width: '10ch', fontSize: '0.75rem' }}>
+      <span style={{ color: 'var(--log-text-dim)', flexShrink: 0, width: '12ch', fontSize: '0.75rem' }}>
         {formatTime(log.timestamp)}
       </span>
       <span
