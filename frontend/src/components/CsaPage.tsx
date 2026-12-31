@@ -217,8 +217,16 @@ const SEVERITY_COLOR: Record<IssueSeverity, string> = {
   info: 'info.main',
 };
 
-function SeverityIcon({ severity, size = 20 }: { severity: IssueSeverity; size?: number }) {
-  const sx = { fontSize: size, color: SEVERITY_COLOR[severity], flexShrink: 0, mt: '1px' };
+function SeverityIcon({
+  severity,
+  size = 20,
+  color = SEVERITY_COLOR[severity],
+}: {
+  severity: IssueSeverity;
+  size?: number;
+  color?: string;
+}) {
+  const sx = { fontSize: size, color, flexShrink: 0, mt: '1px' };
   if (severity === 'critical') return <ErrorOutlineIcon sx={sx} />;
   if (severity === 'warning') return <WarningAmberIcon sx={sx} />;
   return <InfoOutlinedIcon sx={sx} />;
@@ -1078,7 +1086,8 @@ export function CsaPage() {
           size="small"
           icon={
             worst ? (
-              <SeverityIcon severity={worst} size={16} />
+              // On the chip's own fill, the severity's color can't be seen
+              <SeverityIcon severity={worst} size={16} color="inherit" />
             ) : radioBusy ? (
               <InfoOutlinedIcon sx={{ fontSize: 16, color: 'info.main' }} />
             ) : (

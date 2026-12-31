@@ -878,7 +878,7 @@ export function detectFieldIssues(input: FieldIssueInputs): FieldIssue[] {
           station,
           team,
           title: `${label}’s Driver Station has no robot communication`,
-          detail: `The DS is talking to the field but ${what}.`,
+          detail: `The DS is talking to the field. It ${what}.`,
           fix: !ds.radioPing
             ? 'The laptop cannot reach 10.TE.AM.x: wrong team number in the DS, or the laptop is on a network without the field route (hotspot?). Compare with the robot’s link above.'
             : !ds.rioPing
