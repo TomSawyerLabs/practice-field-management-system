@@ -35,9 +35,9 @@ A team's own page, with two of its robots on the field (12345 and its practice b
 
 The scoreboard on the field TV, with live video:
 
-![Scoreboard in endgame, with every robot's battery along the top and live video of the field](https://raw.githubusercontent.com/TomSawyerLabs/practice-field-management-system/master/docs/screenshots/scoreboard.png)
+![Scoreboard in endgame, with every robot's battery along the top and a sketch where the field camera's live video goes](https://raw.githubusercontent.com/TomSawyerLabs/practice-field-management-system/master/docs/screenshots/scoreboard.png)
 
-_(The screenshots in this post are from a demo field, with simulated robots, a simulated camera, and made-up team numbers. There are [more screenshots](https://github.com/TomSawyerLabs/practice-field-management-system/tree/master/docs/screenshots) in the repo.)_
+_(The screenshots in this post are from a demo field, with simulated robots, made-up team numbers, and a sketch where your field camera would be. There are [more screenshots](https://github.com/TomSawyerLabs/practice-field-management-system/tree/master/docs/screenshots) in the repo.)_
 
 ### Hardware (deliberately boring)
 
@@ -66,7 +66,7 @@ What field staff see when a robot has trouble:
 
 A day on the field, with every match and every team's driving underneath:
 
-![Timelapse of the field above a timeline of matches and robots](https://raw.githubusercontent.com/TomSawyerLabs/practice-field-management-system/master/docs/screenshots/timelapse.png)
+![Timelapse page: a sketch where the field camera's video goes, above a timeline of matches and robots](https://raw.githubusercontent.com/TomSawyerLabs/practice-field-management-system/master/docs/screenshots/timelapse.png)
 
 ### Limitations
 

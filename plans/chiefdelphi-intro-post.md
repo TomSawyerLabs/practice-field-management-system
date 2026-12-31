@@ -122,6 +122,10 @@ Nothing has been posted; posting is the user's call.
 - A roboRIO must reply to the DS from a port of its own, not 1110. With both
   robots of one team replying from 1110, their flows collide in conntrack and
   their telemetry swaps. That was the fake robot's mistake, not pFMS's.
+- User, 2026-12-31: the first camera video looked like a render of real robot
+  poses, which pFMS doesn't have. It is now a hand-drawn sketch that says
+  "your field camera here", with no team numbers on the robots. Keep it that
+  way.
 - `/test` has nothing to show there: it needs `TEST_INTERFACE`.
 - Every number in a picture must be made up, typos included. The robot with a
   wrong hostname first used 1732, a real team (caught by the Gemini 4 Neon

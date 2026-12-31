@@ -188,9 +188,12 @@ const scenes: Record<string, () => Promise<void>> = {
             .map(px => box.left + px / scale);
         });
         if (!purple.length) throw new Error('no match on the timelapse');
-        return purple.reduce((best, x) => (Math.abs(x - 1000) < Math.abs(best - 1000) ? x : best));
+        const nearest = purple.reduce((best, x) => (Math.abs(x - 1000) < Math.abs(best - 1000) ? x : best));
+        // Its middle: no match is 30 px wide, and none are that close together.
+        const match = purple.filter(x => Math.abs(x - nearest) < 15);
+        return (Math.min(...match) + Math.max(...match)) / 2;
       }, y);
-      await page.mouse.click(x + (x < 1000 ? -5 : 5), y - 14);
+      await page.mouse.click(x, y - 14);
       await page.mouse.move(700, 250);
     };
     await all([

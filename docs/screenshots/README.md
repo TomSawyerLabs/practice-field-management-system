@@ -1,6 +1,6 @@
 # Screenshots
 
-pFMS running a demo field: the robots, Driver Stations, and camera are simulated, and the team numbers are made up. To take the pictures again, run `scripts/demo-field/run.sh` (see [Demo Field](../internals.md#demo-field)).
+pFMS running a demo field: the robots and Driver Stations are simulated, the team numbers are made up, and a sketch stands in for the field camera. To take the pictures again, run `scripts/demo-field/run.sh` (see [Demo Field](../internals.md#demo-field)).
 
 ## For teams
 
@@ -24,7 +24,7 @@ pFMS running a demo field: the robots, Driver Stations, and camera are simulated
 
 **Scoreboard** (`/scores`) on the field's TV, in endgame, with the field camera.
 
-![Scoreboard at 128 to 134 with 21 seconds left, every robot's battery along the top, and live video](scoreboard.png)
+![Scoreboard at 147 to 132 with 21 seconds left, every robot's battery along the top, and a sketch where the field camera's live video goes](scoreboard.png)
 
 **Match queue on the TV** (`/scores?view=queue`).
 
@@ -44,7 +44,7 @@ pFMS running a demo field: the robots, Driver Stations, and camera are simulated
 
 **Match summary**, from the QR code on the scoreboard: scores and the match video.
 
-![Match summary with the scoring breakdown, a graph of the score, and the video](match-summary.png)
+![Match summary with the scoring breakdown, a graph of the score, and a sketch where the match video goes](match-summary.png)
 
 ## Running the field
 
@@ -58,7 +58,7 @@ pFMS running a demo field: the robots, Driver Stations, and camera are simulated
 
 **Field timelapse** (`/timelapse`): the whole day, with matches and every team's driving below.
 
-![Timelapse of the field above a timeline of matches and robots](timelapse.png)
+![Timelapse page: a sketch where the field camera's video goes, above a timeline of matches and robots](timelapse.png)
 
 **Usage** (`/usage`): who has used the field, and for how long.
 

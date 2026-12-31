@@ -414,8 +414,8 @@ real network stack.
 
 `scripts/demo-field/` runs pFMS for real, not dry, against a field that
 isn't there: a fake VH-113, six robots (roboRIO and SystemCore) that answer
-their Driver Stations, seven Driver Station laptops, and a field camera, each
-in its own network namespace. It all lives in one container with
+their Driver Stations, seven Driver Station laptops, and a field camera that
+plays a sketch, each in its own network namespace. It all lives in one container with
 `--network none`, so it can't reach a real field.
 
     scripts/demo-field/run.sh <output folder>
