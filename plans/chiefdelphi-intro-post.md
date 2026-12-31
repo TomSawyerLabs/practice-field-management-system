@@ -113,8 +113,9 @@ Nothing has been posted; posting is the user's call.
 ## Findings: the demo field (2026-12-31)
 
 - Fixed from the pictures: three five-digit teams were cut off on `/line` on
-  a phone, the time ran into the next column on `/logs`, and `/csa`'s problem
-  count drew its icon in the chip's own color.
+  a phone, the time ran into the next column on `/logs`, `/csa`'s problem
+  count drew its icon in the chip's own color, and `/network` described a
+  SystemCore as a roboRIO.
 - Two problems logged in `ISSUES.md`: `/csa` tells staff to release one of a
   team's two robots, and a Driver Station already running when its robot
   comes up isn't NATed.
