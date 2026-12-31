@@ -129,3 +129,25 @@ Stops now go through `stopDelivery`, but the other ~100 `ws?.send(...)` calls in
 CONNECTING throws `InvalidStateError` in the click handler, and one pressed while
 it's closed is lost with no sign (Clear field E-Stop, Ready, Join). Reproduced in
 headless Chrome. None of them stops a robot, so it's lost actions, not a safety gap.
+
+## `/csa` still tells staff to release one of a team's two robots
+
+With two robots of one team on the field and each of its laptops tied to its own
+robot by **Drive**, `/csa` shows "Team N is on 2 stations at once… Their laptops
+cannot tell which robot to drive" and suggests releasing one (seen 2026-12-31 on the
+demo field, `scripts/demo-field/`, scene `practice`). Both robots were driving at the
+time, each from its own laptop. Matters because running two robots at once is a
+supported thing to do, and staff who follow the advice take a working robot off.
+
+## A Driver Station already running when its robot comes up isn't NATed
+
+Robots put on while their laptops' Driver Stations were already sending to
+`10.TE.AM.2`: the robot keeps seeing the laptop's own address instead of pFMS's
+`10.TE.AM.254`, for as long as the Driver Station stays open. Seen on 6 of 6 stations
+2026-12-31 on the demo field (`scripts/demo-field/`), not on a real one. pFMS logs
+"Robot link down … pFMS isn't forwarding that to the robot's network" though it is.
+To see it: start scene `practice` without the `reopen` line in `lib.ts`, then
+`conntrack -L -p udp | grep dport=1110` in the container; a flow with
+`src=192.168.1.x` in both halves is one of them. Matters because a robot with a static
+address and no gateway (or another gateway) can't answer such a laptop, which then
+shows no robot communication until its Driver Station has been closed for 30 s.

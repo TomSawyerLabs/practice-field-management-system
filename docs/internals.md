@@ -409,3 +409,19 @@ put it back.
 
 This allows development and testing on any OS without root access or a
 real network stack.
+
+## Demo Field
+
+`scripts/demo-field/` runs pFMS for real, not dry, against a field that
+isn't there: a fake VH-113, six robots (roboRIO and SystemCore) that answer
+their Driver Stations, seven Driver Station laptops, and a field camera, each
+in its own network namespace. It all lives in one container with
+`--network none`, so it can't reach a real field.
+
+    scripts/demo-field/run.sh <output folder>
+
+builds it (Linux with Docker), plays through some free driving and a
+scrimmage match, and saves pictures of the pages: the ones in
+[`docs/screenshots`](screenshots). The team numbers are made up, higher than
+any real one. With `KEEP=1` the fields stay up afterwards, for trying things
+on: `docker exec -it pfms-demo-match bash`.
