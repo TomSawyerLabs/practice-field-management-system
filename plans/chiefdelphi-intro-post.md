@@ -108,8 +108,9 @@ Nothing has been posted; posting is the user's call.
       `docs/screenshots/`; the draft's two screenshot placeholders are filled.
 - [x] Location, team count, time running, and name filled in (see "Where the
       draft's facts come from").
-- [ ] User's last read of the draft.
-- [ ] User posts it (or asks for revisions).
+- [x] User's last read of the draft: yes, 2027-01-01, with no changes.
+- [ ] User posts it. Asked 2027-01-01, the answer was no: don't ask again, they
+      decide when.
 
 ## Findings: the demo field (2026-12-31)
 
@@ -163,10 +164,11 @@ Nothing has been posted; posting is the user's call.
   minutes. They no longer wave: the demo radio looks every 5 s like the real
   one, the signal moves only while the robot drives, and bandwidth follows the
   driving. Recordings keep all three since `e2da3f3` (user, 2027-01-01: "yes"),
-  so once that is deployed, a recording can replace them.
+  live on the field since 1:38 PM PST (21:38Z) 2027-01-01, so a recording made
+  after that can replace them.
 - The post's images load from `raw.githubusercontent.com`. Pushed 2026-12-31
-  (`ea5f61f`) and 2027-01-01 (`7e97591`), each with the user's yes; all four
-  load. A picture retaken after that shows only after another push.
+  (`ea5f61f`) and 2027-01-01 (`7e97591`, then `a502e6f` with the retaken team
+  page), each with the user's yes; all four load. A picture retaken after that shows only after another push.
 
 ## Open questions for the user
 

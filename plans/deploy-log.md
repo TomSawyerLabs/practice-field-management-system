@@ -37,12 +37,12 @@ and nothing is lost between threads.
 
 | What                        | State                                                                                                        |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Running on the field server | `ecfb202`, 2:24 PM PST (22:24Z) 2026-12-22, user's yes in the Vite RCE thread                                |
-| `origin/master`             | `ecfb202`                                                                                                    |
-| Last published release      | `build-20261222-1029-ecfb202`                                                                                |
+| Running on the field server | `a502e6f`, 1:38 PM PST (21:38Z) 2027-01-01, user's yes in the Chief Delphi post thread                       |
+| `origin/master`             | `a502e6f`                                                                                                    |
+| Last published release      | `build-20270101-0216-a502e6f`                                                                                |
 | Addon                       | `mdns-socket-v0.3.0` (pinned TCP), published 1:02 PM PST (21:02Z) 2026-11-20; the field server fetched 0.3.0 |
-| Release workflow            | Passed on `ecfb202`                                                                                          |
-| Checked after deploy        | Health, journal, status codes, and `/`, `/test`, `/queue` in Chrome; see the `ecfb202` entry                 |
+| Release workflow            | Passed on `a502e6f`                                                                                          |
+| Checked after deploy        | Health, journal, served bundle, and status codes; see the `a502e6f` entry                                    |
 
 `8a2dd38` (2026-10-31). Before the deploy, at 1:08 PM PDT (20:08Z): phase idle, no team on any slot, no DS, no
 pending radio commit, all six `eStop` false, no `fieldEStop`, no bookings. The admin
@@ -141,6 +141,19 @@ errors. Release
 [build-20261222-1029-ecfb202](https://github.com/TomSawyerLabs/practice-field-management-system/actions/runs/51185611265)
 passed.
 
+`a502e6f`: pushed by sha and deployed 2027-01-01 1:38 PM PST (21:38Z), on the user's
+yes to both in
+[Introduce pFMS to FIRST community](t3-thread://v2/ab3781d7-a1dd-4bbb-b3e9-6331e19b7569/8d193262-4d18-48d8-9dad-404a882aef35).
+Before: typecheck, 1596 tests and the frontend build passed on that commit; field idle
+and empty, no stop, no pending radio commit. After: `/health` `a502e6f`,
+`eStopped:false`; served bundle `a502e6f`; no errors in the journal and no radio
+reconfiguration; the main pages answer 200; deploy announcement posted (25 changes).
+Brings signal, noise, bandwidth, and the field's round trip to recordings (`e2da3f3`),
+and five display fixes. Release
+[build-20270101-0216-a502e6f](https://github.com/TomSawyerLabs/practice-field-management-system/actions/runs/53203427530)
+passed. Not seen yet: a recording with a real robot's signal and bandwidth in it, and the
+five fixes in a browser on the field server.
+
 ## On local master only
 
 Only plan notes. Check `git log origin/master..master`.
@@ -161,6 +174,9 @@ what's landed, and raises one only if it gates a deploy.
 
 ## Needs a day with teams
 
+- **Radio columns in recordings (`e2da3f3`):** after the next robot drives, its
+  `telemetry.csv` should have a row every 5 s or so with `signal_dbm`, `noise_dbm`, and
+  `bandwidth_mbps` filled in. So far only seen with the demo field's fake radio.
 - **`ip rule`:** numbers from 32765 down, no duplicates; a graceful reload with teams
   on logs `Restored route preference`. `ISSUES.md` holds the steps.
 - **Second laptop (`d2be772`):** the narrowed block has never met real iptables. A
@@ -217,6 +233,10 @@ None.
 - **The proxy change is not waiting.** Older threads call `trusted_proxies_strict`
   staged. It's live: ops `01d9534`, verified 1:48 PM PDT (20:48Z) 2026-10-30.
 - The Second Robot thread's "wrong-radio fix, owner unconfirmed" is resolved: `1f50d5a`.
+- **The bookings calendar reads as empty** (2027-01-01): "All Field Events" returns no
+  events at all through the connector, not even for early November 2026, when teams were
+  booked. Until that's explained, an empty answer doesn't mean nobody is booked: check
+  the field's live state, or the scheduler itself.
 - `/health` on port 3000 returns nothing, which looks like a dead service. Use 9005.
 
 - A worktree installed by pnpm has newer frontend TypeScript, and its frontend build
