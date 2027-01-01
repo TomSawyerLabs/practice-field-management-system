@@ -145,14 +145,22 @@ Nothing has been posted; posting is the user's call.
 - Reading `telemetry.csv`: an empty `enabled` cell means "not reported", not
   disabled; before November `brownout` is often true at healthy voltages; and
   one recording has a team's two robots mixed on one station.
-- The demo's signal and bandwidth lines are still made up: recordings don't
-  have them.
+- The demo's other chart lines are still made up (checked 2027-01-01). pFMS
+  keeps no history of signal, noise, or bandwidth: the journal has one signal
+  reading each time a robot links (582, mostly -52 to -46 dBm), and the
+  timeline lives in memory for ten minutes. Real round trips exist: laptop to
+  robot in the recordings (25,056 readings, 17 teams), and field to robot in
+  the 2026-11-03 packet captures (about 1.5 ms, with spikes to 106 ms). Those
+  captures also have control and dashboard traffic, but no cameras.
 - The post's images load from `raw.githubusercontent.com`. Pushed 2026-12-31
   (`ea5f61f`, user's yes); all four load.
 
 ## Open questions for the user
 
-None. The user OK'd publishing the field's details on 2026-12-31, with the
+- Record signal, noise, and bandwidth with each match, next to the battery, so
+  there is real data to show later? Recommended, but the post needn't wait.
+
+The user OK'd publishing the field's details on 2026-12-31, with the
 number of teams that have _used_ the system over its lifetime, from the logs.
 
 ## Where the draft's facts come from (2026-12-31)
