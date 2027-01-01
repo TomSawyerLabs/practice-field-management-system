@@ -133,12 +133,25 @@ Nothing has been posted; posting is the user's call.
   they are, start with 1. find non-existent/defunct team numbers"). The ones in
   use have never been an FRC team: absent from The Blue Alliance, Statbotics,
   and FIRST's list for 2026 and 2027. `scripts/demo-field/teams.ts` has them.
+- The demo robots' battery and enables don't look real (checked 2026-12-31
+  against the recordings' `telemetry.csv`, 2026-09-27 to 2026-11-05: 76 clean
+  enables from 18 teams). Real drives of 20 s or more dip 5.1 V at the deepest
+  (median) and bottom out at 7.5 V, in quick jagged spikes; the demo makes
+  smooth 2.4 V waves and never goes below about 10 V. Real enables last
+  anywhere from 5 s to 109 s (10th to 90th percentile); the demo's are always
+  25 s on, 10 s off. Resting voltage and its noise already match. Two traps in
+  those files: an empty `enabled` cell means "not reported", not disabled, and
+  before November `brownout` is often true at healthy voltages.
 - The post's images load from `raw.githubusercontent.com`. Pushed 2026-12-31
   (`ea5f61f`, user's yes); all four load.
 
 ## Open questions for the user
 
-None. The user OK'd publishing the field's details on 2026-12-31, with the
+- Make the demo robots' battery and enables behave like the real ones, and
+  retake the pictures that show them? Recommended, before the next push. Model
+  the shape only; don't copy any team's data into this public repo.
+
+The user OK'd publishing the field's details on 2026-12-31, with the
 number of teams that have _used_ the system over its lifetime, from the logs.
 
 ## Where the draft's facts come from (2026-12-31)
