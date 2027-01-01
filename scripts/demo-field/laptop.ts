@@ -4,7 +4,8 @@
  *
  * Out of a match it runs its robot itself, as told over its own little HTTP
  * control (port 7000): `POST /drive {"enabled": true, "mode": "teleOp"}`, or
- * `{"practice": true}` for a driver who enables and disables by turns.
+ * `{"practice": true}` for a driver who enables and disables when the real one
+ * did in the robot's recorded practice (traces.ts).
  * `{"drive": "slot1"}` presses that robot's Drive button on the team page, and
  * `{"reopen": true}` closes the Driver Station and opens it again. `{"open":
  * false}` closes it for good.
@@ -14,19 +15,21 @@
 import dgram from 'node:dgram';
 import net from 'node:net';
 import { LAPTOPS, PFMS_IP, subnetOf } from './teams.ts';
+import { TRACES, enabledAt, lengthOf } from './traces.ts';
 
 const n = Number(process.argv[2]);
 const laptop = LAPTOPS.find(l => l.n === n);
 if (!laptop) throw new Error('usage: laptop.ts <1-7>');
 const { team } = laptop;
 const is2027 = laptop.ds === 'ds2027';
+const { practice } = TRACES[laptop.robot ?? String(team)];
 const robotIp = `${subnetOf(team)}.2`;
 const FMS = '10.0.100.5';
 type Mode = 'teleOp' | 'test' | 'auto';
 const NI_MODES: Mode[] = ['teleOp', 'test', 'auto'];
 const CORE_MODE_BITS: Record<Mode, number> = { auto: 1, teleOp: 2, test: 3 };
 
-const local = { open: !laptop.closed, enabled: false, mode: 'teleOp' as Mode, practice: false };
+const local = { open: !laptop.closed, enabled: false, mode: 'teleOp' as Mode, practice: false, practiceSince: 0 };
 const field = { attached: false, enabled: false, mode: 'teleOp' as Mode, eStop: false, heardAt: 0, station: 0 };
 const robot = { heardAt: 0, volts: 0, status: 0 };
 
@@ -36,8 +39,7 @@ function wanted(now: number): { enabled: boolean; mode: Mode; eStop: boolean } {
     const fresh = now - field.heardAt < 1000;
     return { enabled: fresh && field.enabled && !field.eStop, mode: field.mode, eStop: field.eStop };
   }
-  // Practice: about 25 s of driving, then 10 s of talking about it.
-  const practising = (now / 1000 + n * 9) % 35 < 25;
+  const practising = enabledAt(practice, ((now - local.practiceSince) / 1000) % lengthOf(practice));
   return { enabled: local.practice ? practising : local.enabled, mode: local.mode, eStop: false };
 }
 
@@ -198,6 +200,7 @@ Bun.serve({
         controlSock.close();
         controlSock = socket(0);
       }
+      if (orders.practice && !local.practice) local.practiceSince = Date.now();
       Object.assign(local, orders);
       if (!local.open) fmsSock?.destroy();
       if (drive) await pressDrive(drive);

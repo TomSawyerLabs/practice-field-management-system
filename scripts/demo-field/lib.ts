@@ -171,7 +171,7 @@ export async function pageOn(
   const { path, storage, ...context } = options;
   const ctx: BrowserContext = await (
     await browserOn(device)
-  ).newContext({ colorScheme: 'dark', timezoneId: 'America/Los_Angeles', locale: 'en-US', ...context });
+  ).newContext({ colorScheme: 'dark', timezoneId: process.env.TZ, locale: 'en-US', ...context });
   await ctx.route(/\/team-avatar\/(\d+)/, route => {
     const team = Number(/team-avatar\/(\d+)/.exec(route.request().url())![1]);
     return route.fulfill({ contentType: 'image/svg+xml', body: logo(team) });

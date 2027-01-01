@@ -25,6 +25,7 @@ import {
   type DemoRobot,
   type Faults,
 } from './teams.ts';
+import { TRACES, enabledAt, lengthOf, restingAt, voltsAt, type Trace } from './traces.ts';
 
 const n = Number(process.argv[2]);
 const station = RADIO_STATIONS[n - 1];
@@ -40,20 +41,30 @@ const readJson = <T>(file: string): T | null => {
 
 // ── What the robot is doing ─────────────────────────────────────────
 
-const state = { enabled: false, mode: 0, eStop: false, lastControl: 0, enabledSince: 0, station: 0 };
+const state = { enabled: false, auto: false, mode: 0, eStop: false, lastControl: 0, station: 0 };
 let fault: Faults[string] = {};
 
-function battery(robot: DemoRobot, now: number): { volts: number; brownout: boolean } {
-  const rest = fault.volts ?? robot.volts;
-  const brownout = !!fault.brownoutAt && now >= fault.brownoutAt && now < fault.brownoutAt + 1200;
-  if (brownout) return { volts: 6.3 + Math.random() * 0.4, brownout };
-  if (!state.enabled) return { volts: rest + (Math.random() - 0.5) * 0.04, brownout };
-  const t = (now - state.enabledSince) / 1000;
-  // Driving comes in bursts: accelerate, coast, shoot.
-  const burst = Math.max(0, Math.sin(t * 1.1) + Math.sin(t * 0.37 + n) * 0.7);
-  const load = 0.35 + burst * 1.05 + Math.random() * 0.25;
-  return { volts: rest - load - Math.min(t, 180) * 0.0022, brownout };
+/** The recorded battery being replayed, lined up so that its first enable is
+ *  this robot's. `strayed`: since when it's driving and this robot isn't. */
+let replay: { trace: Trace; match: boolean; startedAt: number; strayed?: number } | null = null;
+
+function battery(robot: DemoRobot, now: number): number {
+  const { practice, match = practice } = TRACES[robot.ssid];
+  const trace = state.auto ? match : practice;
+  if (state.enabled && !replay) replay = { trace, match: state.auto, startedAt: now - trace.enabled[0][0] * 1000 };
+  if (replay) {
+    let t = (now - replay.startedAt) / 1000;
+    // Practice goes around again, as its laptop does; a match ends.
+    if (!replay.match) t %= lengthOf(replay.trace);
+    const strays = !state.enabled && enabledAt(replay.trace, t);
+    replay.strayed = strays ? (replay.strayed ?? now) : undefined;
+    if (t < lengthOf(replay.trace) && !(replay.strayed && now - replay.strayed > 1000)) return voltsAt(replay.trace, t);
+    replay = null;
+  }
+  return restingAt(trace, now / 1000);
 }
+/** Where a roboRIO turns its motors off, volts. */
+const BROWNOUT = 6.75;
 
 // ── Its three devices ───────────────────────────────────────────────
 
@@ -168,20 +179,19 @@ function controlSocket(robot: DemoRobot, ip: string): { close(): void } {
     if (msg.length < 4 || fault.noRio) return;
     const now = Date.now();
     const control = msg[3];
-    const enabled = (control & 0x04) !== 0 && !state.eStop;
-    if (enabled && !state.enabled) state.enabledSince = now;
-    state.enabled = enabled;
+    const core = msg[2] === 0x02;
+    state.enabled = (control & 0x04) !== 0 && !state.eStop;
     state.mode = control & 0x03;
+    state.auto = state.mode === (core ? 1 : 2);
     state.eStop ||= (control & 0x80) !== 0;
     state.lastControl = now;
     state.station = msg[5];
-    const { volts, brownout } = battery(robot, now);
+    const volts = battery(robot, now);
     const reply = Buffer.alloc(8);
     msg.copy(reply, 0, 0, 2); // echo the sequence number
-    const core = msg[2] === 0x02;
     reply[2] = msg[2];
     const status = (state.eStop ? 0x80 : 0) | (state.enabled ? 0x04 : 0) | state.mode;
-    reply[3] = status | (brownout && !core ? 0x10 : 0);
+    reply[3] = status | (volts < BROWNOUT && !core ? 0x10 : 0);
     reply[4] = core ? 0x21 : 0x30 | (state.enabled ? (state.mode === 2 ? 0x04 : 0x02) : 0x01);
     reply[5] = Math.floor(volts);
     reply[6] = Math.floor((volts % 1) * 256);
@@ -286,6 +296,7 @@ setInterval(() => {
   }
   if (!up && wanted) {
     state.eStop = false;
+    replay = null;
     up = powerOn(wanted);
   }
   // A robot that stops hearing its Driver Station disables itself.

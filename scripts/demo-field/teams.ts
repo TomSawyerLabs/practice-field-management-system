@@ -10,8 +10,6 @@ export type DemoRobot = {
   ssid: string;
   team: number;
   controller: 'roboRIO' | 'systemcore';
-  /** Battery at rest, volts. */
-  volts: number;
   /** What the field radio hears, dBm. */
   signal: number;
   /** Traffic at rest and while driving, Mbps. */
@@ -28,17 +26,15 @@ export const ROBOTS: DemoRobot[] = [
     ssid: '4438',
     team: 4438,
     controller: 'roboRIO',
-    volts: 12.7,
     signal: -47,
     mbps: [0.6, 2.9],
     camera: 'limelight',
   },
-  { ssid: '4438-Practice', team: 4438, controller: 'roboRIO', volts: 12.3, signal: -55, mbps: [0.3, 1.4] },
+  { ssid: '4438-Practice', team: 4438, controller: 'roboRIO', signal: -55, mbps: [0.3, 1.4] },
   {
     ssid: '792',
     team: 792,
     controller: 'roboRIO',
-    volts: 12.9,
     signal: -51,
     mbps: [0.8, 2.2],
     camera: 'limelight',
@@ -47,7 +43,6 @@ export const ROBOTS: DemoRobot[] = [
     ssid: '2296',
     team: 2296,
     controller: 'systemcore',
-    volts: 12.5,
     signal: -53,
     mbps: [0.9, 3.1],
     camera: 'photonvision',
@@ -56,7 +51,6 @@ export const ROBOTS: DemoRobot[] = [
     ssid: '6257',
     team: 6257,
     controller: 'roboRIO',
-    volts: 11.6,
     signal: -66,
     mbps: [0.4, 1.8],
     radioFirmware: 'VH-109_1.2.9-02102025',
@@ -66,12 +60,11 @@ export const ROBOTS: DemoRobot[] = [
     ssid: '1383',
     team: 1383,
     controller: 'roboRIO',
-    volts: 12.6,
     signal: -58,
     mbps: [0.5, 2.4],
     camera: 'limelight',
   },
-  { ssid: '10049', team: 10049, controller: 'roboRIO', volts: 12.8, signal: -49, mbps: [0.4, 2.0] },
+  { ssid: '10049', team: 10049, controller: 'roboRIO', signal: -49, mbps: [0.4, 2.0] },
 ];
 
 /** Teams in the queue and the line whose robots aren't on the field. */
@@ -82,7 +75,15 @@ export const subnetOf = (team: number) => `10.${Math.floor(team / 100)}.${team %
 export const wpaKeyOf = (ssid: string) => `demo${ssid.replace(/\W/g, '')}key`;
 
 /** Laptop n is 192.168.1.(100+n), in network namespace `lap<n>`. */
-export type DemoLaptop = { n: number; team: number; ds: 'legacy' | 'ds2027'; name: string; closed?: boolean };
+export type DemoLaptop = {
+  n: number;
+  team: number;
+  /** The robot it drives, when that isn't the one named for the team. */
+  robot?: string;
+  ds: 'legacy' | 'ds2027';
+  name: string;
+  closed?: boolean;
+};
 export const LAPTOPS: DemoLaptop[] = [
   { n: 1, team: 4438, ds: 'legacy', name: 'DS-4438-A' },
   { n: 2, team: 792, ds: 'legacy', name: 'DS-792' },
@@ -92,7 +93,7 @@ export const LAPTOPS: DemoLaptop[] = [
   { n: 6, team: 10049, ds: 'legacy', name: 'DS-10049' },
   // Closed at first: a second laptop that is already on can be given the
   // team's first robot instead of its own.
-  { n: 7, team: 4438, ds: 'legacy', name: 'DS-4438-B', closed: true },
+  { n: 7, team: 4438, robot: '4438-Practice', ds: 'legacy', name: 'DS-4438-B', closed: true },
 ];
 export const laptopIp = (n: number) => `192.168.1.${100 + n}`;
 /** pFMS's address on the site network. */
@@ -109,6 +110,5 @@ export type RadioStation = (typeof RADIO_STATIONS)[number];
 export const RUN_DIR = process.env.DEMO_RUN ?? '/run/demo';
 export const STATIONS_FILE = `${RUN_DIR}/stations.json`;
 export const FAULTS_FILE = `${RUN_DIR}/faults.json`;
-/** Per robot SSID. `off`: powered down. `noRio`: only its radio answers.
- *  `volts`: battery at rest. `brownoutAt`: epoch ms of a 1.2 s brownout. */
-export type Faults = Record<string, { off?: boolean; noRio?: boolean; volts?: number; brownoutAt?: number }>;
+/** Per robot SSID. `off`: powered down. `noRio`: only its radio answers. */
+export type Faults = Record<string, { off?: boolean; noRio?: boolean }>;

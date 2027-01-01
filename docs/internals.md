@@ -423,6 +423,7 @@ plays a sketch, each in its own network namespace. It all lives in one container
 builds it (Linux with Docker), plays through some free driving and a
 scrimmage match, and saves pictures of the pages: the ones in
 [`docs/screenshots`](screenshots). The team numbers look real, but no FRC team
-has ever had them (`teams.ts` says how they were checked). With `KEEP=1` the
-fields stay up afterwards, for trying things on:
-`docker exec -it pfms-demo-match bash`.
+has ever had them (`teams.ts` says how they were checked). The robots' batteries
+are real, replayed from pFMS's own recordings with the teams left out
+(`traces.ts`). With `KEEP=1` the fields stay up afterwards, for trying things
+on: `docker exec -it pfms-demo-match bash`.

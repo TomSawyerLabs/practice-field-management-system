@@ -16,11 +16,17 @@ shift
 
 docker build -q -t pfms-demo $BUILD_FLAGS -f "$here/Dockerfile" "$here/../.."
 
+# Late afternoon, whatever the time here: by then the made-up day has matches
+# in it. (Etc/GMT-7 is seven hours ahead of UTC.)
+ahead=$((16 - $(date -u +%-H)))
+[ $ahead -le 14 ] || ahead=$((ahead - 24))
+if [ $ahead -ge 0 ]; then tz=Etc/GMT-$ahead; else tz=Etc/GMT+$((-ahead)); fi
+
 shoot() {
   field=pfms-demo-$1
   docker rm -f "$field" >/dev/null 2>&1 || true
   # Its own VLANs, routes and packet capture need the capabilities.
-  docker run -d --name "$field" --network none \
+  docker run -d --name "$field" --network none -e TZ="$tz" \
     --cap-add NET_ADMIN --cap-add NET_RAW --cap-add SYS_ADMIN \
     --security-opt apparmor=unconfined --security-opt seccomp=unconfined \
     -v "$out:/out" pfms-demo sh /app/scripts/demo-field/start.sh >/dev/null

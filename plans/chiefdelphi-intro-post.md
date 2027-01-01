@@ -133,25 +133,26 @@ Nothing has been posted; posting is the user's call.
   they are, start with 1. find non-existent/defunct team numbers"). The ones in
   use have never been an FRC team: absent from The Blue Alliance, Statbotics,
   and FIRST's list for 2026 and 2027. `scripts/demo-field/teams.ts` has them.
-- The demo robots' battery and enables don't look real (checked 2026-12-31
-  against the recordings' `telemetry.csv`, 2026-09-27 to 2026-11-05: 76 clean
-  enables from 18 teams). Real drives of 20 s or more dip 5.1 V at the deepest
-  (median) and bottom out at 7.5 V, in quick jagged spikes; the demo makes
-  smooth 2.4 V waves and never goes below about 10 V. Real enables last
-  anywhere from 5 s to 109 s (10th to 90th percentile); the demo's are always
-  25 s on, 10 s off. Resting voltage and its noise already match. Two traps in
-  those files: an empty `enabled` cell means "not reported", not disabled, and
-  before November `brownout` is often true at healthy voltages.
+- The demo robots replay real batteries (user, 2027-01-01: "literally use those
+  raw recordings. rename them to fake teams. if you need to make up
+  enable/disable data to match the battery voltage, that's fine").
+  `scripts/demo-field/traces.json` has a practice for each robot, and a match for the six that play one,
+  with every reading as recorded and no team or date. In practice the laptops
+  enable when the real drivers did; in a match the field does, and real matches
+  have the same 20 s, 3 s, and 140 s. Only the SystemCore robot's practice
+  enables are made up. Before, they were smooth 2.4 V waves, 25 s on and 10 s
+  off, where real drives dip about 5 V in quick spikes.
+- Reading `telemetry.csv`: an empty `enabled` cell means "not reported", not
+  disabled; before November `brownout` is often true at healthy voltages; and
+  one recording has a team's two robots mixed on one station.
+- The demo's signal and bandwidth lines are still made up: recordings don't
+  have them.
 - The post's images load from `raw.githubusercontent.com`. Pushed 2026-12-31
   (`ea5f61f`, user's yes); all four load.
 
 ## Open questions for the user
 
-- Make the demo robots' battery and enables behave like the real ones, and
-  retake the pictures that show them? Recommended, before the next push. Model
-  the shape only; don't copy any team's data into this public repo.
-
-The user OK'd publishing the field's details on 2026-12-31, with the
+None. The user OK'd publishing the field's details on 2026-12-31, with the
 number of teams that have _used_ the system over its lifetime, from the logs.
 
 ## Where the draft's facts come from (2026-12-31)

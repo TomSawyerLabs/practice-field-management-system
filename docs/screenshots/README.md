@@ -24,7 +24,7 @@ pFMS running a demo field: the robots and Driver Stations are simulated, no real
 
 **Scoreboard** (`/scores`) on the field's TV, in endgame, with the field camera.
 
-![Scoreboard at 148 to 129 with 21 seconds left, every robot's battery along the top, and a sketch where the field camera's live video goes](scoreboard.png)
+![Scoreboard at 159 to 138 with 21 seconds left, every robot's battery along the top, and a sketch where the field camera's live video goes](scoreboard.png)
 
 **Match queue on the TV** (`/scores?view=queue`).
 

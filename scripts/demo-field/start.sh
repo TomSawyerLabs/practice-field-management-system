@@ -17,7 +17,6 @@ sleep 1
 for n in 1 2 3 4 5 6; do in_ns "rob$n" "rob$n" bun "$D/robot.ts" "$n"; done
 
 cd /data
-export TZ=America/Los_Angeles
 export FILM_DIR=/film
 bun "$D/seed.ts"
 bun "$D/camera.ts" "$FILM_DIR/field.mp4" >/run/demo/camera.log 2>&1 &
