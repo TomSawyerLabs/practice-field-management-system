@@ -1,6 +1,6 @@
 # Draft: Chief Delphi post introducing pFMS
 
-> Suggested category: **Technical → Control System** (or General Forum). Tags: `fms`, `practice-field`, `open-source`. Fill in or delete everything in `[brackets]` before posting.
+> Suggested category: **Technical → Control System** (or General Forum). Tags: `fms`, `practice-field`, `open-source`.
 
 ---
 
@@ -10,7 +10,7 @@
 
 Hi CD!
 
-For the last [nearly two years] we've been building and running **pFMS** (the Practice Field Management System) at [Tom Sawyer Labs' practice field in LOCATION]. Teams bring their robot exactly as it's set up at home, drive freely by default, and run their own matches whenever they want. [N] teams have used it. It's open source (ISC), and we think it's ready for other fields to try:
+For nearly two years we've been building and running **pFMS** (the Practice Field Management System) at Tom Sawyer Labs' practice field in East Palo Alto, California. Teams bring their robot exactly as it's set up at home, drive freely by default, and run their own matches whenever they want. At least 29 teams have used it. It's open source (ISC), and we think it's ready for other fields to try:
 
 **https://github.com/TomSawyerLabs/practice-field-management-system**
 
@@ -18,7 +18,7 @@ For the last [nearly two years] we've been building and running **pFMS** (the Pr
 
 [Cheesy Arena](https://github.com/Team254/cheesy-arena) (and [Cheesy Arena Lite](https://github.com/Team254/cheesy-arena-lite)), [Freezy Arena](https://github.com/Freezy-Arena/freezy-arena), and FIRST's [Offseason FMS](https://frc-events.firstinspires.org/OffSeasonEvent) are great at running an _event_: a schedule, a scorekeeper, every Driver Station under field control. [Freezy Ultralite](https://github.com/Freezy-Arena/freezy-arena-ultralite) goes the other way: it sets up the radio and switch and leaves the drivers in control, but doesn't run matches.
 
-A shared practice field is different. On a typical [Saturday] we'll have several teams coming and going all day. Most of the time each one just wants to drive its own robot, with its own Driver Station, without fighting over Wi-Fi. Every so often a few of them want to run a real match against each other, with nobody volunteering to sit in a scorekeeper's chair. And sometimes we want a full scrimmage: a mini schedule for the teams who showed up, matches set up one after another, and the field going straight back to free drive afterwards.
+A shared practice field is different. On a busy day we'll have up to a dozen teams coming and going. Most of the time each one just wants to drive its own robot, with its own Driver Station, without fighting over Wi-Fi. Every so often a few of them want to run a real match against each other, with nobody volunteering to sit in a scorekeeper's chair. And sometimes we want a full scrimmage: a mini schedule for the teams who showed up, matches set up one after another, and the field going straight back to free drive afterwards.
 
 pFMS is built for that:
 
@@ -87,4 +87,4 @@ A day on the field, with every match and every team's driving underneath:
 
 Thanks to the [Cheesy Arena](https://github.com/Team254/cheesy-arena) folks and the [FRCture](https://frcture.readthedocs.io/) docs. Both made this a lot easier.
 
-[Name] · [Team / Tom Sawyer Labs]
+Cameron Tacklind · Tom Sawyer Labs

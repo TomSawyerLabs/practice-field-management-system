@@ -81,7 +81,7 @@ Nothing has been posted; posting is the user's call.
 - **The screenshots come from a demo field with fake robots** (user,
   2026-12-31: "we should have screenshots of the app and it's various
   pages/features. make fake robot(s) if you need"). They show made-up team
-  numbers and no real field, so they don't wait on the permission below.
+  numbers and no real field, so they never needed the field's permission.
 
 ## Progress log
 
@@ -106,8 +106,9 @@ Nothing has been posted; posting is the user's call.
 - [x] 2026-12-31: demo field built (`scripts/demo-field/`, "Demo Field" in
       `docs/internals.md`) and the pages photographed into
       `docs/screenshots/`; the draft's two screenshot placeholders are filled.
-- [ ] User fills the placeholders (location, team count, name) and reviews
-      the tone.
+- [x] Location, team count, time running, and name filled in (see "Where the
+      draft's facts come from").
+- [ ] User's last read of the draft.
 - [ ] User posts it (or asks for revisions).
 
 ## Findings: the demo field (2026-12-31)
@@ -135,9 +136,22 @@ Nothing has been posted; posting is the user's call.
 
 ## Open questions for the user
 
-1. **Permission**: the user is asking whether it's OK to publish the field's
-   details (2026-12-29). Location, team count, and name wait on that answer.
-   Don't fill them in before then.
+None. The user OK'd publishing the field's details on 2026-12-31, with the
+number of teams that have _used_ the system over its lifetime, from the logs.
+
+## Where the draft's facts come from (2026-12-31)
+
+- **At least 29 teams.** 27 had a robot linked to the field radio
+  (`usage-data.json` on the field server, which starts 2026-07-16). Two more
+  used it in spring 2026: both are in `saved-teams.json` (starts 2026-03-25),
+  one also said so in Slack, and the other set up its robot on two different
+  days. Left out: 99xx spare robots, and saved numbers that never linked
+  (tests and a typo). Nothing recorded teams before March 2026, hence "at
+  least". Don't list the teams in this public repo.
+- **Nearly two years.** First commit 2025-03-25; first version at the field
+  in April 2025.
+- **Up to a dozen teams on a busy day.** The most in one day is 12.
+- **East Palo Alto.** City only, not the address.
 
 ## Things not to do
 
