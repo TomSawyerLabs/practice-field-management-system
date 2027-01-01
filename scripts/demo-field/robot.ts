@@ -14,18 +14,19 @@ import dgram from 'node:dgram';
 import { execFileSync } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import net from 'node:net';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { serveNt } from './nt.ts';
 import {
   FAULTS_FILE,
   RADIO_STATIONS,
   STATIONS_FILE,
+  drivingFile,
   robotNamed,
   subnetOf,
   type DemoRobot,
   type Faults,
 } from './teams.ts';
-import { TRACES, enabledAt, lengthOf, restingAt, voltsAt, type Trace } from './traces.ts';
+import { ROUND_TRIPS, TRACES, enabledAt, lengthOf, restingAt, voltsAt, type Trace } from './traces.ts';
 
 const n = Number(process.argv[2]);
 const station = RADIO_STATIONS[n - 1];
@@ -65,6 +66,17 @@ function battery(robot: DemoRobot, now: number): number {
 }
 /** Where a roboRIO turns its motors off, volts. */
 const BROWNOUT = 6.75;
+
+/** Timers only do whole milliseconds; the rest is waited out. */
+const pause = new Int32Array(new SharedArrayBuffer(4));
+function after(ms: number, then: () => void): void {
+  const due = performance.now() + ms;
+  setTimeout(() => {
+    const left = due - performance.now();
+    if (left > 0) Atomics.wait(pause, 0, 0, left);
+    then();
+  }, Math.floor(ms));
+}
 
 // ── Its three devices ───────────────────────────────────────────────
 
@@ -174,6 +186,8 @@ function controlSocket(robot: DemoRobot, ip: string): { close(): void } {
   const sock = dgram.createSocket('udp4');
   // A roboRIO answers from a port of its own; a SystemCore from 1110.
   const own = dgram.createSocket('udp4').bind(0, ip);
+  const roundTrips = ROUND_TRIPS.field[robot.ssid];
+  let answers = 0;
   sock.on('error', err => console.error(`rob${n}: control: ${err.message}`));
   sock.on('message', (msg, from) => {
     if (msg.length < 4 || fault.noRio) return;
@@ -195,16 +209,14 @@ function controlSocket(robot: DemoRobot, ip: string): { close(): void } {
     reply[4] = core ? 0x21 : 0x30 | (state.enabled ? (state.mode === 2 ? 0x04 : 0x02) : 0x01);
     reply[5] = Math.floor(volts);
     reply[6] = Math.floor((volts % 1) * 256);
-    // A robot takes 1–6 ms to answer over Wi-Fi.
-    const delay = 1 + Math.random() * 3 + (robot.signal < -62 ? Math.random() * 5 : 0);
-    setTimeout(() => {
+    after(roundTrips[answers++ % roundTrips.length] / 10, () => {
       try {
         if (core) sock.send(reply, from.port, from.address);
         else own.send(reply, 1150, from.address);
       } catch {
         // powered off meanwhile
       }
-    }, delay);
+    });
   });
   sock.bind(1110, ip);
   return { close: () => (sock.close(), own.close()) };
@@ -285,6 +297,7 @@ function mdnsResponder(robot: DemoRobot): dgram.Socket {
 
 // ── Follow the radio ────────────────────────────────────────────────
 
+let toldDriving: boolean | undefined;
 setInterval(() => {
   const ssid = readJson<Record<string, string | undefined>>(STATIONS_FILE)?.[station];
   const robot = ssid ? robotNamed(ssid) : undefined;
@@ -301,4 +314,6 @@ setInterval(() => {
   }
   // A robot that stops hearing its Driver Station disables itself.
   if (Date.now() - state.lastControl > 500) state.enabled = false;
+  if (state.enabled !== toldDriving) writeFileSync(drivingFile(station), state.enabled ? '1' : '0');
+  toldDriving = state.enabled;
 }, 250);

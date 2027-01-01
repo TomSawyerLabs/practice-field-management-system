@@ -15,14 +15,16 @@
 import dgram from 'node:dgram';
 import net from 'node:net';
 import { LAPTOPS, PFMS_IP, subnetOf } from './teams.ts';
-import { TRACES, enabledAt, lengthOf } from './traces.ts';
+import { ROUND_TRIPS, TRACES, enabledAt, lengthOf } from './traces.ts';
 
 const n = Number(process.argv[2]);
 const laptop = LAPTOPS.find(l => l.n === n);
 if (!laptop) throw new Error('usage: laptop.ts <1-7>');
 const { team } = laptop;
 const is2027 = laptop.ds === 'ds2027';
-const { practice } = TRACES[laptop.robot ?? String(team)];
+const ssid = laptop.robot ?? String(team);
+const { practice } = TRACES[ssid];
+const roundTrips = ROUND_TRIPS.laptop[ssid] ?? [0];
 const robotIp = `${subnetOf(team)}.2`;
 const FMS = '10.0.100.5';
 type Mode = 'teleOp' | 'test' | 'auto';
@@ -130,15 +132,16 @@ function connect() {
     } else sock.write(Buffer.from([0, 3, 0x18, team >> 8, team & 0xff]));
     // No answer means the field isn't running this robot: hang up, try again.
     giveUp = setTimeout(() => sock.destroy(), 5000);
+    let logs = 0;
     logTimer = setInterval(() => {
       if (!field.attached || is2027) return;
       const volts = Math.round(robot.volts * 256);
       const want = wanted(Date.now());
       const flags = want.enabled ? (want.mode === 'auto' ? 0x12 : 0x24) : 0x09;
-      const rtt = Math.round(5 + Math.random() * 4);
+      const rtt = roundTrips[logs++ % roundTrips.length];
       const can = Math.round((want.enabled ? 34 : 18) + Math.random() * 4);
       sock.write(Buffer.from([0, 10, 0x16, rtt, 0, volts >> 8, volts & 0xff, flags, can, 90, 2, 0x40]));
-    }, 1000);
+    }, 500);
   });
   sock.on('data', data => {
     if (data[2] !== 0x19 && data[2] !== 0x1f) return;

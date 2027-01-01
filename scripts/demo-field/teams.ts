@@ -106,9 +106,12 @@ export const RADIO_STATIONS = ['red1', 'red2', 'red3', 'blue1', 'blue2', 'blue3'
 export type RadioStation = (typeof RADIO_STATIONS)[number];
 
 /** Shared by the fake processes: the radio writes which robot each station
- *  serves, and the picture script writes the faults. */
+ *  serves, the robots whether they're driving, and the picture script the
+ *  faults. */
 export const RUN_DIR = process.env.DEMO_RUN ?? '/run/demo';
 export const STATIONS_FILE = `${RUN_DIR}/stations.json`;
 export const FAULTS_FILE = `${RUN_DIR}/faults.json`;
+/** '1' while that station's robot is enabled, written by the robot. */
+export const drivingFile = (station: RadioStation) => `${RUN_DIR}/driving-${station}`;
 /** Per robot SSID. `off`: powered down. `noRio`: only its radio answers. */
 export type Faults = Record<string, { off?: boolean; noRio?: boolean }>;

@@ -145,23 +145,34 @@ Nothing has been posted; posting is the user's call.
 - Reading `telemetry.csv`: an empty `enabled` cell means "not reported", not
   disabled; before November `brownout` is often true at healthy voltages; and
   one recording has a team's two robots mixed on one station.
-- The demo's other chart lines are still made up (checked 2027-01-01). pFMS
-  keeps no history of signal, noise, or bandwidth: the journal has one signal
-  reading each time a robot links (582, mostly -52 to -46 dBm), and the
-  timeline lives in memory for ten minutes. Real round trips exist: laptop to
-  robot in the recordings (25,056 readings, 17 teams), and field to robot in
-  the 2026-11-03 packet captures (about 1.5 ms, with spikes to 106 ms). Those
-  captures also have control and dashboard traffic, but no cameras.
+- The demo robots' round trips are real too (user, 2027-01-01: "sure"), in
+  `scripts/demo-field/roundTrips.json`. Field to robot: a minute for each
+  robot, 3,000 control packets, from the 2026-11-03 packet captures (usually
+  1.5 ms, spikes to 65 ms). Laptop to robot (usually 9-23 ms) is only sent
+  in a match; four of the five come from the same recording as that robot's
+  match battery. pFMS loses most of those readings in the demo, and likely at
+  the real field, so the line stays mostly empty: see `ISSUES.md`.
+- Checked in the demo's match recording (2027-01-01): each robot gets a radio
+  row every 5.0 s and a field round trip with a median of 1.6-1.8 ms.
+- The team page's Equipment dot came out amber in two runs. The committed demo
+  did the same side by side, so it wasn't the new data: name lookups there
+  sometimes fail (`ISSUES.md`). The scene now reruns the checks until they pass.
+- Signal, noise, and bandwidth in the demo are still made up, because pFMS kept
+  no history of them: the journal has one signal reading each time a robot
+  links (582, mostly -52 to -46 dBm), and the timeline lives in memory for ten
+  minutes. They no longer wave: the demo radio looks every 5 s like the real
+  one, the signal moves only while the robot drives, and bandwidth follows the
+  driving. Recordings keep all three since `e2da3f3` (user, 2027-01-01: "yes"),
+  so once that is deployed, a recording can replace them.
 - The post's images load from `raw.githubusercontent.com`. Pushed 2026-12-31
-  (`ea5f61f`, user's yes); all four load.
+  (`ea5f61f`) and 2027-01-01 (`7e97591`), each with the user's yes; all four
+  load. A picture retaken after that shows only after another push.
 
 ## Open questions for the user
 
-- Record signal, noise, and bandwidth with each match, next to the battery, so
-  there is real data to show later? Recommended, but the post needn't wait.
-
-The user OK'd publishing the field's details on 2026-12-31, with the
-number of teams that have _used_ the system over its lifetime, from the logs.
+None about the draft's facts. The user OK'd publishing the field's details on
+2026-12-31, with the number of teams that have _used_ the system over its
+lifetime, from the logs.
 
 ## Where the draft's facts come from (2026-12-31)
 

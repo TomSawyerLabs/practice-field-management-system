@@ -72,7 +72,7 @@ const scenes: Record<string, () => Promise<void>> = {
     await f.laptop(7, { open: true });
     for (const n of [1, 2, 3, 5, 7]) await f.laptop(n, { practice: true });
     // The team page's chart goes back two minutes.
-    await f.sleep(115_000);
+    await Promise.all([f.sleep(115_000), f.checksPass('4438')]);
     await all([
       ['team', 'lap1', '/4438', tall(1000)],
       ['team-robots', 'lap1', '/4438#robots', tall(1000)],
@@ -208,7 +208,7 @@ const scenes: Record<string, () => Promise<void>> = {
       ['recordings', 'staff', '/recordings', tall(1100)],
       ['timelapse', 'staff', '/timelapse', { ...tall(860, 1440), before: toMatch }],
       ['usage', 'staff', '/usage', tall(1000)],
-      // Without the radio's status, ten lines a second.
+      // Without the radio's status, a line every few seconds.
       ['logs', 'staff', '/logs', { ...tall(700), before: page => page.getByText('Status', { exact: true }).click() }],
     ]);
   },

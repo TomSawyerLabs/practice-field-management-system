@@ -21,6 +21,16 @@ export const TRACES: Record<string, { practice: Trace; match?: Trace }> = JSON.p
   readFileSync(new URL('./traces.json', import.meta.url), 'utf8'),
 );
 
+/**
+ * Real round trips, one after another, for each robot (roundTrips.json), from
+ * real robots too. `field`: a minute of control packets, 50 a second, each timed
+ * from the field server to the robot and back, 1/10 ms. `laptop`: what its
+ * Driver Station timed during the recorded match, two a second, ms; the
+ * SystemCore robot's doesn't say.
+ */
+export const ROUND_TRIPS: { field: Record<string, number[]>; laptop: Record<string, number[] | undefined> } =
+  JSON.parse(readFileSync(new URL('./roundTrips.json', import.meta.url), 'utf8'));
+
 export const lengthOf = (trace: Trace) => trace.t.at(-1)! / 100;
 export const enabledAt = (trace: Trace, seconds: number) =>
   trace.enabled.some(([from, to]) => seconds >= from && seconds < to);

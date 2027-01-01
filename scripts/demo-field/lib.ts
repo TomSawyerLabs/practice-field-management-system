@@ -71,6 +71,21 @@ export const slotOf = (ssid: string) => {
   return slot;
 };
 
+/** Run a robot's equipment checks again until they pass: this field sometimes
+ *  misses a name lookup (ISSUES.md). */
+export async function checksPass(ssid: string): Promise<void> {
+  const station = slotOf(ssid);
+  const passed = () => {
+    const results = last.teamCheckResults;
+    return results?.station === station && results.checks.every((c: { status: string }) => c.status === 'pass');
+  };
+  for (let tries = 0; !passed(); tries++) {
+    if (tries === 12) throw new Error(`${ssid}'s equipment checks never all passed`);
+    send({ type: 'runTeamChecks', station });
+    await until('the checks', passed, 8000).catch(() => {});
+  }
+}
+
 /** Put these robots on the field and take any others off, as their team pages
  *  would, then wait until they're all connected. */
 export async function setField(robots: string[]): Promise<void> {
