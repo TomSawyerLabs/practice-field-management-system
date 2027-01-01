@@ -78,7 +78,12 @@ describe('mDNS lookup log', () => {
     expect(statSync(file).size).toBeGreaterThan(500);
 
     log.record(asked(100, 'after.local'));
-    log.flush();
+    // The lines are in the file a moment before the log hears its write is
+    // done, and until then it skips a flush.
+    for (let i = 0; i < 100 && !existsSync(`${file}.1`); i++) {
+      log.flush();
+      await Bun.sleep(5);
+    }
     const fresh = await linesOf(file, 1);
     expect(fresh.length).toBe(1);
     expect(readFileSync(`${file}.1`, 'utf8').trim().split('\n').length).toBe(4);
