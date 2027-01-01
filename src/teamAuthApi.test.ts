@@ -4,6 +4,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { RobotAccess } from './robotAccess.js';
 import { TeamAccessRequests } from './teamAccessRequests.js';
 import { TeamAuth } from './teamAuth.js';
 import { createLockPortal, createTeamAuthHandler, deviceNameOf, teamOfHost } from './teamAuthApi.js';
@@ -19,6 +20,7 @@ describe('team login API', () => {
   let alerts: { team: number; address: string; note?: string }[] = [];
   let settled = 0;
   let requests: TeamAccessRequests;
+  let loginRequired = false;
 
   beforeAll(async () => {
     server = createServer((req, res) => {
@@ -38,9 +40,11 @@ describe('team login API', () => {
     clientIp = '192.168.3.10';
     alerts = [];
     settled = 0;
+    loginRequired = false;
     requests = new TeamAccessRequests();
     handler = createTeamAuthHandler({
       auth,
+      access: new RobotAccess({ auth, loginRequired: () => loginRequired, ownerOf: t => t }),
       clientIp: () => clientIp,
       isOnSite: ip => ip.startsWith('192.168.'),
       networkSettled: async () => {
@@ -191,6 +195,45 @@ describe('team login API', () => {
     expect(requests.recentTeams()).toEqual([1234]);
   });
 
+  describe('when the field requires logins', () => {
+    beforeEach(() => {
+      loginRequired = true;
+    });
+
+    test('nobody can claim a team by setting its first password', async () => {
+      const res = await post('/api/team-auth/1234/password', { password: 'gearbox42!' });
+      expect(res.status).toBe(403);
+      expect((await res.json()).error).toBe('Team 1234 has no password yet. Get one from a field admin.');
+      expect(auth.hasPassword(1234)).toBe(false);
+      const login = await post('/api/team-auth/1234/login', { password: 'gearbox42!' });
+      expect((await login.json()).error).toContain('Get one from a field admin');
+    });
+
+    test("the password an admin gave it logs in, and is the team's to change", async () => {
+      const password = (await auth.issuePassword(1234))!;
+      const login = await post('/api/team-auth/1234/login', { password });
+      expect(login.status).toBe(200);
+      const changed = await post('/api/team-auth/1234/password', { password: 'gearbox42!' }, cookieOf(login));
+      expect(changed.status).toBe(200);
+      expect((await post('/api/team-auth/1234/login', { password })).status).toBe(401);
+      expect((await post('/api/team-auth/1234/login', { password: 'gearbox42!' })).status).toBe(200);
+    });
+
+    test('logging in waits for the firewall, with no lock of its own', async () => {
+      const password = (await auth.issuePassword(1234))!;
+      const login = await post('/api/team-auth/1234/login', { password });
+      expect(await login.json()).toMatchObject({ lock: true, lockRequired: true });
+      expect(auth.isLocked(1234)).toBe(false);
+      expect(settled).toBeGreaterThan(0);
+      expect(auth.allowedAddresses(1234)).toEqual([clientIp]);
+    });
+
+    test('a team with no password is locked too, and says so', async () => {
+      const res = await get('/api/team-auth/1234');
+      expect(await res.json()).toMatchObject({ passwordSet: false, lock: true, lockRequired: true });
+    });
+  });
+
   test('unrelated URLs are left for other handlers', async () => {
     expect((await get('/api/team-auth/1234/nope')).status).toBe(404);
     expect((await get('/api/other')).status).toBe(404);
@@ -201,7 +244,10 @@ describe('the login portal', () => {
   let portal: Server;
   let port: number;
   beforeAll(async () => {
-    portal = createLockPortal({ loginBase: () => 'http://pfms.example' });
+    portal = createLockPortal({
+      loginBase: () => 'http://pfms.example',
+      ownerOf: robot => (robot === 9978 ? 1678 : robot),
+    });
     await new Promise<void>(r => portal.listen(0, '127.0.0.1', r));
     port = (portal.address() as AddressInfo).port;
   });
@@ -218,6 +264,13 @@ describe('the login portal', () => {
     expect(location.origin + location.pathname).toBe('http://pfms.example/login');
     expect(location.searchParams.get('team')).toBe('1234');
     expect(location.searchParams.get('return')).toBe('http://10.12.34.2:5800/dashboard?x=1');
+  });
+
+  test("a linked spare's laptops log in as the team it's linked to", async () => {
+    const res = await fetch(`http://127.0.0.1:${port}/`, { headers: { host: '10.99.78.2' }, redirect: 'manual' });
+    const location = new URL(res.headers.get('location')!);
+    expect(location.searchParams.get('team')).toBe('1678');
+    expect(location.searchParams.get('return')).toBe('http://10.99.78.2/');
   });
 });
 

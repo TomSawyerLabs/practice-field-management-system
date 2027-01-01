@@ -12,11 +12,14 @@ function field(radio: Partial<Record<StationName, string>> = {}) {
   const engine = new Map<StationName, string>();
   const calls = { addDnat: 0, removeDnat: 0 };
   const failRemove = { times: 0 };
+  /** Robots only their logged-in laptops reach, and those laptops. */
+  const locked = new Map<string, Set<string>>();
   const log: string[] = [];
   const k = (r: DnatRule) => `${r.station}|${r.team}|${r.dsIp}`;
 
   const ds = new DriveSessions({
     robotOn: s => radio[s] ?? null,
+    mayReach: (robot, ip) => locked.get(robot)?.has(ip) ?? true,
     addDnat: async r => {
       calls.addDnat++;
       dnat.set(k(r), (dnat.get(k(r)) ?? 0) + 1);
@@ -55,6 +58,15 @@ function field(radio: Partial<Record<StationName, string>> = {}) {
     calls,
     failRemove,
     log,
+    /** Only these laptops reach the robot from now on. */
+    lock(robot: string, ...ips: string[]) {
+      locked.set(robot, new Set(ips));
+      ds.accessChanged();
+    },
+    unlock(robot: string) {
+      locked.delete(robot);
+      ds.accessChanged();
+    },
     /** Apply a radio change, the way Apply now does. */
     apply(change: Partial<Record<StationName, string | null>>) {
       for (const [s, ssid] of Object.entries(change) as [StationName, string | null][]) {
@@ -538,5 +550,116 @@ describe('a second laptop for a driven robot is a duplicate', () => {
   test('nobody is a duplicate on a station nobody drives', () => {
     const f = field({ slot1: '840' });
     expect(f.ds.isDuplicateOn('slot1', LAPTOP_840)).toBe(false);
+  });
+});
+
+describe("a robot only its team's logged-in laptops reach", () => {
+  const STRANGER = '10.55.14.73';
+
+  test("a stranger's Driver Station set to the team's number gets nothing", async () => {
+    const f = field({ slot1: '840' });
+    f.lock('840', LAPTOP_840);
+    f.ds.heard(STRANGER, 840);
+    await f.settle();
+    expect(f.ds.laptopOn('slot1')).toBeUndefined();
+    expect(f.dnat.size).toBe(0);
+    expect(f.engine.has('slot1')).toBe(false);
+    expect(f.ds.isShutOut(STRANGER)).toBe(true);
+    expect(f.ds.shutOutByStation()).toEqual({ slot1: [STRANGER] });
+  });
+
+  test("and doesn't make the team's own laptop the duplicate", async () => {
+    const f = field({ slot1: '840' });
+    f.lock('840', LAPTOP_840);
+    f.ds.heard(STRANGER, 840);
+    expect(f.ds.isDuplicateOn('slot1', LAPTOP_840)).toBe(false);
+    f.ds.heard(LAPTOP_840, 840);
+    await f.settle();
+    expect(f.ds.laptopOn('slot1')).toBe(LAPTOP_840);
+    // The firewall already keeps the stranger out, so it isn't blocked too.
+    f.ds.heard(STRANGER, 840);
+    await f.settle();
+    expect(f.blocks.size).toBe(0);
+    expect(f.ds.blockedByStation()).toEqual({});
+    expect(f.ds.laptopOn('slot1')).toBe(LAPTOP_840);
+  });
+
+  test('drive from its page is refused too', async () => {
+    const f = field({ slot1: '840' });
+    f.lock('840', LAPTOP_840);
+    f.ds.drive(STRANGER, 'slot1');
+    await f.settle();
+    expect(f.ds.laptopOn('slot1')).toBeUndefined();
+    expect(f.dnat.size).toBe(0);
+  });
+
+  test('locking it ends the session of a laptop that is not logged in', async () => {
+    const f = field({ slot1: '840' });
+    f.ds.heard(STRANGER, 840);
+    f.ds.heard(LAPTOP_840, 840);
+    await f.settle();
+    expect(f.ds.laptopOn('slot1')).toBe(STRANGER);
+    expect(f.blocks.has(`slot1|${LAPTOP_840}`)).toBe(true);
+
+    f.lock('840', LAPTOP_840);
+    await f.settle();
+    // The team's laptop, held off as the duplicate until now, takes over.
+    expect(f.ds.laptopOn('slot1')).toBe(LAPTOP_840);
+    expect(f.blocks.size).toBe(0);
+    expect([...f.dnat.keys()]).toEqual([`slot1|840|${LAPTOP_840}`]);
+  });
+
+  test('a laptop already talking to us drives as soon as it logs in', async () => {
+    const f = field({ slot1: '840' });
+    f.lock('840');
+    f.ds.heard(LAPTOP_840, 840);
+    await f.settle();
+    expect(f.ds.laptopOn('slot1')).toBeUndefined();
+    f.lock('840', LAPTOP_840);
+    await f.settle();
+    expect(f.ds.laptopOn('slot1')).toBe(LAPTOP_840);
+    expect(f.ds.isShutOut(LAPTOP_840)).toBe(false);
+  });
+
+  test('logging out ends its session, and unlocking gives it back', async () => {
+    const f = field({ slot1: '840' });
+    f.lock('840', LAPTOP_840);
+    f.ds.heard(LAPTOP_840, 840);
+    await f.settle();
+    f.lock('840');
+    await f.settle();
+    expect(f.ds.laptopOn('slot1')).toBeUndefined();
+    expect(f.dnat.size).toBe(0);
+    f.unlock('840');
+    await f.settle();
+    expect(f.ds.laptopOn('slot1')).toBe(LAPTOP_840);
+  });
+
+  test('a restart does not bring back a session it may not have', async () => {
+    const f = field({ slot1: '840' });
+    f.lock('840', LAPTOP_840);
+    f.dnat.set(`slot1|840|${STRANGER}`, 1);
+    f.ds.restore([{ station: 'slot1', team: 840, dsIp: STRANGER }], []);
+    await f.settle();
+    expect(f.ds.laptopOn('slot1')).toBeUndefined();
+    expect(f.dnat.size).toBe(0);
+  });
+
+  test('a laptop is shut out only when it reaches none of the robots it speaks for', () => {
+    const f = field({ slot1: '840', slot2: '751' });
+    f.lock('840', LAPTOP_840);
+    expect(f.ds.isShutOut(STRANGER)).toBe(false); // never heard, no team
+    expect(f.ds.isShutOut(STRANGER, 840)).toBe(true);
+    expect(f.ds.isShutOut(STRANGER, 751)).toBe(false);
+    expect(f.ds.isShutOut(STRANGER, 4159)).toBe(false); // no such robot here
+  });
+
+  test('one that went quiet is no longer listed', () => {
+    const f = field({ slot1: '840' });
+    f.lock('840', LAPTOP_840);
+    f.ds.heard(STRANGER, 840);
+    f.advance(DS_STALE_TIMEOUT_MS + 1);
+    f.ds.sweep();
+    expect(f.ds.shutOutByStation()).toEqual({});
   });
 });

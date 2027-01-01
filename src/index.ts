@@ -34,6 +34,7 @@ import {
   flushManagedNetworkState,
   teamsOnBridges,
 } from './networkManager.js';
+import { RobotAccess } from './robotAccess.js';
 import { TeamAuth } from './teamAuth.js';
 import { TeamLock } from './teamLock.js';
 import { createLockPortal, createTeamAuthHandler } from './teamAuthApi.js';
@@ -1054,24 +1055,55 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
   // As long as the router holds a quiet laptop's address for it: the lease.
   const leaseIdleMs = () => (setupConfigStore.get().settings.guestLeaseHours ?? 24) * 3600_000;
   const portalPort = Number(process.env.TEAM_PORTAL_PORT) || 8180;
-  const teamLock = vlanInterface
-    ? new TeamLock({
-        auth: teamAuth,
-        net: networkBackend,
-        teamsOnBridges,
-        bridgeName,
-        portalPort,
-        idleMs: leaseIdleMs,
-      })
-    : undefined;
-  if (teamLock) {
-    teamAuth.onChange(change => {
-      if (change.network) void teamLock.reconcile();
-    });
-    // The bridges only hold their teams once a commit is done (or, after a
-    // graceful reload, once recoverLostCommit has read them; see below).
-    radioManager.addCommitCompleteListener(() => void teamLock.activate());
-    teamLock.start();
+  // Or the field requires it of every team (/admin → Access → Team Logins).
+  const teamLoginRequired = () => setupConfigStore.get().settings.teamLoginRequired ?? false;
+  const robotAccess = new RobotAccess({
+    auth: teamAuth,
+    loginRequired: teamLoginRequired,
+    ownerOf: team => teamLinkStore.teamFor(team),
+  });
+  let loginWasRequired = teamLoginRequired();
+  setupConfigStore.addListener(() => {
+    if (teamLoginRequired() === loginWasRequired) return;
+    loginWasRequired = teamLoginRequired();
+    appInfo(
+      loginWasRequired
+        ? "Every robot is now reachable only by its team's logged-in laptops"
+        : 'Teams choose for themselves again whether their robots take a login',
+    );
+    robotAccess.refresh();
+  });
+  teamLinkStore.addListener(() => robotAccess.refresh());
+  // /admin lists the teams on the field that still need a password.
+  radioManager.addConfigChangeListener(() => robotAccess.refresh({ network: false }));
+  const teamLock = new TeamLock({
+    auth: teamAuth,
+    access: robotAccess,
+    net: networkBackend,
+    teamsOnStations: () => {
+      if (!vlanInterface) return {};
+      const onBridges = teamsOnBridges();
+      const teamOf = (s: StationName) => onBridges[s] ?? radioManager.getTeamForStation(s) ?? undefined;
+      return Object.fromEntries(StationNameList.map(s => [s, teamOf(s)]));
+    },
+    bridgeName,
+    portalPort,
+    idleMs: leaseIdleMs,
+  });
+  robotAccess.onChange(({ network }) => {
+    if (network) void teamLock.reconcile();
+  });
+  // A full start locks the stations' teams before their bridges come up. After
+  // a graceful reload the locks are in place, and the bridges may hold other
+  // teams: it waits for recoverLostCommit to read them, below, or a commit.
+  if (vlanInterface && !KeepNetwork) void teamLock.activate();
+  radioManager.addConfigChangeListener(() => void teamLock.reconcile());
+  radioManager.addNetworkReadyListener(() => void teamLock.activate());
+  teamLock.start();
+  let portalStarted = false;
+  const startLockPortal = () => {
+    if (portalStarted) return;
+    portalStarted = true;
     // Plain HTTP aimed at a locked team's robots lands here and is sent to
     // the login page, then back. LAN_URL is how laptops reach pFMS; without
     // it, the address and port they just reached this host at.
@@ -1079,20 +1111,24 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
       loginBase: req =>
         process.env.LAN_URL?.replace(/\/+$/, '') ||
         `http://${req.socket.localAddress?.replace(/^::ffff:/, '')}:${WebSocketPort}`,
+      ownerOf: team => robotAccess.ownerOf(team),
     });
     portal.on('error', err => appWarn(`Team login portal on port ${portalPort}: ${err.message}`));
     portal.listen(portalPort, () => console.log(`Team login portal listening on port ${portalPort}`));
-  }
+  };
+  if (vlanInterface) startLockPortal();
+  afterTrunkRebuild.push(startLockPortal);
   // Devices forgotten for a year go, once a day.
   setInterval(() => teamAuth.pruneDevices(), 24 * 3600_000).unref();
   const siteNetworksForTeams = new OnLinkChecker(undefined, undefined, ON_SITE_IPV6_PREFIX);
   const handleTeamAuthRequest = createTeamAuthHandler({
     auth: teamAuth,
+    access: robotAccess,
     clientIp: req => normalizeIp(getRealClientIp(req.socket.remoteAddress, req.headers, trustedProxyMatcher)),
     ipv4Of: ipv4OfNeighbor,
     isOnSite: ip => isOnSite(ip, siteNetworksForTeams),
-    networkSettled: () => teamLock?.reconcile() ?? Promise.resolve(),
-    lockAvailable: () => !!teamLock,
+    networkSettled: () => teamLock.reconcile(),
+    lockAvailable: () => !!vlanInterface,
     requests: teamRequests,
     alertRequest: request =>
       alertAccessRequest(
@@ -1241,9 +1277,10 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
     adminAuth,
     operatorAuth,
     teamAuth,
+    robotAccess,
     teamLinks: teamLinkStore,
     teamRequests,
-    teamLockInfo: () => ({ idleMs: leaseIdleMs(), available: !!teamLock }),
+    teamLockInfo: () => ({ idleMs: leaseIdleMs(), available: !!vlanInterface }),
     adminPush: { store: adminPushStore, vapidPublicKey: () => pushService.publicKey },
     externalAccessStore,
     // Station test port mode callbacks
@@ -1861,6 +1898,10 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
 
     const driveSessions = new DriveSessions({
       robotOn: station => radioManager.getStationConfig(station)?.ssid || null,
+      mayReach: (robot, dsIp) => {
+        const team = teamOfSsid(robot);
+        return team === null || robotAccess.mayReach(team, dsIp);
+      },
       async addDnat(rule) {
         if (!vlanInterface) return;
         await networkBackend().iptables({ action: '-A', ...dnatOptions(rule) });
@@ -1957,17 +1998,24 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
 
     laptopDriving = station => driveSessions.laptopOn(station);
 
-    /** Build and broadcast drive session state to all clients. Keyed by
-     *  station on the wire, computed fresh from where each robot is now. */
-    function broadcastDriveSessionState() {
+    /** Drive sessions as the pages get them: keyed by station, computed fresh
+     *  from where each robot is now. */
+    function driveSessionState(): DriveSessionState {
       const sessions = driveSessions.sessionsByStation();
       const blockedDs = driveSessions.blockedByStation();
+      const notLoggedInDs = driveSessions.shutOutByStation();
       // Resolve device names for every DS the UI is about to show — blocked
       // DSes especially, since "Multiple DSes Detected" should name the laptop.
       for (const session of Object.values(sessions)) hostnameResolver.track(session.dsIp);
-      for (const ips of Object.values(blockedDs)) ips.forEach(ip => hostnameResolver.track(ip));
-      broadcast({ type: 'driveSessionState', sessions, blockedDs } satisfies DriveSessionState);
+      for (const ips of [...Object.values(blockedDs), ...Object.values(notLoggedInDs)]) {
+        ips.forEach(ip => hostnameResolver.track(ip));
+      }
+      return { type: 'driveSessionState', sessions, blockedDs, notLoggedInDs };
     }
+    function broadcastDriveSessionState() {
+      broadcast(driveSessionState());
+    }
+    onFieldClient(ws => ws.send(JSON.stringify(driveSessionState())));
 
     let blockedDsControlTimer: NodeJS.Timeout | null = null;
 
@@ -1993,6 +2041,10 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
 
     // Robots arriving, leaving or moving: sessions follow the robot.
     radioManager.addConfigChangeListener(() => driveSessions.configChanged());
+    // A laptop logged in or out, or a robot was locked or unlocked.
+    robotAccess.onChange(({ network }) => {
+      if (network) driveSessions.accessChanged();
+    });
 
     // Wire up the drive action callback from WebSocket clients
     onDriveAction = (dsIp, station) => driveSessions.drive(dsIp, station);
@@ -2033,6 +2085,8 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
         const station = stationOfDs(teamNumber, address);
         if (!station) return undefined;
         if (driveSessions.isDuplicateOn(station, address)) return undefined;
+        // Nor does a laptop that isn't logged in to a robot that takes a login.
+        if (driveSessions.isShutOut(address, teamNumber)) return undefined;
         const state = matchEngine.getState();
         const joined = state.stationStates[station]?.joined ?? false;
         if (!joined && !tcpReplyAll && !tcpReplyOptIn.has(station)) {
@@ -2301,15 +2355,23 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
       });
 
       fms.on('message', msg => {
+        // A laptop that may not reach the robot knows nothing about it: what
+        // it reports would stand in for the robot's own. Its stops still count,
+        // as they do from any page.
+        const shutOut = driveSessions.isShutOut(
+          msg.address.replace(/^::ffff:/, ''),
+          'teamNumber' in msg.data ? msg.data.teamNumber : undefined,
+        );
+
         // Route telemetry to stations via WebSocket
-        telemetryManager.processFmsEvent(msg);
+        if (!shutOut) telemetryManager.processFmsEvent(msg);
 
         // Respect DS disable/e-stop from UDP heartbeats.
         // The team must always be able to disable their robot.
         if ('BatteryVoltage' in msg.data) {
           const udp = msg.data as import('./fmsServer.js').UdpMessage;
           const station = stationOfDs(udp.teamNumber, msg.address.replace(/^::ffff:/, ''));
-          if (station) {
+          if (station && (!shutOut || udp.status.EStop || udp.status.AStop)) {
             matchEngine.dsReportedStatus(
               station,
               udp.status.enabled,
@@ -2318,7 +2380,7 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
               udp.rawStatus,
               udp.status.robotComms,
             );
-            stationChecks.noteDsStatus(station, udp.status.robotComms, udp.BatteryVoltage);
+            if (!shutOut) stationChecks.noteDsStatus(station, udp.status.robotComms, udp.BatteryVoltage);
           }
         }
 
@@ -2513,8 +2575,8 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
       stopAllDHCP();
       if (!vlanInterface) process.exit(0);
       console.log('Cleaning up network rules...');
-      teamLock?.stop();
-      Promise.all([flushManagedNetworkState().then(() => teamLock?.removeAll()), cleanupAllPreferences()]).then(
+      teamLock.stop();
+      Promise.all([flushManagedNetworkState(), cleanupAllPreferences()]).then(
         () => process.exit(0),
         err => {
           console.error('Error during cleanup:', err);
@@ -2549,7 +2611,7 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
     radioManager
       .recoverLostCommit()
       .catch(err => appWarn(`Could not check the bridges: ${(err as Error).message}`))
-      .finally(() => void teamLock?.activate());
+      .finally(() => void teamLock.activate());
     // Rules written by an older pFMS: bring the bridges' NAT up to date.
     void migrateAllBridgeNat(s => radioManager.getTeamForStation(s));
     radioManager

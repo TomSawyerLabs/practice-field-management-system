@@ -13,13 +13,16 @@ import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import LockIcon from '@mui/icons-material/Lock';
-import { presentTeamToken, useTeamAuthRejected, useTeamAuthStatus } from '../hooks/useBackend';
+import { isStandInTeam } from '../../../src/types';
+import { presentTeamToken, useTeamAuthRejected, useTeamAuthStatus, useTeamLoginRequired } from '../hooks/useBackend';
 
 /** What GET /api/team-auth/<team> answers (src/teamAuthApi.ts). */
 export interface TeamLoginStatus {
   team: number;
   passwordSet: boolean;
   lock: boolean;
+  /** The field locks every team's network, and hands out first passwords. */
+  lockRequired: boolean;
   minLength: number;
   lockAvailable: boolean;
   loggedIn: boolean;
@@ -76,6 +79,7 @@ export function useTeamLogin(team: number) {
   const [status, setStatus] = useState<TeamLoginStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const publicStatus = useTeamAuthStatus()[team];
+  const loginRequired = useTeamLoginRequired();
 
   const apply = useCallback(
     (s: TeamLoginStatus) => {
@@ -101,8 +105,9 @@ export function useTeamLogin(team: number) {
   }, [team, apply]);
 
   // Again whenever anything about the team's login changes anywhere: a
-  // password set, a device signed out from /admin, the lock flipped.
-  const publicKey = publicStatus ? `${publicStatus.passwordSet}/${publicStatus.lock}/${publicStatus.devices}` : '';
+  // password set, a device signed out from /admin, the lock flipped, or the
+  // field starting to require logins.
+  const publicKey = `${loginRequired}/${publicStatus?.passwordSet}/${publicStatus?.lock}/${publicStatus?.devices}`;
   useEffect(() => {
     void refresh();
   }, [refresh, publicKey]);
@@ -309,6 +314,22 @@ function NewPasswordForm({
   );
 }
 
+/** Why nobody can log in as this team yet, at a field that requires it. */
+export function NoPasswordYet({ team }: { team: number }) {
+  return isStandInTeam(team) ? (
+    <>
+      {team} is a spare robot&apos;s number, and it isn&apos;t linked to a team. To reach it, link it to your team on{' '}
+      <a href={`/${team}`}>{team}&apos;s page</a>, with your team&apos;s password.
+    </>
+  ) : (
+    <>
+      At this field, only a team&apos;s own logged-in laptops can reach its robots. Team {team} has no password yet: get
+      one from a field admin, then log in on each laptop that uses the robot, the Driver Station included. Stop buttons
+      work either way.
+    </>
+  );
+}
+
 /**
  * Above the tabs on a team page whose team has a password, when this browser
  * isn't logged in: the settings won't work until it is. Stops still do.
@@ -317,6 +338,13 @@ export function TeamLoginBanner({ team }: { team: number }) {
   const login = useTeamLogin(team);
   const { status } = login;
   const [open, setOpen] = useState(false);
+  if (status?.lockRequired && !status.passwordSet) {
+    return (
+      <Alert severity="warning" icon={<LockIcon />} sx={{ mb: 2 }}>
+        <NoPasswordYet team={team} />
+      </Alert>
+    );
+  }
   if (!status?.passwordSet || status.loggedIn) return null;
   return (
     <Alert
@@ -331,8 +359,8 @@ export function TeamLoginBanner({ team }: { team: number }) {
         )
       }
     >
-      Team {team} has a password. Log in on this device to change the team&apos;s Wi-Fi and settings
-      {status.lock ? ', and to reach your robots' : ''}. Stop buttons work either way.
+      Team {team} has a password. Log in on this device to change its Wi-Fi and settings
+      {status.lock ? ', and to reach its robots' : ''}. Stop buttons work either way.
       <Collapse in={open}>
         <Box sx={{ mt: 1.5 }}>
           <TeamLoginForm team={team} autoFocus login={login} />
@@ -395,7 +423,13 @@ export function TeamPasswordCard({ team }: { team: number }) {
           <LockIcon fontSize="small" /> Team password
         </Typography>
 
-        {!status.passwordSet && (
+        {!status.passwordSet && status.lockRequired && (
+          <Typography variant="body2">
+            <NoPasswordYet team={team} />
+          </Typography>
+        )}
+
+        {!status.passwordSet && !status.lockRequired && (
           <>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
               Optional. With a password, only your team&apos;s logged-in devices can change your Wi-Fi and settings here
@@ -427,7 +461,15 @@ export function TeamPasswordCard({ team }: { team: number }) {
               {status.device ? ` (${status.device.name})` : ''}.
             </Typography>
 
-            {(status.lockAvailable || status.lock) && (
+            {status.lockRequired && (
+              <Typography variant="body2">
+                At this field, only your logged-in laptops can reach your robots. That includes the Driver Station
+                laptop: log in on it too, or it can&apos;t drive. If a logged-in laptop can&apos;t reach them, open this
+                page on it once: its Wi-Fi address may have changed.
+              </Typography>
+            )}
+
+            {!status.lockRequired && (status.lockAvailable || status.lock) && (
               <Box>
                 <FormControlLabel
                   control={
@@ -447,8 +489,8 @@ export function TeamPasswordCard({ team }: { team: number }) {
                   {status.lock
                     ? 'Other laptops are turned away. A laptop that opens a robot web page is sent here to log in first. '
                     : 'Off: anyone at the field can reach your robots, as usual. '}
-                  A Driver Station laptop must be logged in too, or it can&apos;t drive, matches included. A logged-in
-                  laptop on a new address gets back in by opening this page or any robot web page.
+                  A Driver Station laptop must be logged in too, or it can&apos;t drive, matches included. If a
+                  logged-in laptop can&apos;t reach them, open this page on it once: its Wi-Fi address may have changed.
                 </Typography>
               </Box>
             )}

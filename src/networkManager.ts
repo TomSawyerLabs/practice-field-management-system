@@ -7,6 +7,7 @@ import { appError, appInfo, appWarn } from './appLogger.js';
 import { skippedInDryRun } from './dryRun.js';
 import { createBackend, createDryRunBackend } from './node-ip/index.js';
 import type { NetworkBackend } from './node-ip/index.js';
+import { lockCommentPrefix } from './teamLock.js';
 
 let backend: NetworkBackend | undefined;
 
@@ -488,9 +489,12 @@ export async function cleanupOldVlanInterfaces(physicalInterface: string): Promi
  * Remove every iptables rule pFMS added (they all carry the comment prefix)
  * and empty the per-station route tables, which aren't comment-tagged. What
  * a full start does first, a trunk teardown, and a clean shutdown.
+ *
+ * Team locks stay (src/teamLock.ts): the bridges outlive pFMS, so without them
+ * a stop, a crash or a restart would let everyone at a locked robot.
  */
 export async function flushManagedNetworkState(): Promise<void> {
-  await net().flushRulesByComment(commentPrefix);
+  await net().flushRulesByComment(commentPrefix, lockCommentPrefix);
   for (const vlanId of Object.values(vlanMap)) {
     if (skippedInDryRun(`flush route table ${vlanId}`)) continue;
     try {

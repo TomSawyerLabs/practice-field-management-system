@@ -5,23 +5,27 @@ import { execFile, execFileSync } from 'node:child_process';
 const REPO = process.env.REPO ?? new URL('..', import.meta.url).pathname;
 const { createLinuxBackend } = await import(`${REPO}/src/node-ip/linux.ts`);
 const { TeamAuth } = await import(`${REPO}/src/teamAuth.ts`);
-const { TeamLock } = await import(`${REPO}/src/teamLock.ts`);
+const { RobotAccess } = await import(`${REPO}/src/robotAccess.ts`);
+const { TeamLock, lockCommentPrefix } = await import(`${REPO}/src/teamLock.ts`);
 const { createLockPortal } = await import(`${REPO}/src/teamAuthApi.ts`);
 
 const net = createLinuxBackend();
 const auth = new TeamAuth(`/tmp/team-auth-${Date.now()}.json`);
-const portal = createLockPortal({ loginBase: () => 'http://pfms.example' });
+let required = false;
+const access = new RobotAccess({ auth, loginRequired: () => required, ownerOf: (t: number) => t });
+const portal = createLockPortal({ loginBase: () => 'http://pfms.example', ownerOf: (t: number) => t });
 await new Promise<void>(r => portal.listen(8180, r));
 
 const lock = new TeamLock({
   auth,
+  access,
   net: () => net,
-  teamsOnBridges: () => ({ slot1: 1234 }),
+  teamsOnStations: () => ({ slot1: 1234 }),
   bridgeName: (s: string) => `br-${s}`,
   portalPort: 8180,
   idleMs: () => 12 * 3600_000,
 });
-auth.onChange(c => c.network && void lock.reconcile());
+access.onChange((c: { network: boolean }) => c.network && void lock.reconcile());
 await lock.activate();
 
 let failures = 0;
@@ -96,13 +100,35 @@ const left = execFileSync('iptables-save', { encoding: 'utf8' })
   .filter(l => /lock/.test(l));
 check('unlocked: no lock rules or chains left', String(left.length), /^0$/);
 
-auth.setLock(1234, true);
+// The field requires logins: locked whatever the team chose, and with no
+// password at all.
+required = true;
+access.refresh();
 await lock.reconcile();
-await lock.removeAll();
+check('logins required: a laptop that is logged in gets through', await tcp('lap2', 5800), /^200/);
+check('logins required: any other is refused', await tcp('lap', 5800), /^000|exit/);
+auth.reset(1234);
+await lock.reconcile();
+check('logins required, no password: nobody gets through', await tcp('lap2', 5800), /^000|exit/);
+check('logins required, no password: HTTP goes to the login page', await http('lap2', 'http://10.12.34.2/'), /^302/);
+required = false;
+access.refresh();
+await lock.reconcile();
+check('no longer required: everyone reaches the robot', await tcp('lap', 5800), /^200/);
 const after = execFileSync('iptables-save', { encoding: 'utf8' })
   .split('\n')
   .filter(l => /lock/.test(l));
-check('removeAll leaves nothing', String(after.length), /^0$/);
+check('no longer required: no lock rules or chains left', String(after.length), /^0$/);
+
+// What a stop, a crash's cleanup and a full start do. The host's own policy
+// lets the robots' traffic through, so only the lock is left to refuse it.
+required = true;
+access.refresh();
+await lock.reconcile();
+await net.flushRulesByComment('pfms-', lockCommentPrefix);
+const saved = execFileSync('iptables-save', { encoding: 'utf8' });
+check("pFMS's other rules are gone", String(/pfms-fwd-/.test(saved)), /^false$/);
+check('the lock still refuses a laptop that is not logged in', await tcp('lap', 5800), /^000|exit/);
 
 portal.close();
 console.log(failures ? `${failures} FAILED` : 'ALL PASSED');

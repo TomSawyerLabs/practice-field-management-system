@@ -154,13 +154,15 @@ determined:
 ## Team passwords
 
 A team may set a password on its page (**Network** tab → **Team password**).
-Most won't, and a team with none works exactly as before.
+Most won't, and a team with none works exactly as before. A field where teams
+might interfere with each other can
+[make every team log in](#making-every-team-log-in) instead.
 
 - **Settings take a login.** With a password, only devices logged in as that
   team (or an admin) can change its Wi-Fi, internet, ports, saved robots,
-  nudges and practice recording. A Wi-Fi request also needs the login of the
+  nudges, and practice recording. A Wi-Fi request also needs the login of the
   team already on that station, so one team can't push another's robot off.
-  Stops, joining, ready and the queue stay open to everyone, as does viewing
+  Stops, joining, ready, and the queue stay open to everyone, as does viewing
   the page.
 - **Logins last a year from the last visit.** A browser that logs in keeps an
   `HttpOnly` cookie; every visit starts the year again. Changing the password
@@ -171,10 +173,12 @@ Most won't, and a team with none works exactly as before.
   refused at once. Plain HTTP aimed at a robot, from a laptop that isn't let
   through, is sent to `/login?team=…`, and back to the page it wanted once it
   logs in. A laptop that logged in before goes straight through without
-  typing. HTTPS, SSH, a code deploy or the Driver Station can't be sent
+  typing. HTTPS, SSH, a code deploy, or the Driver Station can't be sent
   anywhere: a laptop on a new address opens the team page or any robot web
   page once. **A Driver Station laptop has to be logged in too**, or it can't
-  drive, matches included. See [network.md](network.md#team-network-lock).
+  drive, matches included. Another laptop set to the team's number gets nothing,
+  and doesn't keep the team's own from driving: the team page and `/csa` name
+  it. See [network.md](network.md#team-network-lock).
 - **Forgot password?** on the login form asks a field admin to let that
   device in, with an optional "who's asking". The request shows at the top of
   `/admin` → **Access** → **Team Logins**, with **Let in** and **Deny**. Let in
@@ -188,18 +192,46 @@ Most won't, and a team with none works exactly as before.
   station, or someone used their login in the last 3 hours), so admins don't
   hunt through every team that ever set a password.
 - **Admin reset**: `/admin` → **Access** → **Team Logins** → **Reset
-  password** forgets the password, every device and the lock. The team sets a
+  password** forgets the password, every device, and the lock. The team sets a
   new one from its page. **Unlock network** turns just the lock off.
 
 Typed passwords are limited like the operator code (5 tries a minute per
 address, 30 overall), are at least 8 characters, and are hashed with scrypt.
 Team logins only work on site.
 
-What it isn't: the lock goes by address, so a device that takes over a
-logged-in laptop's address (a recycled DHCP lease, or a forged one) gets
-through until the binding ends. It keeps honest mistakes and casual snooping
-out, not someone determined on the same Wi-Fi. On `http://pfms.example` the
-password crosses the network unencrypted.
+### Making every team log in
+
+For a field where teams might interfere with each other: `/admin` → **Access** →
+**Team Logins** → **Who can reach a robot** → **Only its team's laptops**. Off
+unless an admin chooses it, and it needs an admin passphrase and a field whose
+team VLANs pFMS manages.
+
+- **Every robot is locked**, as if its team had turned on the network lock. A
+  laptop that isn't logged in as the robot's team can't reach or drive it, and
+  loses it the moment the setting changes, even in a match.
+- **Settings take a login for every team.** A team with no password yet can't
+  change its own until an admin gives it one. Stops, joining, ready, and the
+  queue stay open to everyone.
+- **First passwords come from an admin**, so nobody can claim another team's
+  number by getting there first. **Give a team a password** makes one and shows
+  it once, to hand over in person; the team can change it once it's logged in.
+  The card lists the teams on the field that still need one. **New password**
+  takes the place of **Reset password** and **Unlock network** for now, and logs
+  out all the team's devices.
+- **A spare robot (99xx)** uses the login of the team it's
+  [linked to](match-system.md#spare-robots-on-99xx-team-numbers). Nobody reaches
+  one that isn't linked.
+
+To set up before an event: give each team its password first, then make every
+team log in.
+
+### What a login can't stop
+
+The lock goes by address, so a device that takes over a logged-in laptop's
+address (a recycled DHCP lease, or a forged one) gets through until the binding
+ends. It keeps honest mistakes and casual interference out, not someone
+determined on the same Wi-Fi. On `http://pfms.example` the password crosses the
+network unencrypted.
 
 ## From the internet
 

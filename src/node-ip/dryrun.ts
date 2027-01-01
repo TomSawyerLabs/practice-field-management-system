@@ -113,9 +113,10 @@ export function createDryRunBackend(inner?: NetworkBackend): NetworkBackend {
       return [];
     },
 
-    async flushRulesByComment(commentPrefix: string) {
+    async flushRulesByComment(commentPrefix: string, exceptPrefix?: string) {
       if (!commentPrefix) throw new Error('Refusing to flush iptables rules with empty comment prefix');
-      console.log(`[dry-run] Would flush all iptables rules with comment prefix "${commentPrefix}"`);
+      const except = exceptPrefix ? `, but not "${exceptPrefix}"` : '';
+      console.log(`[dry-run] Would flush all iptables rules with comment prefix "${commentPrefix}"${except}`);
     },
 
     async listRulesByComment(commentPrefix: string) {

@@ -25,17 +25,17 @@ the network model see [network.md](network.md).
      unless the VLAN ID is a team station's on the trunk. Teardown takes
      the address off but leaves that interface in place.
    - **Flush or preserve network rules** — on a fresh start, flush stale
-     iptables rules and per-station route tables from a previous run. On
-     a graceful reload, skip the flush to preserve existing rules (see
-     [Graceful Reload](#graceful-reload)).
+     iptables rules (not team locks) and per-station route tables from a
+     previous run. On a graceful reload, skip the flush to preserve existing
+     rules (see [Graceful Reload](#graceful-reload)).
    - **Enable IP forwarding**, the no-hairpin rule, and neighbour-table
      sizing.
 
    Changing the trunk in the setup wizard tears the old one down
    (`tearDownTrunk`: station VLANs and bridges, the field-control address,
-   every pFMS rule) and runs the same bring-up on the new NIC, then
-   restarts the packet capture and mDNS reflector and re-commits the
-   stations — no restart. It waits while a match is running.
+   every pFMS rule but the team locks) and runs the same bring-up on the new
+   NIC, then restarts the packet capture and mDNS reflector and re-commits
+   the stations — no restart. It waits while a match is running.
 
 2. **Connect to radio (background)** — poll `GET /status` on the radio
    URL (setup wizard, else `RADIO_URL`, else `10.0.100.2`). Does **not**
@@ -307,9 +307,9 @@ This means robots stay connected and laptops keep their routing
 preferences during service updates.
 
 Hard shutdown (`SIGTERM`/`SIGINT`) performs full cleanup: stops DHCP,
-flushes all iptables rules, per-station route tables, and ip rule
-preferences. A start without the flag file removes any per-laptop ip rules a
-crash left behind.
+flushes all iptables rules but the [team locks](network.md#team-network-lock),
+per-station route tables, and ip rule preferences. A start without the flag file
+removes any per-laptop ip rules a crash left behind.
 
 ## Clearing All Configurations
 
@@ -427,4 +427,6 @@ has ever had them (`teams.ts` says how they were checked). The robots' batteries
 and round trips are real, replayed from pFMS's own recordings and packet
 captures with the teams left out (`traces.ts`); their signal, noise, and
 bandwidth are made up. With `KEEP=1` the fields stay up afterwards, for
-trying things on: `docker exec -it pfms-demo-match bash`.
+trying things on: `docker exec -it pfms-demo-match bash`. `team-logins.ts`
+runs in one: it makes every team log in, and checks that a laptop set to another
+team's number gets nowhere.

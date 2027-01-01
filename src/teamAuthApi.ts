@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { isIPv4 } from 'node:net';
 import { readBody } from './httpApiUtils.js';
+import type { RobotAccess } from './robotAccess.js';
 import { REQUEST_TTL_MS, type TeamAccessRequest, type TeamAccessRequests } from './teamAccessRequests.js';
 import { MIN_TEAM_PASSWORD_LENGTH, TEAM_DEVICE_TTL_MS, type TeamAuth, type TeamDevice } from './teamAuth.js';
 import { isStandInTeam } from './types.js';
@@ -30,6 +31,8 @@ const ROUTE = /^\/api\/team-auth\/(\d{1,5})(?:\/(login|logout|password|lock|requ
 
 export interface TeamAuthApiDeps {
   auth: TeamAuth;
+  /** Whose robots are locked, and whether the field requires it of every team. */
+  access: RobotAccess;
   /** The client's real address (through a trusted proxy). */
   clientIp: (req: IncomingMessage) => string;
   /** IPv4 for an address seen over IPv6, if the neighbour table knows it. */
@@ -52,7 +55,11 @@ export interface TeamAuthApiDeps {
 export interface TeamAuthStatusResponse {
   team: number;
   passwordSet: boolean;
+  /** Only the team's logged-in laptops reach its robots. */
   lock: boolean;
+  /** The field locks every team's network, so this team can't choose, and its
+   *  first password comes from an admin. */
+  lockRequired: boolean;
   minLength: number;
   /** Whether the field can lock networks at all. */
   lockAvailable: boolean;
@@ -141,7 +148,7 @@ export function deviceNameOf(userAgent: string | undefined, given?: unknown): st
 }
 
 export function createTeamAuthHandler(deps: TeamAuthApiDeps) {
-  const { auth } = deps;
+  const { auth, access } = deps;
   const now = deps.now ?? Date.now;
   const lastAlert = new Map<number, number>();
 
@@ -155,7 +162,7 @@ export function createTeamAuthHandler(deps: TeamAuthApiDeps) {
     const v4 = await bindableAddress(ip);
     if (!v4) return;
     auth.bindAddress(team, device.id, v4);
-    if (auth.isLocked(team)) await deps.networkSettled();
+    if (access.isLocked(team)) await deps.networkSettled();
   }
 
   function status(
@@ -169,7 +176,8 @@ export function createTeamAuthHandler(deps: TeamAuthApiDeps) {
     return {
       team,
       passwordSet: s.passwordSet,
-      lock: s.lock,
+      lock: access.isLocked(team),
+      lockRequired: access.loginRequired(),
       minLength: MIN_TEAM_PASSWORD_LENGTH,
       lockAvailable: deps.lockAvailable?.() ?? false,
       loggedIn: !!device,
@@ -182,6 +190,13 @@ export function createTeamAuthHandler(deps: TeamAuthApiDeps) {
           ? { state: request.state, createdAt: request.createdAt, note: request.note }
           : undefined,
     };
+  }
+
+  /** Why nobody can log in as this team yet. */
+  function noPassword(team: number): string {
+    return access.loginRequired()
+      ? `Team ${team} has no password yet. Get one from a field admin.`
+      : `Team ${team} has no password`;
   }
 
   async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -248,7 +263,7 @@ export function createTeamAuthHandler(deps: TeamAuthApiDeps) {
               r.reason === 'busy'
                 ? `Too many tries. Wait ${Math.ceil((r.retryAfterMs ?? 60_000) / 1000)} s and try again.`
                 : r.reason === 'noPassword'
-                  ? `Team ${team} has no password`
+                  ? noPassword(team)
                   : 'Wrong password';
             return send(res, r.reason === 'busy' ? 429 : 401, { error, retryAfterMs: r.retryAfterMs });
           }
@@ -266,8 +281,13 @@ export function createTeamAuthHandler(deps: TeamAuthApiDeps) {
             return send(res, 400, { error: `Use at least ${MIN_TEAM_PASSWORD_LENGTH} characters` });
           }
           // First one: whoever is on the team's page, as with the field's
-          // own admin passphrase. After that, only the team.
-          if (auth.hasPassword(team) && !device) return send(res, 401, { error: 'Log in first' });
+          // own admin passphrase, unless the field requires logins: then
+          // anyone could claim another team's robots by getting there first,
+          // so it comes from an admin. After that, only the team.
+          if (!device) {
+            if (auth.hasPassword(team)) return send(res, 401, { error: 'Log in first' });
+            if (access.loginRequired()) return send(res, 403, { error: noPassword(team) });
+          }
           const r = await auth.setPassword(team, input.password, { keepDeviceId: device?.id, deviceName: name });
           if (!r) return send(res, 400, { error: 'Could not set that password' });
           if ('token' in r) {
@@ -296,7 +316,7 @@ export function createTeamAuthHandler(deps: TeamAuthApiDeps) {
         }
 
         case 'request': {
-          if (!auth.hasPassword(team)) return send(res, 400, { error: `Team ${team} has no password` });
+          if (!auth.hasPassword(team)) return send(res, 400, { error: noPassword(team) });
           if (device) return send(res, 400, { error: 'This device is already logged in' });
           const note = typeof input.note === 'string' ? input.note : undefined;
           const made = deps.requests.create(team, name, ip, note, requestSecret);
@@ -339,10 +359,15 @@ export function teamOfHost(host: string | undefined): number | undefined {
  * sends the browser back to where it was going once it is let through.
  * Never cached: the same URL works once the laptop is logged in.
  */
-export function createLockPortal(opts: { loginBase: (req: IncomingMessage) => string }): Server {
+export function createLockPortal(opts: {
+  loginBase: (req: IncomingMessage) => string;
+  /** The team that logs in for a robot: another number for a linked spare. */
+  ownerOf: (robotTeam: number) => number;
+}): Server {
   return createServer((req, res) => {
     const host = req.headers.host ?? '';
-    const team = teamOfHost(host);
+    const robotTeam = teamOfHost(host);
+    const team = robotTeam && opts.ownerOf(robotTeam);
     const back = host ? `http://${host}${req.url ?? '/'}` : '';
     const query = new URLSearchParams();
     if (team) query.set('team', String(team));

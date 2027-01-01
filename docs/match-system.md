@@ -1084,9 +1084,13 @@ again.
 5940's login right there. A 99xx number can never have a password of its
 own: it only ever borrows the team it joins. While linked, 9940's settings
 (Wi-Fi, internet, ports, recording, and so on) are 5940's too: they need
-5940's login, and 9940's page offers it. An admin can link anything. A
-team without a password can be linked from the spare's page by anyone, the
-same trust as the rest of the team page.
+5940's login, and 9940's page offers it. If 5940's robots are locked to its
+own laptops, 9940 is too. Moving a linked spare to another team takes the
+login of the team that has it now. An admin can link anything. A team without
+a password can be linked from the spare's page by anyone, the same trust as the
+rest of the team page. Where the field
+[makes every team log in](support.md#making-every-team-log-in), linking always
+takes the team's login, and nobody reaches a spare until it's linked.
 
 **Automatically.** When a 99xx robot is enabled with a Wi-Fi passphrase
 that only one real team's saved robots use, pFMS links it to that team for

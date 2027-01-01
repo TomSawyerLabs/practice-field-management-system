@@ -9,7 +9,8 @@ import { teamOfSsid } from './utils.js';
  *   nothing a team page sends may ever move out of this tier, except:
  * - `team`: a team's own settings. Open like `anyone`, until the team the
  *   message is about sets a password (src/teamAuth.ts); then it takes a device
- *   logged in as that team, or an admin login. Stops are never in this tier.
+ *   logged in as that team, or an admin login. A field that requires logins
+ *   (src/robotAccess.ts) asks it of every team. Stops are never in this tier.
  * - `staff`: any device that isn't a Driver Station, because a laptop driving
  *   a robot shouldn't also be running the field. Once the field has an operator
  *   code or paired devices, it must also be logged in as an operator. An admin
@@ -185,6 +186,7 @@ const MESSAGE_ACCESS: Record<string, MessageAccess> = {
 
   // ── Always a login, even before the field has a passphrase ──────────
   saveSlackConfig: 'adminOnly',
+  teamAuthIssue: 'adminOnly',
   adminPushSubscribe: 'adminOnly',
   adminPushUnsubscribe: 'adminOnly',
   operatorSetCode: 'adminOnly',

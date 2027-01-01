@@ -11,7 +11,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import LockIcon from '@mui/icons-material/Lock';
 import { safeReturnUrl } from '../../../src/teamReturnUrl';
-import { TeamLoginForm, useTeamLogin } from './TeamLogin';
+import { NoPasswordYet, TeamLoginForm, useTeamLogin } from './TeamLogin';
 import { TeamAvatar } from './TeamAvatar';
 
 /**
@@ -72,7 +72,7 @@ function LoginForTeam({ team, rawReturn }: { team: number; rawReturn: string | n
 
   // Logged in (just now, or by the cookie from an earlier visit), or nothing
   // to log in to: on to where the browser was going.
-  const done = !!status && (status.loggedIn || !status.passwordSet);
+  const done = !!status && (status.loggedIn || (!status.passwordSet && !status.lockRequired));
   // If the robot sends this laptop straight back here, the field couldn't let
   // it through (an address it can't see, say). Stop rather than loop.
   const [bounced] = useState(() => {
@@ -130,12 +130,26 @@ function LoginForTeam({ team, rawReturn }: { team: number; rawReturn: string | n
             </Alert>
           )}
 
-          {status && !done && (
+          {status && !done && !status.passwordSet && (
+            <>
+              <Alert severity="warning">
+                <NoPasswordYet team={team} />
+              </Alert>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+                Wrong team? <Link href="/">Find yours</Link>. The stop buttons are on{' '}
+                <Link href={teamPage}>Team {team}&apos;s page</Link>.
+              </Typography>
+            </>
+          )}
+
+          {status && !done && status.passwordSet && (
             <>
               <Typography variant="body2" sx={{ mb: 2 }}>
-                {status.lock
-                  ? `Team ${team} only lets its own laptops reach its robots. Log in with the team's password to get through. This laptop stays logged in for a year.`
-                  : `Log in with Team ${team}'s password. This device stays logged in for a year.`}
+                {status.lockRequired
+                  ? `At this field, only Team ${team}'s logged-in laptops can reach its robots. Log in with the team's password to get through. This laptop stays logged in for a year.`
+                  : status.lock
+                    ? `Team ${team} only lets its own laptops reach its robots. Log in with the team's password to get through. This laptop stays logged in for a year.`
+                    : `Log in with Team ${team}'s password. This device stays logged in for a year.`}
               </Typography>
               <TeamLoginForm team={team} autoFocus login={login} />
               <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>

@@ -182,6 +182,8 @@ import {
   type TeamAuthAdminState,
   isTeamAuthStatusMessage,
   isTeamAuthResult,
+  isTeamAuthIssued,
+  type TeamAuthIssued,
   isTeamAuthAdminState,
   isRadioReconfigureState,
   type RadioReconfigureState,
@@ -803,6 +805,7 @@ function handleChallengeLeaderboard(leaderboard: ChallengeLeaderboard) {
  *  src/teamAuthApi.ts), and the page fetches the token from it on load. */
 const teamTokens = new Map<number, string>();
 let currentTeamAuthStatus: Record<number, TeamAuthPublicStatus> = {};
+let currentTeamLoginRequired = false;
 let currentTeamAuthAdmin: TeamAuthAdminState | null = null;
 
 /** Hold (or drop) a team login on this page's socket. */
@@ -826,6 +829,18 @@ export function useTeamAuthStatus(): Record<number, TeamAuthPublicStatus> {
     return () => events.removeEventListener('teamAuthStatus', handler);
   }, []);
   return state;
+}
+
+/** Whether this field only lets a team's logged-in laptops reach its robots. */
+export function useTeamLoginRequired(): boolean {
+  const [required, setRequired] = useState(currentTeamLoginRequired);
+  useEffect(() => {
+    const update = () => setRequired(currentTeamLoginRequired);
+    update();
+    events.addEventListener('teamAuthStatus', update);
+    return () => events.removeEventListener('teamAuthStatus', update);
+  }, []);
+  return required;
 }
 
 /** Calls `onRejected` when the server turns down a token this page presented
@@ -862,6 +877,23 @@ export function sendTeamAuthAdminGet() {
 
 export function sendTeamAuthReset(team: number) {
   ws?.send(JSON.stringify({ type: 'teamAuthReset', team }));
+}
+
+/** Make a new password for a team. It comes back once: see useIssuedTeamPassword. */
+export function sendTeamAuthIssue(team: number) {
+  ws?.send(JSON.stringify({ type: 'teamAuthIssue', team }));
+}
+
+/** The password this page last made for a team, until dismissed. Held only by
+ *  the page that asked: the server keeps no copy to show again. */
+export function useIssuedTeamPassword(): [TeamAuthIssued | null, () => void] {
+  const [issued, setIssued] = useState<TeamAuthIssued | null>(null);
+  useEffect(() => {
+    const handler = (e: Event) => setIssued((e as CustomEvent<TeamAuthIssued>).detail);
+    events.addEventListener('teamAuthIssued', handler);
+    return () => events.removeEventListener('teamAuthIssued', handler);
+  }, []);
+  return [issued, () => setIssued(null)];
 }
 
 export function sendTeamAuthRevokeDevice(team: number, deviceId: string) {
@@ -1373,6 +1405,7 @@ function receiveMessage(detail: Message) {
 
   if (isTeamAuthStatusMessage(detail)) {
     currentTeamAuthStatus = detail.teams;
+    currentTeamLoginRequired = detail.loginRequired;
     events.dispatchEvent(new CustomEvent('teamAuthStatus', { detail: detail.teams }));
     return;
   }
@@ -1380,6 +1413,11 @@ function receiveMessage(detail: Message) {
   if (isTeamAuthResult(detail)) {
     if (!detail.loggedIn) teamTokens.delete(detail.team);
     events.dispatchEvent(new CustomEvent('teamAuthResult', { detail }));
+    return;
+  }
+
+  if (isTeamAuthIssued(detail)) {
+    events.dispatchEvent(new CustomEvent('teamAuthIssued', { detail }));
     return;
   }
 

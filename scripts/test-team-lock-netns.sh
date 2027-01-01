@@ -1,6 +1,6 @@
 #!/bin/sh
 # Real-kernel test of the team network lock (src/teamLock.ts), in network
-# namespaces. Needs root, iptables, curl, python3 and bun. Nothing here touches
+# namespaces. Needs root, iptables, curl, ping, python3 and bun. Nothing here touches
 # the host's own network or any field hardware: run it on a dev box or in WSL
 # (`wsl -u root sh scripts/test-team-lock-netns.sh`), never on the field server.
 #   lap  (192.168.3.10) ─┐

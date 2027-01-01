@@ -586,6 +586,7 @@ export function detectFieldIssues(input: FieldIssueInputs): FieldIssue[] {
     const dsConn = matchState?.connectedStations[station];
     const session = driveSession?.sessions?.[station];
     const blocked = driveSession?.blockedDs?.[station] ?? [];
+    const notLoggedIn = driveSession?.notLoggedInDs?.[station] ?? [];
     const tele = input.telemetry[station];
     const teleFresh = tele !== undefined && now - tele.timestamp <= TELEMETRY_FRESH_MS;
     const dsAttached = control?.dsAttached ?? (dsConn ? now - dsConn.lastSeen <= DS_STALE_MS : false);
@@ -795,7 +796,7 @@ export function detectFieldIssues(input: FieldIssueInputs): FieldIssue[] {
           actions: [{ kind: 'reenable', station }],
         });
       }
-    } else if (driveSession && radio?.isLinked && !session && !dsConn) {
+    } else if (driveSession && radio?.isLinked && !session && !dsConn && notLoggedIn.length === 0) {
       // Out of a match a DS still shows up as a drive session once it talks to
       // the field. Drive-session state arrives a few seconds after connecting;
       // until it does (null) we cannot tell absent from unknown, so stay quiet.
@@ -823,6 +824,28 @@ export function detectFieldIssues(input: FieldIssueInputs): FieldIssue[] {
             ? ` Only ${hostLabel(accepted, hostnames)} can control this station${session ? ` (times out in ${session.timeoutRemaining} s if it goes quiet)` : ''}.`
             : ''),
         fix: 'Two laptops open with the same team number: close one. If the accepted laptop belongs to the team that had this slot before, have them close their Driver Station; the slot frees when their session times out.',
+      });
+    }
+
+    if (notLoggedIn.length > 0) {
+      // Once the team's own laptop drives, this is only someone being kept out.
+      push({
+        id: `ds-not-logged-in-${station}`,
+        severity: session ? 'info' : 'warning',
+        station,
+        team,
+        title:
+          notLoggedIn.length > 1
+            ? `${notLoggedIn.length} Driver Stations for ${label} aren’t logged in`
+            : `A Driver Station for ${label} isn’t logged in`,
+        detail:
+          `Kept off the robot: ${notLoggedIn.map(ip => hostLabel(ip, hostnames)).join(', ')}.` +
+          ' Only the team’s logged-in laptops can reach it.',
+        fix:
+          (notLoggedIn.length > 1
+            ? 'On each laptop that’s the team’s, have them open their team page and log in.'
+            : 'If the laptop is the team’s, have them open their team page on it and log in.') +
+          ' If they have no password or forgot it, a field admin can help on /admin → Access → Team Logins.',
       });
     }
 

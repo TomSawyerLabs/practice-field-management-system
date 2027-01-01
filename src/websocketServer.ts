@@ -116,9 +116,11 @@ import {
   isOperatorPairRedeem,
   isOperatorPairStart,
   isOperatorRevokeDevice,
+  isStandInTeam,
   isTeamAuthPresent,
   isTeamAuthAdminGet,
   isTeamAuthDecide,
+  isTeamAuthIssue,
   isTeamAuthReset,
   isTeamAuthRevokeDevice,
   isTeamAuthSetLock,
@@ -127,6 +129,8 @@ import {
   type TeamAuthResult,
   type TeamAuthStatusMessage,
   type TeamAuthAdminState,
+  type TeamAuthIssued,
+  type SetupSettingsPatch,
   isOperatorSetCode,
   type OperatorAuthResult,
   type OperatorDevicesState,
@@ -203,6 +207,7 @@ import {
   teamsOfMessage,
   type MessageAccess,
 } from './wsAccess.js';
+import type { RobotAccess } from './robotAccess.js';
 import type { TeamAuth } from './teamAuth.js';
 import type { TeamAccessRequests } from './teamAccessRequests.js';
 import type { AdminPushStore } from './adminPushStore.js';
@@ -327,6 +332,8 @@ export interface SetupWebSocketOptions {
   operatorAuth?: OperatorAuth;
   /** Optional per-team passwords; see src/teamAuth.ts. */
   teamAuth?: TeamAuth;
+  /** Who may reach which robot, when teams log in; see src/robotAccess.ts. */
+  robotAccess?: RobotAccess;
   /** 99xx spare robots linked to their real team for the day. */
   teamLinks?: TeamLinkStore;
   /** Devices asking an admin to be let in, and teams here trying to log in. */
@@ -443,6 +450,7 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
     adminAuth,
     operatorAuth,
     teamAuth,
+    robotAccess,
     teamLinks,
     teamRequests,
     teamLockInfo,
@@ -777,6 +785,10 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
       yourIp: clientIp,
       preference: getPreference(clientIp),
       conflictingTeams: getConflictingTeams(s => radioManager.getTeamForStation(s)),
+      shutOut: StationNameList.filter(s => {
+        const team = radioManager.getTeamForStation(s);
+        return !!team && robotAccess?.mayReach(team, clientIp) === false;
+      }),
     };
   }
 
@@ -978,7 +990,8 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
   /** Why this connection may not send this, now, or null. */
   function lineRefusal(ws: WebSocket, data: unknown): string | null {
     const access = setup?.queue?.store.getState().settings.lineAccess ?? 'anyone';
-    const refused = refusal(ws, lineTier(access), data);
+    // A team with no password can still get in line, whatever its robot needs.
+    const refused = access === 'team' ? teamRefusal(ws, data, false) : refusal(ws, lineTier(access), data);
     return refused && access === 'staff' ? 'Field staff are running the line. Ask them to add your team.' : refused;
   }
 
@@ -988,21 +1001,37 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
     return !!deviceId && !!teamAuth?.listDevices(team).some(d => d.id === deviceId);
   }
 
+  /**
+   * Why this connection may not change these teams' settings, or null. A team
+   * with a password takes its login; with `everyTeam`, so does one without,
+   * which can't be had until an admin gives it one.
+   */
+  function teamRefusal(ws: WebSocket, data: unknown, everyTeam: boolean): string | null {
+    if (!teamAuth || adminConnections.has(ws)) return null;
+    // A 99xx spare linked to its team today is that team's robot: its
+    // settings take the team's login (spares never have their own).
+    const owner = (t: number) => teamLinks?.teamFor(t) ?? t;
+    const teams = new Set(teamsOfMessage(data, s => radioManager.getTeamForStation(s)).map(owner));
+    // Moving a spare that is another team's today takes that team's login too,
+    // or anyone could take its robot by linking it to their own.
+    if (isLinkTeam(data) && owner(data.robotTeam) !== data.robotTeam) teams.add(owner(data.robotTeam));
+    const strange = [...teams].filter(t => !loggedInAsTeam(ws, t));
+    const locked = strange.filter(t => teamAuth.hasPassword(t));
+    if (locked.length) return `Team ${locked.join(' and ')} has a password. Log in on the team's page first.`;
+    if (!everyTeam || !strange.length) return null;
+    const spare = strange.find(isStandInTeam);
+    return spare !== undefined
+      ? `${spare} is a spare robot's number. Link it to its team first.`
+      : `Every team has to log in at this field. Get Team ${strange.join(' and ')}'s password from a field admin first.`;
+  }
+
   /** Why this connection may not send a message of this tier, or null. */
   function refusal(ws: WebSocket, access: MessageAccess, data?: unknown): string | null {
     switch (access) {
       case 'anyone':
         return null;
-      case 'team': {
-        if (!teamAuth || adminConnections.has(ws)) return null;
-        // A 99xx spare linked to its team today is that team's robot: its
-        // settings take the team's login (spares never have their own).
-        const owner = (t: number) => teamLinks?.teamFor(t) ?? t;
-        const teams = [...new Set(teamsOfMessage(data, s => radioManager.getTeamForStation(s)).map(owner))];
-        const locked = teams.filter(t => teamAuth.hasPassword(t) && !loggedInAsTeam(ws, t));
-        if (!locked.length) return null;
-        return `Team ${locked.join(' and ')} has a password. Log in on the team's page first.`;
-      }
+      case 'team':
+        return teamRefusal(ws, data, robotAccess?.loginRequired() ?? false);
       case 'admin':
         return setupWritesAllowed(ws) ? null : 'Admin authentication required';
       case 'adminOnly':
@@ -1682,6 +1711,9 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
           const team = radioManager.getTeamForStation(data.station);
           if (team === null) {
             ws.send(JSON.stringify({ error: 'Station has no team assigned' }));
+          } else if (robotAccess && !robotAccess.mayReach(team, clientIp)) {
+            const why = `Only Team ${robotAccess.ownerOf(team)}'s logged-in laptops can drive this robot. Log in on this laptop first.`;
+            ws.send(JSON.stringify({ error: 'Could not drive', details: why }));
           } else {
             // Start driving: set forward path (ip rule) and reverse path (DNAT)
             setRoutePreference(clientIp, data.station, team)
@@ -2404,6 +2436,16 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
       } else if (isTeamAuthReset(data)) {
         if (teamAuth?.reset(data.team)) console.log(`Team ${data.team}'s password was reset by ${whoIs(clientIp)}`);
         teamRequests?.clearTeam(data.team);
+      } else if (isTeamAuthIssue(data)) {
+        void teamAuth?.issuePassword(data.team).then(password => {
+          if (password === null) {
+            ws.send(JSON.stringify({ error: `${data.team} is a spare robot's number, so it can't have a password` }));
+            return;
+          }
+          console.log(`Team ${data.team} was given a new password by ${whoIs(clientIp)}`);
+          teamRequests?.clearTeam(data.team);
+          ws.send(JSON.stringify({ type: 'teamAuthIssued', team: data.team, password } satisfies TeamAuthIssued));
+        });
       } else if (isTeamAuthDecide(data)) {
         const r = teamRequests?.decide(data.id, data.approve);
         if (r) {
@@ -2478,7 +2520,10 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
           void runAndBroadcastProbe();
         });
       } else if (isUpdateSetupSettings(data)) {
-        if (setup) {
+        const refused = loginRequirementRefusal(data.settings);
+        if (refused) {
+          ws.send(JSON.stringify({ error: refused }));
+        } else if (setup) {
           // A masked secret coming back means "keep the stored one".
           setup.configStore.updateSettings(
             restoreSetupSecrets(settingsPatchFromWire(data.settings), setup.configStore.get().settings),
@@ -2706,14 +2751,32 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
   });
 
   function teamAuthStatusMessage(): TeamAuthStatusMessage {
-    return { type: 'teamAuthStatus', teams: teamAuth?.allStatus() ?? {} };
+    const teams = teamAuth?.allStatus() ?? {};
+    for (const [team, s] of Object.entries(teams)) s.lock = robotAccess?.isLocked(Number(team)) ?? s.lock;
+    return { type: 'teamAuthStatus', teams, loginRequired: robotAccess?.loginRequired() ?? false };
+  }
+
+  /** Why the field can't start requiring team logins, or null. */
+  function loginRequirementRefusal(settings: SetupSettingsPatch): string | null {
+    if (!settings.teamLoginRequired || robotAccess?.loginRequired()) return null;
+    if (!adminAuth?.isConfigured()) return 'Set an admin passphrase first. Without one, anyone could undo this.';
+    if (!teamLockInfo?.().available) {
+      return "This field doesn't manage the team VLANs, so it can't keep laptops off robots.";
+    }
+    return null;
   }
 
   function sendTeamAuthAdmin(ws: WebSocket) {
     if (!teamAuth || ws.readyState !== WebSocket.OPEN) return;
     const info = teamLockInfo?.() ?? { idleMs: 0, available: false };
+    const robots = [...new Set(StationNameList.flatMap(s => radioManager.getTeamForStation(s) ?? []))];
+    const owners = new Set(robots.map(t => robotAccess?.ownerOf(t) ?? t));
     const state: TeamAuthAdminState = {
       type: 'teamAuthAdmin',
+      loginRequired: robotAccess?.loginRequired() ?? false,
+      passphraseSet: adminAuth?.isConfigured() ?? false,
+      needPassword: [...owners].filter(t => !isStandInTeam(t) && !teamAuth.hasPassword(t)),
+      unlinkedSpares: [...owners].filter(isStandInTeam),
       teams: Object.entries(teamAuth.allStatus())
         .map(([team, s]) => ({ team: Number(team), lock: s.lock, devices: teamAuth.listDevices(Number(team)) }))
         .sort((a, b) => a.team - b.team),
@@ -2751,8 +2814,9 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
     return [...new Set(teams)].filter(t => teamAuth.hasPassword(t));
   }
 
-  teamAuth?.onChange(() => {
+  robotAccess?.onChange(() => {
     broadcast(teamAuthStatusMessage());
+    broadcastRouteState();
     for (const ws of adminConnections) sendTeamAuthAdmin(ws);
   });
   teamRequests?.onChange(() => {

@@ -204,7 +204,9 @@ Arena `field/driver_station_connection.go`.
 ## Team network lock
 
 A team with a [password](support.md#team-passwords) can lock its network:
-only the current addresses of its logged-in devices reach its robots. Built
+only the current addresses of its logged-in devices reach its robots. A field
+can [require it of every team](support.md#making-every-team-log-in), and then a
+team with no password is locked to everyone. Built
 in `src/teamLock.ts`, one custom chain per locked team, rewritten whole with
 `iptables-restore --noflush` so nothing passing through ever sees it half
 written:
@@ -234,9 +236,21 @@ filter  INPUT -p tcp --dport <portal> -m conntrack --ctstate DNAT -j ACCEPT   (p
   from it (`/admin` → Access → Team Logins, default 24 h): as long as the
   router keeps that address for it. Another device logging in from the same
   address, a log out, or a reset ends it at once.
+- **Who may reach a robot has one answer** (`src/robotAccess.ts`), for the
+  firewall, the drive sessions, and the pages. A laptop that may not reach a robot
+  gets no drive session and no station from the field, isn't counted as a
+  duplicate, and what it reports about the robot is ignored, except a stop.
+- A 99xx spare [linked](match-system.md#spare-robots-on-99xx-team-numbers) to a
+  team is locked with it, and lets that team's laptops through. Where every team
+  has to log in, nobody reaches a spare that isn't linked.
 - Rules follow the stations: a commit, a team leaving, unlocking or a reset
-  rebuilds them. A graceful reload keeps them, and nothing is changed until
-  the bridges have been read back. A full stop removes them.
+  rebuilds them. A robot's lock goes on before its bridge comes up, so nobody
+  gets in first.
+- **Locks outlive pFMS.** The bridges stay up when it stops, so a reload, a
+  restart, a crash, or a full stop all leave the locks in place: laptops already
+  let through keep working, and nobody else gets in. To stop pFMS for good, first
+  set **Who can reach a robot** to **Anyone at the field** and unlock any team
+  that locked its own network (or reboot, which clears them).
 - Only IPv4 (the team network has no IPv6). A browser seen only over IPv6 is
   let through at its neighbour table's IPv4 address, if any.
 

@@ -628,6 +628,7 @@ function StationDialog({
   const dsConn = input.matchState?.connectedStations[station];
   const session = input.driveSession?.sessions?.[station];
   const blocked = input.driveSession?.blockedDs?.[station] ?? [];
+  const notLoggedIn = input.driveSession?.notLoggedInDs?.[station] ?? [];
   const tele = input.telemetry[station];
   const scan = input.subnetScan?.stations[station];
   const checks = input.teamChecks[station];
@@ -769,7 +770,20 @@ function StationDialog({
               ))}
             />
           )}
-          {!dsConn && !session && <Row k="Seen" v="no Driver Station has talked to this station" />}
+          {notLoggedIn.length > 0 && (
+            <Row
+              k="Not logged in"
+              v={notLoggedIn.map((ip, i) => (
+                <span key={ip}>
+                  {i > 0 && ', '}
+                  <HostDisplay ip={ip} />
+                </span>
+              ))}
+            />
+          )}
+          {!dsConn && !session && notLoggedIn.length === 0 && (
+            <Row k="Seen" v="no Driver Station has talked to this station" />
+          )}
         </Section>
 
         <Section title="Driver Station report (telemetry)">

@@ -128,6 +128,7 @@ class RadioManager {
   private updateListeners: StatusListener[] = [];
   private configChangeListeners: (() => void)[] = [];
   private commitCompleteListeners: (() => void)[] = [];
+  private networkReadyListeners: (() => void)[] = [];
   /** Active station configs. `connectedAt` is pFMS bookkeeping, not part of
    *  the radio's config — see buildRadioStationConfig, which strips it. */
   private activeConfig = {} as Record<
@@ -1195,9 +1196,10 @@ class RadioManager {
         // This is where a station's rule follows its team out: the bridges
         // now match activeConfig. Also after a failed pass, which still did
         // the stations it could.
-        configureNetwork(teamsConfig, this.radioManagementInterface, this.firmwareMode === 'PRACTICE').finally(() =>
-          this.syncInternetRules(),
-        ),
+        configureNetwork(teamsConfig, this.radioManagementInterface, this.firmwareMode === 'PRACTICE').finally(() => {
+          this.notify(this.networkReadyListeners, 'network ready');
+          return this.syncInternetRules();
+        }),
       );
     }
 
@@ -1554,24 +1556,30 @@ class RadioManager {
     return () => this.commitCompleteListeners.splice(this.commitCompleteListeners.indexOf(listener), 1);
   }
 
-  private notifyConfigChange() {
-    for (const listener of this.configChangeListeners) {
+  /** Register a listener called in every commit as soon as the stations'
+   *  bridges hold their teams: before the radio lets the robots on, and even
+   *  if the radio never takes the change. */
+  addNetworkReadyListener(listener: () => void): () => void {
+    this.networkReadyListeners.push(listener);
+    return () => this.networkReadyListeners.splice(this.networkReadyListeners.indexOf(listener), 1);
+  }
+
+  private notify(listeners: (() => void)[], what: string) {
+    for (const listener of listeners) {
       try {
         listener();
       } catch (err) {
-        console.error('Error in config change listener:', err);
+        console.error(`Error in ${what} listener:`, err);
       }
     }
   }
 
+  private notifyConfigChange() {
+    this.notify(this.configChangeListeners, 'config change');
+  }
+
   private notifyCommitComplete() {
-    for (const listener of this.commitCompleteListeners) {
-      try {
-        listener();
-      } catch (err) {
-        console.error('Error in commit complete listener:', err);
-      }
-    }
+    this.notify(this.commitCompleteListeners, 'commit complete');
   }
 
   getStationForTeam(teamNumber: number): StationName | undefined {

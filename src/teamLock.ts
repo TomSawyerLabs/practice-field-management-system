@@ -1,16 +1,18 @@
 import type { NetworkBackend } from './node-ip/index.js';
+import type { RobotAccess } from './robotAccess.js';
 import type { TeamAuth } from './teamAuth.js';
 import { StationNameList, type StationName } from './types.js';
 import { appInfo, appWarn } from './appLogger.js';
 
 const prefix = process.env.IPTABLES_COMMENT_PREFIX || 'pfms-';
 
-/** Chains and comments. Every name starts with the comment prefix, so the
- *  startup flush and `clear all` take the jumps with everything else. */
-export const lockChain = (team: number) => `${prefix}lock-${team}`;
-export const lockWebChain = (team: number) => `${prefix}lockweb-${team}`;
-const forwardJumpComment = (station: StationName) => `${prefix}lock-${station}`;
-const portalComment = `${prefix}lockportal`;
+/** Every chain and comment here starts with this, which the flush of pFMS's
+ *  other rules leaves alone (flushManagedNetworkState). */
+export const lockCommentPrefix = `${prefix}lock`;
+export const lockChain = (team: number) => `${lockCommentPrefix}-${team}`;
+export const lockWebChain = (team: number) => `${lockCommentPrefix}web-${team}`;
+const forwardJumpComment = (station: StationName) => `${lockCommentPrefix}-${station}`;
+const portalComment = `${lockCommentPrefix}portal`;
 
 /** A team's subnet, `10.TE.AM.0/24`. */
 export function teamSubnet(team: number): string {
@@ -51,9 +53,12 @@ export function lockWebRules(team: number, allowed: string[], portalPort: number
 
 export interface TeamLockOptions {
   auth: TeamAuth;
+  /** Which robots are locked, and who may reach them. */
+  access: RobotAccess;
   net: () => NetworkBackend;
-  /** The team on each station's bridge right now. */
-  teamsOnBridges: () => Partial<Record<StationName, number>>;
+  /** The team on each station's bridge, or about to be: locked before the
+   *  bridge comes up, nobody gets through first. */
+  teamsOnStations: () => Partial<Record<StationName, number>>;
   bridgeName: (station: StationName) => string;
   portalPort: number;
   /** How long a binding lasts with no traffic: the guest DHCP lease. */
@@ -61,9 +66,9 @@ export interface TeamLockOptions {
 }
 
 /**
- * Puts each locked team's firewall in place and keeps it matching TeamAuth:
- * which teams are locked, which stations they're on, and which addresses
- * their logged-in devices are at. Nothing here decides who may log in.
+ * Puts each locked team's firewall in place and keeps it matching RobotAccess:
+ * which robots are locked, which stations they're on, and which addresses
+ * their team's logged-in devices are at. Nothing here decides who may log in.
  *
  * Every change goes through reconcile(), one at a time, and builds the whole
  * picture from scratch, so a missed event can only delay a fix, never leave a
@@ -82,10 +87,10 @@ export class TeamLock {
   constructor(private readonly opts: TeamLockOptions) {}
 
   /**
-   * Start acting on the firewall. Until then reconcile() does nothing: at
-   * startup the bridges aren't known yet, and reading them as empty would
-   * tear down the locks a graceful reload kept. Call once the bridges are
-   * known (a commit finished, or a reload's recovery did).
+   * Start acting on the firewall. Until then reconcile() does nothing: after
+   * a graceful reload the bridges may hold other teams than the config says,
+   * and going by the config would tear down their locks. Call once it's known
+   * which teams are on the stations.
    */
   activate(): Promise<void> {
     this.active = true;
@@ -122,9 +127,9 @@ export class TeamLock {
   }
 
   async poll(): Promise<void> {
-    const { auth, net } = this.opts;
+    const { auth, access, net } = this.opts;
     try {
-      for (const team of auth.lockedTeams()) {
+      for (const team of this.lockedRobots().keys()) {
         const rows = await net().chainCounters('filter', lockChain(team));
         const before = this.lastCounts.get(team) ?? new Map<string, number>();
         const now = new Map<string, number>();
@@ -137,39 +142,36 @@ export class TeamLock {
           if (row.packets > (before.get(address) ?? 0)) seen.push(address);
         }
         this.lastCounts.set(team, now);
-        if (seen.length) auth.sawTraffic(team, seen);
+        if (seen.length) access.sawTraffic(team, seen);
       }
     } catch (err) {
       appWarn(`Team network lock: could not read traffic counters: ${(err as Error).message}`);
     }
     // Ending a binding is a change, which reconciles.
     auth.expireBindings(this.opts.idleMs());
+    // A spare's link to its team ends with the day, which nothing announces.
+    await this.reconcile();
   }
 
-  /** Remove every lock rule and chain: a full shutdown. */
-  async removeAll(): Promise<void> {
-    const net = this.opts.net();
-    await net.flushRulesByComment(`${prefix}lock`);
-    for (const table of ['filter', 'nat']) {
-      for (const chain of await net.listChains(table, `${prefix}lock`)) await net.deleteChain(table, chain);
+  /** The locked robots, and the stations each is on. */
+  private lockedRobots(): Map<number, StationName[]> {
+    const stationsOf = new Map<number, StationName[]>();
+    const on = this.opts.teamsOnStations();
+    for (const station of StationNameList) {
+      const team = on[station];
+      if (team && this.opts.access.isLocked(team)) stationsOf.set(team, [...(stationsOf.get(team) ?? []), station]);
     }
-    this.written.clear();
+    return stationsOf;
   }
 
   private async apply(): Promise<void> {
-    const { auth, teamsOnBridges, bridgeName, portalPort } = this.opts;
+    const { access, bridgeName, portalPort } = this.opts;
     const net = this.opts.net();
-
-    const stationsOf = new Map<number, StationName[]>();
-    const onBridges = teamsOnBridges();
-    for (const station of StationNameList) {
-      const team = onBridges[station];
-      if (team && auth.isLocked(team)) stationsOf.set(team, [...(stationsOf.get(team) ?? []), station]);
-    }
+    const stationsOf = this.lockedRobots();
 
     // 1. Chains first, so no jump ever points at one that is missing or stale.
     for (const [team] of stationsOf) {
-      const allowed = auth.allowedAddresses(team).sort();
+      const allowed = access.allowedAddresses(team).sort();
       await this.write('filter', lockChain(team), lockRules(team, allowed), team);
       await this.write('nat', lockWebChain(team), lockWebRules(team, allowed, portalPort));
     }
@@ -179,7 +181,7 @@ export class TeamLock {
     for (const [team, stations] of stationsOf) {
       for (const station of stations) wantForward.set(forwardJumpComment(station), { station, team });
     }
-    const existing = await net.listRulesByComment(`${prefix}lock`);
+    const existing = await net.listRulesByComment(lockCommentPrefix);
     for (const rule of existing) {
       const jump = rule.spec[rule.spec.indexOf('-j') + 1];
       const keep =
@@ -187,8 +189,8 @@ export class TeamLock {
           ? stationsOf.size > 0
           : rule.table === 'filter'
             ? wantForward.get(rule.comment) && jump === lockChain(wantForward.get(rule.comment)!.team)
-            : stationsOf.has(Number(rule.comment.slice(`${prefix}lockweb-`.length))) &&
-              jump === lockWebChain(Number(rule.comment.slice(`${prefix}lockweb-`.length)));
+            : stationsOf.has(Number(rule.comment.slice(lockWebChain(0).length - 1))) &&
+              jump === lockWebChain(Number(rule.comment.slice(lockWebChain(0).length - 1)));
       if (!keep) await net.deleteRule(rule);
     }
     for (const [comment, { station, team }] of wantForward) {

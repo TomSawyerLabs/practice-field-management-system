@@ -37,6 +37,7 @@ import {
   sendRoutePreference,
   useMyDriveStation,
   useRoutePreferenceState,
+  useTeamAuthStatus,
   usePortBridgeState,
   sendPortBridge,
   useRobotWifiScan,
@@ -397,6 +398,8 @@ export function ControlPage({ teamNumber, selectedSsid }: { teamNumber: number; 
   // also brings the robot's replies back to it. Only that is "Driving".
   const routeState = useRoutePreferenceState();
   const routePreference = routeState?.preference ?? null;
+  /** Its traffic would go there, but only the team's logged-in laptops get in. */
+  const routeShutOut = !!routePreference && !!routeState?.shutOut?.includes(routePreference);
   const drivenStation = useMyDriveStation();
   const isMultiRobot = activeStations.size >= 2;
 
@@ -517,6 +520,7 @@ export function ControlPage({ teamNumber, selectedSsid }: { teamNumber: number; 
         </Alert>
       ) : (
         routePreference &&
+        !routeShutOut &&
         activeStations.size > 0 && (
           <Alert
             severity={isMultiRobot ? 'info' : 'success'}
@@ -538,7 +542,7 @@ export function ControlPage({ teamNumber, selectedSsid }: { teamNumber: number; 
           its stop buttons (which also keeps the match pop-out window alive). */}
       {selectedStation && (
         <>
-          <StationAlerts station={selectedStation} />
+          <StationAlerts station={selectedStation} loginTeam={loginTeam} />
           <FreeplayControl station={selectedStation} />
           <MatchPanelForControl station={selectedStation} ssid={currentSsid} />
         </>
@@ -598,7 +602,7 @@ export function ControlPage({ teamNumber, selectedSsid }: { teamNumber: number; 
             selectedSsid={currentSsid}
             onSelectRobot={handleSelectRobot}
             drivenStation={drivenStation}
-            routedStation={routePreference}
+            routedStation={routeShutOut ? null : routePreference}
             isMultiRobot={isMultiRobot}
           />
           {activeStations.size === 0 && (
@@ -1634,10 +1638,16 @@ function useDebouncedMultipleDsWarning(station: StationName, holdMs = 10_000): D
 
 /**
  * Alerts for the selected robot that must show whatever tab is open: the
- * multiple-Driver-Station warning. (The team checks sit in the page header.)
+ * warnings about Driver Stations that can't drive it. (The team checks sit in
+ * the page header.)
  */
-function StationAlerts({ station }: { station: StationName }) {
+function StationAlerts({ station, loginTeam }: { station: StationName; loginTeam: number }) {
   const multipleDsWarning = useDebouncedMultipleDsWarning(station);
+  // With no password to log in with, the login banner says all there is to say.
+  const canLogIn = !!useTeamAuthStatus()[loginTeam]?.passwordSet;
+  const shutOut = useDriveSessionState()?.notLoggedInDs?.[station] ?? [];
+  const notLoggedIn = canLogIn ? shutOut : [];
+  const several = notLoggedIn.length > 1;
   const yourIp = useRoutePreferenceState()?.yourIp;
 
   return (
@@ -1674,6 +1684,26 @@ function StationAlerts({ station }: { station: StationName }) {
           <Typography variant="body2" sx={{ mt: 0.5, fontWeight: 400 }}>
             Close the extra Driver Station{multipleDsWarning.blockedIps.length > 1 ? 's' : ''}.
           </Typography>
+        </Alert>
+      )}
+      {notLoggedIn.length > 0 && (
+        <Alert severity="warning" sx={{ mb: 1 }}>
+          {several
+            ? "Driver Stations with your team number aren't logged in, so they can't drive this robot: "
+            : "A Driver Station with your team number isn't logged in, so it can't drive this robot: "}
+          {notLoggedIn.map((ip, i) => (
+            <span key={ip}>
+              {i > 0 && ', '}
+              <strong>
+                <HostDisplay ip={ip} />
+              </strong>
+              {ip === yourIp && ' (this laptop)'}
+            </span>
+          ))}
+          .{' '}
+          {several
+            ? "On each one that's yours, open this page and log in. The others can't reach your robot."
+            : "If it's yours, open this page on that laptop and log in. If it isn't, it can't reach your robot."}
         </Alert>
       )}
       <DropoutAlert station={station} />

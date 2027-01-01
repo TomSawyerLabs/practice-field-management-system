@@ -311,6 +311,10 @@ export interface SetupSettings {
    *  passed with no traffic from it, the longest the router holds the address
    *  for it. Absent = 24 (UniFi's default). */
   guestLeaseHours?: number;
+  /** Robots are reachable only by laptops logged in as their team, for every
+   *  team, and a team's first password comes from an admin (src/robotAccess.ts).
+   *  Absent = a team chooses for itself. */
+  teamLoginRequired?: boolean;
 }
 
 /** How the packaged binary handles new builds on its own.
@@ -921,6 +925,7 @@ const SETUP_SETTING_VALIDATORS: Record<keyof SetupSettings, (v: unknown) => bool
   // on /admin, rather than refusing a setting that a missing file broke.
   game: v => typeof v === 'string' && /^[a-z0-9][a-z0-9-]{0,47}$/.test(v),
   guestLeaseHours: v => typeof v === 'number' && v >= 0.5 && v <= 24 * 30,
+  teamLoginRequired: v => typeof v === 'boolean',
 };
 
 /** The games the field can run, for /admin. Sent on connect and whenever a
@@ -1570,6 +1575,9 @@ export interface DriveSessionState {
   >;
   /** Blocked (duplicate) DS IPs per station. */
   blockedDs: Partial<Record<StationName, string[]>>;
+  /** DS IPs per station that may not drive its robot: only its team's
+   *  logged-in laptops reach it, and these aren't. */
+  notLoggedInDs: Partial<Record<StationName, string[]>>;
 }
 
 export function isDriveSessionState(msg: unknown): msg is DriveSessionState {
@@ -2440,6 +2448,9 @@ export type RoutePreferenceState = {
    * Only teams with 2+ stations are included.
    */
   conflictingTeams: Record<string, StationName[]>;
+  /** Stations whose robots this device can't reach: only their teams'
+   *  logged-in laptops can, and it isn't one. */
+  shutOut: StationName[];
 };
 
 export function isRoutePreferenceState(msg: unknown): msg is RoutePreferenceState {
@@ -5925,6 +5936,8 @@ export interface TeamAuthPublicStatus {
 export interface TeamAuthStatusMessage {
   type: 'teamAuthStatus';
   teams: Record<number, TeamAuthPublicStatus>;
+  /** The field only lets a team's logged-in laptops reach its robots. */
+  loginRequired: boolean;
 }
 
 export function isTeamAuthStatusMessage(msg: unknown): msg is TeamAuthStatusMessage {
@@ -5959,6 +5972,16 @@ export function isTeamAuthResult(msg: unknown): msg is TeamAuthResult {
 /** /admin's view: every team with a password, and its devices. */
 export interface TeamAuthAdminState {
   type: 'teamAuthAdmin';
+  /** The `teamLoginRequired` setting. */
+  loginRequired: boolean;
+  /** Whether the field has an admin passphrase. Requiring logins means little
+   *  while anyone can undo it from this page. */
+  passphraseSet: boolean;
+  /** Teams on a station with no password: nobody reaches their robots while
+   *  logins are required. */
+  needPassword: number[];
+  /** Spare robots (99xx) on a station that aren't linked to a team: the same. */
+  unlinkedSpares: number[];
   teams: {
     team: number;
     lock: boolean;
@@ -6043,6 +6066,30 @@ export interface TeamAuthReset {
 export function isTeamAuthReset(msg: unknown): msg is TeamAuthReset {
   const m = msg as TeamAuthReset;
   return m?.type === 'teamAuthReset' && isTeamNumber(m.team);
+}
+
+/** /admin: make a new password for a team, to be told to it in person. Signs
+ *  every device of the team out. */
+export interface TeamAuthIssue {
+  type: 'teamAuthIssue';
+  team: number;
+}
+
+export function isTeamAuthIssue(msg: unknown): msg is TeamAuthIssue {
+  const m = msg as TeamAuthIssue;
+  return m?.type === 'teamAuthIssue' && isTeamNumber(m.team);
+}
+
+/** Server → the admin who asked, once: the password it made. */
+export interface TeamAuthIssued {
+  type: 'teamAuthIssued';
+  team: number;
+  password: string;
+}
+
+export function isTeamAuthIssued(msg: unknown): msg is TeamAuthIssued {
+  const m = msg as TeamAuthIssued;
+  return m?.type === 'teamAuthIssued' && typeof m.team === 'number' && typeof m.password === 'string';
 }
 
 /** /admin: sign one of a team's devices out. */

@@ -1029,3 +1029,18 @@ describe('what a reconfigure tells the teams', () => {
     expect(state).toEqual({ type: 'radioReconfigure', active: false, expectedMs: 40_000, changes: [] });
   });
 });
+
+describe('the network-ready listener', () => {
+  test('hears each commit once the bridges are up, though the radio refused the change', async () => {
+    // Its own tagged interface makes this one run the network step; the
+    // backend is the dry-run one, and nothing answers at this address.
+    const rm = new RadioManagerClass('http://127.0.0.1:1', 'pfms-test0');
+    rm.stopPolling();
+    const heard: string[] = [];
+    rm.addNetworkReadyListener(() => heard.push(rm.getStationConfig('slot1')?.ssid ?? 'empty'));
+    rm.addCommitCompleteListener(() => heard.push('commit complete'));
+    await rm.configure('slot1', robot).catch(() => {});
+    for (let i = 0; i < 200 && heard.length === 0; i++) await Bun.sleep(5);
+    expect(heard[0]).toBe('1234-Comp');
+  });
+});

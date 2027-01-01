@@ -104,6 +104,7 @@ describe('the access table', () => {
   /** The ones that really are `adminOnly`, to tell them from unclassified. */
   const ADMIN_ONLY = new Set([
     'saveSlackConfig',
+    'teamAuthIssue',
     'adminPushSubscribe',
     'adminPushUnsubscribe',
     'operatorSetCode',

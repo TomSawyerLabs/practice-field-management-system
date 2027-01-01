@@ -2,8 +2,10 @@ import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { flushManagedNetworkState, useNetworkBackend } from './networkManager.js';
 import { createDryRunBackend, type IptablesOptions, type NetworkBackend } from './node-ip/index.js';
 import type { ChainRuleCounter, IptablesRuleInfo } from './node-ip/types.js';
+import { RobotAccess } from './robotAccess.js';
 import { TeamAuth } from './teamAuth.js';
 import { TeamLock, lockRules, lockWebRules, teamSubnet } from './teamLock.js';
 import type { StationName } from './types.js';
@@ -47,8 +49,11 @@ function fakeKernel() {
       const at = jumps.findIndex(j => key(j) === rule.spec[4]);
       if (at !== -1) jumps.splice(at, 1);
     },
-    async flushRulesByComment(prefix) {
-      for (let i = jumps.length - 1; i >= 0; i--) if (jumps[i].comment?.startsWith(prefix)) jumps.splice(i, 1);
+    async flushRulesByComment(prefix, except) {
+      for (let i = jumps.length - 1; i >= 0; i--) {
+        const comment = jumps[i].comment ?? '';
+        if (comment.startsWith(prefix) && !(except && comment.startsWith(except))) jumps.splice(i, 1);
+      }
     },
     async replaceChain(table, chain, rules) {
       chains.set(`${table}/${chain}`, rules);
@@ -79,16 +84,23 @@ describe('TeamLock', () => {
   let now: number;
   let onBridges: Partial<Record<StationName, number>>;
   let lock: TeamLock;
+  let access: RobotAccess;
+  let loginRequired: boolean;
+  let links: Record<number, number>;
 
   beforeEach(() => {
     kernel = fakeKernel();
     now = 1_000_000;
     auth = new TeamAuth(join(dir, `${Math.random()}.json`), () => now);
+    loginRequired = false;
+    links = {};
+    access = new RobotAccess({ auth, loginRequired: () => loginRequired, ownerOf: t => links[t] ?? t });
     onBridges = { slot1: 1234, slot2: 5678 };
     lock = new TeamLock({
       auth,
+      access,
       net: () => kernel.backend,
-      teamsOnBridges: () => onBridges,
+      teamsOnStations: () => onBridges,
       bridgeName: s => `br-${s}`,
       portalPort: 8180,
       idleMs: () => 12 * 3600_000,
@@ -106,8 +118,9 @@ describe('TeamLock', () => {
   test('nothing happens before it is activated', async () => {
     const idle = new TeamLock({
       auth,
+      access,
       net: () => kernel.backend,
-      teamsOnBridges: () => ({}),
+      teamsOnStations: () => ({}),
       bridgeName: s => `br-${s}`,
       portalPort: 8180,
       idleMs: () => 1,
@@ -214,8 +227,9 @@ describe('TeamLock', () => {
     await kernel.backend.flushRulesByComment('pfms-');
     const fresh = new TeamLock({
       auth,
+      access,
       net: () => kernel.backend,
-      teamsOnBridges: () => onBridges,
+      teamsOnStations: () => onBridges,
       bridgeName: s => `br-${s}`,
       portalPort: 8180,
       idleMs: () => 12 * 3600_000,
@@ -251,11 +265,75 @@ describe('TeamLock', () => {
     expect(kernel.chains.get('filter/pfms-lock-1234')).toEqual(lockRules(1234, []));
   });
 
-  test('removeAll takes every rule and chain', async () => {
-    await lockedTeam();
+  test('a stop and a full start leave the lock in place throughout', async () => {
+    const device = await lockedTeam();
+    auth.bindAddress(1234, device.id, '192.168.3.10');
     await lock.reconcile();
-    await lock.removeAll();
+    const locked = kernel.summary();
+    await kernel.backend.iptables({ action: '-A', chain: 'FORWARD', jump: 'ACCEPT', comment: 'pfms-fwd-slot1' });
+
+    useNetworkBackend(kernel.backend);
+    try {
+      await flushManagedNetworkState(); // at the stop, and again at the start
+    } finally {
+      useNetworkBackend(createDryRunBackend());
+    }
+    expect(kernel.summary()).toEqual(locked);
+    expect(kernel.chains.get('filter/pfms-lock-1234')).toEqual(lockRules(1234, ['192.168.3.10']));
+  });
+
+  test('a field that requires logins locks every robot on it, password or not', async () => {
+    const device = await lockedTeam();
+    auth.setLock(1234, false);
+    auth.bindAddress(1234, device.id, '192.168.3.10');
+    loginRequired = true;
+    await lock.reconcile();
+    expect(kernel.chains.get('filter/pfms-lock-1234')).toEqual(lockRules(1234, ['192.168.3.10']));
+    expect(kernel.chains.get('filter/pfms-lock-5678')).toEqual(lockRules(5678, []));
+    expect(kernel.summary()).toContain('filter FORWARD br-slot2 -> pfms-lock-5678');
+
+    loginRequired = false;
+    await lock.reconcile();
     expect(kernel.jumps).toEqual([]);
     expect(kernel.chains.size).toBe(0);
+  });
+
+  test("a spare linked to a locked team is behind that team's login", async () => {
+    const device = await lockedTeam(1678);
+    auth.bindAddress(1678, device.id, '192.168.3.10');
+    onBridges = { slot1: 9978 };
+    await lock.reconcile();
+    expect(kernel.jumps).toEqual([]);
+
+    links = { 9978: 1678 };
+    await lock.reconcile();
+    // Its own subnet, the other team's laptops.
+    expect(kernel.chains.get('filter/pfms-lock-9978')).toEqual(lockRules(9978, ['192.168.3.10']));
+    expect(kernel.summary()).toContain('nat PREROUTING 10.99.78.0/24 -> pfms-lockweb-9978');
+  });
+
+  test('a link that ended overnight is noticed by the poll', async () => {
+    await lockedTeam(1678);
+    onBridges = { slot1: 9978 };
+    links = { 9978: 1678 };
+    await lock.reconcile();
+    expect(kernel.jumps.length).toBe(3);
+    links = {};
+    await lock.poll();
+    expect(kernel.jumps).toEqual([]);
+  });
+
+  test("traffic to a linked spare keeps its team's laptop let through", async () => {
+    const device = await lockedTeam(1678);
+    auth.bindAddress(1678, device.id, '192.168.3.10');
+    onBridges = { slot1: 9978 };
+    links = { 9978: 1678 };
+    await lock.reconcile();
+    kernel.counters.set('filter/pfms-lock-9978', [{ target: 'RETURN', packets: 5, source: '192.168.3.10' }]);
+    now += 11 * 3600_000;
+    await lock.poll();
+    now += 11 * 3600_000;
+    await lock.poll();
+    expect(auth.allowedAddresses(1678)).toEqual(['192.168.3.10']);
   });
 });

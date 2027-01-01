@@ -107,7 +107,7 @@ describe('TeamAuth', () => {
     expect(auth.reset(1234)).toBe(true);
     expect(auth.status(1234)).toEqual({ passwordSet: false, lock: false, devices: 0 });
     expect(auth.validate(1234, token)).toBeNull();
-    expect(auth.lockedTeams()).toEqual([]);
+    expect(auth.isLocked(1234)).toBe(false);
   });
 
   test('the lock needs a password', () => {
@@ -173,6 +173,36 @@ describe('TeamAuth', () => {
         { team: 1234, network: true },
         { team: 1234, network: true },
       ]);
+    });
+  });
+
+  describe('a password made by an admin', () => {
+    test('is random, easy to read out, and works', async () => {
+      const password = (await auth.issuePassword(1234))!;
+      expect(password).toMatch(/^[a-hjkmnp-z2-9]{5}-[a-hjkmnp-z2-9]{5}$/);
+      expect((await auth.login(1234, password, 'x', '10.0.0.2')).ok).toBe(true);
+      expect(await auth.issuePassword(1234)).not.toBe(password);
+    });
+
+    test("replaces the team's own and signs its devices out, keeping its lock", async () => {
+      const { token } = await setUp();
+      const a = await logIn(1234, '192.168.3.10');
+      auth.bindAddress(1234, a.device.id, '192.168.3.10');
+      auth.setLock(1234, true);
+      const changes: { team: number; network: boolean }[] = [];
+      auth.onChange(c => changes.push(c));
+
+      await auth.issuePassword(1234);
+      expect(auth.validate(1234, token)).toBeNull();
+      expect(auth.allowedAddresses(1234)).toEqual([]);
+      expect((await auth.login(1234, PASSWORD, 'x', '10.0.0.2')).ok).toBe(false);
+      expect(auth.isLocked(1234)).toBe(true);
+      expect(changes).toEqual([{ team: 1234, network: true }]);
+    });
+
+    test('is never made for a spare robot', async () => {
+      expect(await auth.issuePassword(9978)).toBeNull();
+      expect(auth.hasPassword(9978)).toBe(false);
     });
   });
 });

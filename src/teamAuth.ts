@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { LoginLimiter } from './loginLimiter.js';
@@ -77,7 +77,8 @@ export type TeamAuthChange = { team: number; network: boolean };
  * - the team's own settings gated behind a login (see TEAM_GATED in
  *   src/wsAccess.ts); stops are never gated;
  * - optionally, a network lock: only the addresses of its logged-in devices
- *   reach its robots (src/teamLock.ts).
+ *   reach its robots (src/teamLock.ts). The field can require that of every
+ *   team (src/robotAccess.ts).
  *
  * Admin resetting a team removes all of it: password, devices and lock.
  */
@@ -128,11 +129,7 @@ export class TeamAuth {
     return (this.teams.get(team)?.devices ?? []).map(visible);
   }
 
-  /** Teams whose lock is on. */
-  lockedTeams(): number[] {
-    return [...this.teams].filter(([, t]) => t.lock).map(([team]) => team);
-  }
-
+  /** Whether the team itself chose to lock its network. */
   isLocked(team: number): boolean {
     return !!this.teams.get(team)?.lock;
   }
@@ -149,6 +146,32 @@ export class TeamAuth {
     password: string,
     { keepDeviceId, deviceName }: { keepDeviceId?: string; deviceName?: string } = {},
   ): Promise<{ token: string; device: TeamDevice } | { kept: TeamDevice } | null> {
+    const stored = await this.storePassword(team, password, keepDeviceId);
+    if (!stored) return null;
+    if (stored.kept) {
+      this.changed(team, true);
+      return { kept: visible(stored.kept) };
+    }
+    return this.addDevice(team, deviceName ?? 'Browser');
+  }
+
+  /**
+   * Admin: make a password for a team, to be told to it in person. Replaces
+   * any it had, and signs every device out. Returned once; only its hash is
+   * kept. Null for a spare robot's number, which never has one.
+   */
+  async issuePassword(team: number): Promise<string | null> {
+    const password = readablePassword();
+    if (!(await this.storePassword(team, password))) return null;
+    this.changed(team, true);
+    return password;
+  }
+
+  private async storePassword(
+    team: number,
+    password: string,
+    keepDeviceId?: string,
+  ): Promise<{ kept?: StoredDevice } | null> {
     if (password.length < MIN_TEAM_PASSWORD_LENGTH) return null;
     // 99xx numbers are spare robots: they join a real team, never own a login.
     if (isStandInTeam(team)) return null;
@@ -164,11 +187,7 @@ export class TeamAuth {
       lock: existing?.lock ?? false,
       devices: kept ? [kept] : [],
     });
-    if (kept) {
-      this.changed(team, true);
-      return { kept: visible(kept) };
-    }
-    return this.addDevice(team, deviceName ?? 'Browser');
+    return { kept };
   }
 
   /**
@@ -368,6 +387,15 @@ export class TeamAuth {
       console.error(`Failed to save team logins to ${this.filePath}:`, (err as Error).message);
     }
   }
+}
+
+/** No look-alikes (0/o, 1/i/l): it is read off one screen and typed on another. */
+const READABLE = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+/** Ten random characters, as `xxxxx-xxxxx`: about 50 bits. */
+function readablePassword(): string {
+  const chars = Array.from({ length: 10 }, () => READABLE[randomInt(READABLE.length)]).join('');
+  return `${chars.slice(0, 5)}-${chars.slice(5)}`;
 }
 
 function hashToken(token: string): string {

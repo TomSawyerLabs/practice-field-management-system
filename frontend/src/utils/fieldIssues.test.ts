@@ -101,14 +101,20 @@ function inputs(over: Partial<FieldIssueInputs> = {}): FieldIssueInputs {
     wsConnected: true,
     latest: radio(),
     matchState: match(),
-    driveSession: { type: 'driveSessionState', sessions: {}, blockedDs: {} },
+    driveSession: { type: 'driveSessionState', sessions: {}, blockedDs: {}, notLoggedInDs: {} },
     pending: { type: 'pendingCommitState', pending: false },
     networkStats: {
       type: 'networkStats',
       stations: {},
       neighborTable: { entries: 100, limit: 8192, byInterface: {}, overflows: 0 },
     },
-    routeState: { type: 'routePreferenceState', yourIp: '10.0.0.9', preference: null, conflictingTeams: {} },
+    routeState: {
+      type: 'routePreferenceState',
+      yourIp: '10.0.0.9',
+      preference: null,
+      conflictingTeams: {},
+      shutOut: [],
+    },
     subnetScan: null,
     telemetry: {},
     lastLinked: {},
@@ -248,6 +254,7 @@ describe('detectFieldIssues', () => {
           type: 'driveSessionState',
           sessions: { slot4: { dsIp: '10.55.48.12', lastActivity: NOW - 1000, timeoutRemaining: 18 } },
           blockedDs: { slot4: ['10.55.165.238'] },
+          notLoggedInDs: {},
         },
       }),
     );
@@ -257,6 +264,28 @@ describe('detectFieldIssues', () => {
     expect(blocked.detail).toContain('10.55.48.12');
     expect(blocked.detail).toContain('18 s');
     expect(blocked.fix).toContain('team that had this slot before');
+  });
+
+  test('a Driver Station that is not logged in is named, and matters less once the team drives', () => {
+    const issue = (sessions: object, notLoggedIn = ['10.55.165.238']) =>
+      detectFieldIssues(
+        inputs({
+          latest: radio({ slot4: station({ ssid: '751' }) }),
+          matchState: match({ stationStates: { slot4: control({ teamNumber: 751 }) } }),
+          driveSession: {
+            type: 'driveSessionState',
+            sessions,
+            blockedDs: {},
+            notLoggedInDs: { slot4: notLoggedIn },
+          },
+        }),
+      ).find(i => i.id === 'ds-not-logged-in-slot4')!;
+    expect(issue({})).toMatchObject({ severity: 'warning' });
+    expect(issue({}).detail).toContain('10.55.165.238');
+    expect(issue({}).title).toStartWith('A Driver Station for');
+    expect(issue({}, ['10.55.165.238', '10.55.165.240']).title).toStartWith('2 Driver Stations for');
+    const driving = { slot4: { dsIp: '10.55.48.12', lastActivity: NOW - 1000, timeoutRemaining: 18 } };
+    expect(issue(driving)).toMatchObject({ severity: 'info' });
   });
 
   test('a disabled-by-DS robot mid-match offers Re-enable', () => {
@@ -377,6 +406,7 @@ describe('detectFieldIssues', () => {
           yourIp: '',
           preference: null,
           conflictingTeams: { '4159': ['slot3', 'slot4'] },
+          shutOut: [],
         },
       }),
     );
@@ -399,6 +429,7 @@ describe('detectFieldIssues', () => {
             type: 'driveSessionState',
             sessions: { slot1: { dsIp: '10.55.1.1', lastActivity: NOW, timeoutRemaining: 20 } },
             blockedDs: {},
+            notLoggedInDs: {},
           },
         }),
       ),

@@ -428,10 +428,11 @@ export function createLinuxBackend(): NetworkBackend {
       await execFile('bridge', ['link', 'set', 'dev', member, 'hairpin', enabled ? 'on' : 'off']);
     },
 
-    async flushRulesByComment(commentPrefix: string): Promise<void> {
+    async flushRulesByComment(commentPrefix: string, exceptPrefix?: string): Promise<void> {
       if (!commentPrefix) throw new Error('Refusing to flush iptables rules with empty comment prefix');
 
       for (const rule of await backend.listRulesByComment(commentPrefix)) {
+        if (exceptPrefix && rule.comment.startsWith(exceptPrefix)) continue;
         try {
           await backend.deleteRule(rule);
         } catch (err) {

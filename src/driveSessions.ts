@@ -36,6 +36,9 @@ export type BlockRule = { station: StationName; dsIp: string };
 export interface DriveSessionEffects {
   /** The robot on a station right now (its SSID in the radio's active config). */
   robotOn(station: StationName): RobotId | null;
+  /** Whether this laptop may reach this robot: no, when only its team's
+   *  logged-in laptops may (src/robotAccess.ts) and this isn't one. */
+  mayReach(robot: RobotId, dsIp: string): boolean;
   addDnat(rule: DnatRule): Promise<void>;
   /** Delete `copies` copies of the rule (more than one only when a restart
    *  found duplicates in the kernel). */
@@ -123,6 +126,8 @@ export class DriveSessions {
     // Switched to another team, it is no longer a duplicate on the old robot.
     if (team !== undefined) this.liftBlocks(dsIp, robot => teamOfSsid(robot) !== team);
 
+    // Before it can count as alive, or as the one holding the robot.
+    if (this.endShutOut()) this.touch();
     const driving = this.robotDrivenBy(dsIp);
     if (driving !== undefined) {
       if (team === undefined || teamOfSsid(driving) === team) {
@@ -180,19 +185,51 @@ export class DriveSessions {
     for (const robot of [...this.blocked.keys()]) {
       if (!this.stationOf(robot)) this.blocked.delete(robot);
     }
-    // A robot that just arrived may belong to a laptop that is already
-    // talking to us — don't make it wait for its next handshake.
+    this.claimWaiting();
+    this.touch();
+  }
+
+  /** Who may reach which robot changed: a laptop logged in or out, or a lock
+   *  went on or off. */
+  accessChanged(): void {
+    this.endShutOut();
+    this.claimWaiting();
+    this.touch();
+  }
+
+  /** A robot nobody drives may belong to a laptop that is already talking to
+   *  us — don't make it wait for its next handshake. */
+  private claimWaiting(): void {
     for (const station of StationNameList) {
       const robot = this.fx.robotOn(station);
       if (!robot || this.sessions.has(robot)) continue;
       const team = teamOfSsid(robot);
       if (team === null || this.robotsOfTeam(team).length !== 1) continue;
       const waiting = [...this.laptops]
-        .filter(([ip, l]) => l.team === team && !this.isStale(ip) && this.robotDrivenBy(ip) === undefined)
+        .filter(
+          ([ip, l]) =>
+            l.team === team && !this.isStale(ip) && this.robotDrivenBy(ip) === undefined && this.fx.mayReach(robot, ip),
+        )
         .sort(([, a], [, b]) => b.lastActivity - a.lastActivity);
       if (waiting.length > 0) this.claim(robot, waiting[0][0]);
     }
-    this.touch();
+  }
+
+  /** End the sessions, and forget the blocks, of laptops that may no longer
+   *  reach the robot: the firewall already turns them away, and a session
+   *  would only keep the team's own laptop off it. Returns whether any did. */
+  private endShutOut(): boolean {
+    let changed = false;
+    for (const [robot, ip] of [...this.sessions]) {
+      if (this.fx.mayReach(robot, ip)) continue;
+      this.endSession(robot, "not logged in as the robot's team", { quiet: true });
+      changed = true;
+    }
+    for (const [robot, ips] of this.blocked) {
+      for (const ip of [...ips]) if (!this.fx.mayReach(robot, ip)) changed = ips.delete(ip) || changed;
+    }
+    this.pruneEmptyBlocks();
+    return changed;
   }
 
   /** A laptop's TCP connection closed. Sessions survive it (the DS flaps
@@ -209,7 +246,7 @@ export class DriveSessions {
    *  quiet laptops, forget long-gone laptops, and re-sync the kernel. */
   sweep(): void {
     const now = this.fx.now();
-    let changed = false;
+    let changed = this.endShutOut();
     for (const [robot, ip] of [...this.sessions]) {
       if (this.isStale(ip)) {
         this.endSession(robot, `no activity for ${DS_STALE_TIMEOUT_MS / 1000}s`, { quiet: true });
@@ -249,6 +286,7 @@ export class DriveSessions {
       this.installedDnat.set(key, { rule, copies: (existing?.copies ?? 0) + 1 });
       const robot = this.fx.robotOn(rule.station);
       if (!robot || teamOfSsid(robot) !== rule.team || this.sessions.has(robot)) continue;
+      if (!this.fx.mayReach(robot, rule.dsIp)) continue;
       this.laptops.set(rule.dsIp, { team: rule.team, lastActivity: now });
       this.sessions.set(robot, rule.dsIp);
       this.fx.info(`Restored drive session: ${rule.dsIp} → ${robot} on ${rule.station}`);
@@ -283,6 +321,33 @@ export class DriveSessions {
   isDuplicateOn(station: StationName, dsIp: string): boolean {
     const holder = this.laptopOn(station);
     return holder !== undefined && holder !== dsIp && !this.isStale(holder);
+  }
+
+  /**
+   * Whether this laptop speaks for a team whose robots it may not reach. It
+   * gets no station from the FMS handshake, and what it reports about the
+   * robot isn't believed. `team` is the number in its message, when there is
+   * one; otherwise the last it gave.
+   */
+  isShutOut(dsIp: string, team = this.laptops.get(dsIp)?.team ?? undefined): boolean {
+    if (team === undefined) return false;
+    const robots = this.robotsOfTeam(team);
+    return robots.length > 0 && !robots.some(robot => this.fx.mayReach(robot, dsIp));
+  }
+
+  /** Laptops trying to drive the robot on each station that may not. */
+  shutOutByStation(): Partial<Record<StationName, string[]>> {
+    const out: Partial<Record<StationName, string[]>> = {};
+    for (const station of StationNameList) {
+      const robot = this.fx.robotOn(station);
+      const team = robot ? teamOfSsid(robot) : null;
+      if (!robot || team === null) continue;
+      const ips = [...this.laptops]
+        .filter(([ip, l]) => l.team === team && !this.isStale(ip) && !this.fx.mayReach(robot, ip))
+        .map(([ip]) => ip);
+      if (ips.length > 0) out[station] = ips;
+    }
+    return out;
   }
 
   /** The station of the robot this laptop drives, if it is of `team`. Used
@@ -437,8 +502,10 @@ export class DriveSessions {
   // ── Internals ──────────────────────────────────────────────────────
 
   /** Give `robot` to `dsIp`, unless another laptop is actively driving it —
-   *  then `dsIp` is the duplicate and is held off the robot's VLAN. */
+   *  then `dsIp` is the duplicate and is held off the robot's VLAN. One that
+   *  may not reach the robot at all gets nothing, and isn't a duplicate. */
   private claim(robot: RobotId, dsIp: string): boolean {
+    if (!this.fx.mayReach(robot, dsIp)) return false;
     const holder = this.sessions.get(robot);
     if (holder === dsIp) return true;
     if (holder !== undefined && !this.isStale(holder)) {

@@ -5,7 +5,13 @@ import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { isLinkableTeam, isStandInTeam } from '../../../src/types';
-import { sendLinkTeam, sendUnlinkTeam, useTeamAuthStatus, useTeamLinks } from '../hooks/useBackend';
+import {
+  sendLinkTeam,
+  sendUnlinkTeam,
+  useTeamAuthStatus,
+  useTeamLinks,
+  useTeamLoginRequired,
+} from '../hooks/useBackend';
 import { TeamLoginForm, useTeamLogin } from './TeamLogin';
 
 /**
@@ -71,6 +77,7 @@ function LinkForm({ robotTeam }: { robotTeam: number }) {
   const [teamText, setTeamText] = useState('');
   const [hidden, setHidden] = useState(false);
   const auth = useTeamAuthStatus();
+  const loginRequired = useTeamLoginRequired();
   const team = Number(teamText);
   const valid = /^\d+$/.test(teamText) && isLinkableTeam(team);
 
@@ -103,6 +110,10 @@ function LinkForm({ robotTeam }: { robotTeam: number }) {
       {valid && auth[team]?.passwordSet ? (
         // Keyed by team, so a different number starts its own login.
         <LinkWithLogin key={team} robotTeam={robotTeam} team={team} />
+      ) : valid && loginRequired ? (
+        <Typography variant="body2" sx={{ mt: 1 }}>
+          Team {team} has no password yet. Get one from a field admin, then log in here to link this robot.
+        </Typography>
       ) : (
         <Button variant="contained" disabled={!valid} onClick={() => sendLinkTeam(robotTeam, team)}>
           Link

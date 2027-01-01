@@ -54,8 +54,9 @@ export interface NetworkBackend {
   /** Run an iptables rule operation. Uses -C (check) for idempotent -A (append). */
   iptables(opts: IptablesOptions): Promise<void>;
 
-  /** Delete all iptables rules whose comment contains the given prefix. */
-  flushRulesByComment(commentPrefix: string): Promise<void>;
+  /** Delete all iptables rules whose comment starts with the given prefix,
+   *  but not those starting with `exceptPrefix`. */
+  flushRulesByComment(commentPrefix: string, exceptPrefix?: string): Promise<void>;
 
   /** List the iptables rules whose comment starts with the given prefix. */
   listRulesByComment(commentPrefix: string): Promise<IptablesRuleInfo[]>;
