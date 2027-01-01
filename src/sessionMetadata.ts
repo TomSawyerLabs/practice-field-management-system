@@ -8,7 +8,8 @@
  *
  *   metadata.json   everything, machine-readable (RecordingMetadata)
  *   scores.csv      one row per ball the sensors reported
- *   telemetry.csv   one row per telemetry sample (battery, RTT, DS status …)
+ *   telemetry.csv   one row per telemetry sample (battery, RTT, DS status …),
+ *                   and one per radio status (signal, noise, bandwidth …)
  *
  * Score events are kept by reference: the scoring engine re-judges an event
  * when the match timeline learns something new, and the sidecar is written
@@ -16,13 +17,15 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type {
-  ProcessedScoreEvent,
-  RecordingActivity,
-  RecordingMetadata,
-  StationName,
-  TelemetrySample,
-  TelemetryUpdate,
+import {
+  StationNameList,
+  type ProcessedScoreEvent,
+  type RecordingActivity,
+  type RecordingMetadata,
+  type StationName,
+  type StatusEntry,
+  type TelemetrySample,
+  type TelemetryUpdate,
 } from './types.js';
 
 const DEFAULT_WINDOW_MS = 30 * 60 * 1000;
@@ -54,9 +57,7 @@ export class SessionMetadataCollector {
   }
 
   onTelemetry(update: TelemetryUpdate): void {
-    const sample: TelemetrySample = { t: update.timestamp, station: update.station };
-    const team = this.getTeamForStation(update.station);
-    if (team !== undefined) sample.teamNumber = team;
+    const sample = this.sampleFor(update.station, update.timestamp);
     if (update.batteryVoltage !== undefined) sample.batteryVoltage = update.batteryVoltage;
     if (update.batteryVoltageMin !== undefined) sample.batteryVoltageMin = update.batteryVoltageMin;
     if (update.rttMs !== undefined) sample.rttMs = update.rttMs;
@@ -64,6 +65,8 @@ export class SessionMetadataCollector {
     if (update.canUtil !== undefined) sample.canUtil = update.canUtil;
     if (update.dsCpuPercent !== undefined) sample.dsCpuPercent = update.dsCpuPercent;
     if (update.brownout !== undefined) sample.brownout = update.brownout;
+    if (update.robotLinkRttMs !== undefined) sample.robotLinkRttMs = update.robotLinkRttMs;
+    if (update.robotLinkLossPct !== undefined) sample.robotLinkLossPct = update.robotLinkLossPct;
     if (update.dsStatus) {
       sample.enabled = update.dsStatus.enabled;
       sample.mode = update.dsStatus.mode;
@@ -72,6 +75,24 @@ export class SessionMetadataCollector {
       sample.robotComms = update.dsStatus.robotComms;
     }
     this.telemetry.push(sample);
+    this.maybePrune();
+  }
+
+  /** What the field radio says of each station that has a robot configured. */
+  onRadioStatus({ timestamp, radioUpdate }: StatusEntry): void {
+    if (!radioUpdate) return;
+    for (const station of StationNameList) {
+      const s = radioUpdate.stationStatuses[station];
+      if (!s?.ssid) continue;
+      const sample = this.sampleFor(station, timestamp);
+      sample.wifi = s.isLinked ? s.connectionQuality || 'linked' : 'unlinked';
+      if (s.isLinked) {
+        sample.signalDbm = s.signalDbm;
+        sample.noiseDbm = s.noiseDbm;
+        sample.bandwidthMbps = s.bandwidthUsedMbps;
+      }
+      this.telemetry.push(sample);
+    }
     this.maybePrune();
   }
 
@@ -102,6 +123,11 @@ export class SessionMetadataCollector {
       console.error(`Recording metadata: cannot write sidecars in ${dir}: ${(err as Error).message}`);
       return false;
     }
+  }
+
+  private sampleFor(station: StationName, t: number): TelemetrySample {
+    const team = this.getTeamForStation(station);
+    return { t, station, ...(team !== undefined && { teamNumber: team }) };
   }
 
   private maybePrune(): void {
@@ -205,6 +231,12 @@ export function telemetryCsv(meta: RecordingMetadata): string {
       'estop',
       'astop',
       'robot_comms',
+      'link_rtt_ms',
+      'link_loss_pct',
+      'wifi',
+      'signal_dbm',
+      'noise_dbm',
+      'bandwidth_mbps',
     ],
     meta.telemetry.map(s => [
       ...timeCols(s.t, meta.startedAt),
@@ -222,6 +254,12 @@ export function telemetryCsv(meta: RecordingMetadata): string {
       s.eStop,
       s.aStop,
       s.robotComms,
+      s.robotLinkRttMs,
+      s.robotLinkLossPct,
+      s.wifi,
+      s.signalDbm,
+      s.noiseDbm,
+      s.bandwidthMbps,
     ]),
   );
 }

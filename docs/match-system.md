@@ -1014,8 +1014,11 @@ Every recording — match or practice run — gets three sidecars written by
   window, exactly as the scoring engine judged it (element, alliance, when
   the ball scored, phase/sub-period, whether it counted and why not), plus
   every robot's telemetry samples (battery voltage and the sag floor between
-  broadcasts, RTT, lost packets, CAN utilisation, DS CPU, brownout, and the
-  DS status: enabled, mode, E-Stop/A-Stop, robot comms).
+  broadcasts, RTT, lost packets, CAN utilisation, DS CPU, brownout, the DS
+  status: enabled, mode, E-Stop/A-Stop, robot comms, and the field's own round
+  trip and packet loss to the robot). The field radio's status is in samples of
+  its own, one whenever it changes (about every 5 s): Wi-Fi quality, signal,
+  noise, and bandwidth.
 - `scores.csv` and `telemetry.csv` — the same, one row per event/sample,
   with a `video_s` column (seconds into the recording) so a row can be found
   in the clip.

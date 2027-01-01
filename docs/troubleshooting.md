@@ -21,9 +21,12 @@ Better sources:
 - **`recordings/<id>/telemetry.csv`.** Every match and practice recording has
   about 4 rows/s per robot, built from the robot's UDP 1150 replies
   (`src/robotPacketCapture.ts`). A gap of more than ~0.75 s between a robot's
-  rows means the host saw no replies from it for that long. `battery_v`,
+  rows with a `battery_v` means the host saw no replies from it for that long.
+  The rows with a `wifi` instead are the field radio's, about every 5 s:
+  `signal_dbm`, `noise_dbm` and `bandwidth_mbps`. `battery_v`,
   `battery_min_v`, `brownout`, `enabled`, `estop` and `robot_comms` are the
-  robot's own status; `rtt_ms` and `lost_packets` are usually empty. This is
+  robot's own status; `rtt_ms` and `lost_packets` are usually empty, but
+  `link_rtt_ms` and `link_loss_pct`, which pFMS times itself, aren't. This is
   the after-the-fact record of sub-second drops: for a "brief drop" report,
   list the gaps and brownout rows across the team's runs that day, then
   compare with the Wi-Fi controller's client history for the wireless leg.

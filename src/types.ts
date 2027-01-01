@@ -4771,6 +4771,15 @@ export interface TelemetrySample {
   eStop?: boolean;
   aStop?: boolean;
   robotComms?: boolean;
+  robotLinkRttMs?: number;
+  robotLinkLossPct?: number;
+  /** The rest is the field radio's word on the robot, in samples of its own
+   *  whenever its status changes (about every 5 s). The numbers are only there
+   *  while the robot is linked. */
+  wifi?: 'unlinked' | 'linked' | ConnectionQuality;
+  signalDbm?: number;
+  noiseDbm?: number;
+  bandwidthMbps?: number;
 }
 
 /** `metadata.json` written next to every recording (match or practice run):

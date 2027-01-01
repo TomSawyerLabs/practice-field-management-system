@@ -918,6 +918,7 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
   const sessionMetadata = new SessionMetadataCollector({ getTeamForStation: teamForStation });
   matchRecorder.setMetadataCollector(sessionMetadata);
   scoringEngine.addEventListener(e => sessionMetadata.onScoreEvent(e));
+  radioManager.addStatusListener(entry => sessionMetadata.onRadioStatus(entry));
 
   // "Record while enabled": practice runs outside matches, filed per team
   // with a per-day share link, and the link posted to the team's mentors.

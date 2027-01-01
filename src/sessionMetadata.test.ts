@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import { activityFor, summarizeMetadata } from './sessionMetadata.js';
-import type { ProcessedScoreEvent, RecordingMetadata, TelemetrySample } from './types.js';
+import { SessionMetadataCollector, activityFor, summarizeMetadata, telemetryCsv } from './sessionMetadata.js';
+import type {
+  ProcessedScoreEvent,
+  RadioUpdate,
+  RecordingMetadata,
+  StationDetails,
+  StatusEntry,
+  TelemetrySample,
+} from './types.js';
 
 const T0 = 1_760_000_000_000;
 
@@ -125,5 +132,80 @@ describe('activityFor', () => {
     const a = activityFor(meta([], [], 0));
     expect(a.red.length).toBe(1);
     expect(a.enabled).toEqual([]);
+  });
+});
+
+describe('what a recording keeps of each robot', () => {
+  const collect = () => new SessionMetadataCollector({ getTeamForStation: s => (s === 'slot1' ? 5940 : undefined) });
+  const status = (slot1: Partial<StationDetails>): StatusEntry => ({
+    timestamp: T0 + 1000,
+    radioUpdate: {
+      stationStatuses: { slot1, slot2: null, slot3: null, slot4: null, slot5: null, slot6: null },
+    } as unknown as RadioUpdate,
+  });
+  const linked: Partial<StationDetails> = {
+    ssid: '5940',
+    isLinked: true,
+    connectionQuality: 'excellent',
+    signalDbm: -48,
+    noiseDbm: -95,
+    bandwidthUsedMbps: 2.3,
+  };
+
+  test("the radio's signal, noise and bandwidth, and only for stations with a robot", () => {
+    const c = collect();
+    c.onRadioStatus(status(linked));
+    expect(c.slice(T0, T0 + 2000).telemetry).toEqual([
+      {
+        t: T0 + 1000,
+        station: 'slot1',
+        teamNumber: 5940,
+        wifi: 'excellent',
+        signalDbm: -48,
+        noiseDbm: -95,
+        bandwidthMbps: 2.3,
+      },
+    ]);
+  });
+
+  test('a robot off the Wi-Fi is on record as that, without the zeros the radio sends', () => {
+    const c = collect();
+    c.onRadioStatus(
+      status({ ssid: '5940', isLinked: false, connectionQuality: '', signalDbm: 0, noiseDbm: 0, bandwidthUsedMbps: 0 }),
+    );
+    c.onRadioStatus({ timestamp: T0 + 1500 }); // the radio didn't answer
+    expect(c.slice(T0, T0 + 2000).telemetry).toEqual([
+      { t: T0 + 1000, station: 'slot1', teamNumber: 5940, wifi: 'unlinked' },
+    ]);
+  });
+
+  test('telemetry.csv has each number under its own heading', () => {
+    const c = collect();
+    c.onTelemetry({
+      type: 'telemetry',
+      station: 'slot1',
+      timestamp: T0 + 500,
+      batteryVoltage: 12.1,
+      robotLinkRttMs: 1.6,
+      robotLinkLossPct: 0,
+    });
+    c.onRadioStatus(status(linked));
+    const [head, robot, radio] = telemetryCsv(meta([], c.slice(T0, T0 + 2000).telemetry))
+      .trim()
+      .split('\n')
+      .map(line => line.split(','));
+    expect([robot.length, radio.length]).toEqual([head.length, head.length]);
+    const columns = ['battery_v', 'link_rtt_ms', 'link_loss_pct', 'wifi', 'signal_dbm', 'noise_dbm', 'bandwidth_mbps'];
+    const at = (row: string[]) => columns.map(name => row[head.indexOf(name)]);
+    expect(at(robot)).toEqual(['12.1', '1.6', '0', '', '', '', '']);
+    expect(at(radio)).toEqual(['', '', '', 'excellent', '-48', '-95', '2.3']);
+  });
+
+  test("the radio's samples leave the battery range and the enabled spans alone", () => {
+    const c = collect();
+    c.onRadioStatus(status(linked));
+    const m = meta([], [sample(0.5, true), ...c.slice(T0, T0 + 2000).telemetry, sample(2, false)]);
+    expect(activityFor(m, 5940).enabled).toEqual([{ from: 0.5, to: 2 }]);
+    expect(summarizeMetadata(m, 5940).battery).toEqual({ min: 12.3, max: 12.3 });
   });
 });
