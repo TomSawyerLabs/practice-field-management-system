@@ -1,12 +1,12 @@
 # Screenshots
 
-pFMS running a demo field: the robots and Driver Stations are simulated, the team numbers are made up, and a sketch stands in for the field camera. To take the pictures again, run `scripts/demo-field/run.sh` (see [Demo Field](../internals.md#demo-field)).
+pFMS running a demo field: the robots and Driver Stations are simulated, no real team has these numbers, and a sketch stands in for the field camera. To take the pictures again, run `scripts/demo-field/run.sh` (see [Demo Field](../internals.md#demo-field)).
 
 ## For teams
 
-**Team page** (`/<team>`): a live timeline of Wi-Fi, comms, robot state, battery, signal, and bandwidth. Here a team has two robots on the field, 12345 and its practice bot.
+**Team page** (`/<team>`): a live timeline of Wi-Fi, comms, robot state, battery, signal, and bandwidth. Here a team has two robots on the field, 4438 and its practice bot.
 
-![Team 12345's page with a two-minute live timeline of its two robots](team.png)
+![Team 4438's page with a two-minute live timeline of its two robots](team.png)
 
 **Equipment checks**: what would fail at an event, and how to fix it.
 
@@ -24,7 +24,7 @@ pFMS running a demo field: the robots and Driver Stations are simulated, the tea
 
 **Scoreboard** (`/scores`) on the field's TV, in endgame, with the field camera.
 
-![Scoreboard at 147 to 132 with 21 seconds left, every robot's battery along the top, and a sketch where the field camera's live video goes](scoreboard.png)
+![Scoreboard at 148 to 129 with 21 seconds left, every robot's battery along the top, and a sketch where the field camera's live video goes](scoreboard.png)
 
 **Match queue on the TV** (`/scores?view=queue`).
 

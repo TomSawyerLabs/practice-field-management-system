@@ -6,7 +6,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync, chmodSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from 'playwright';
-import { FAULTS_FILE, LAPTOPS, PFMS_IP, laptopIp, wpaKeyOf, type Faults } from './teams.ts';
+import { FAULTS_FILE, LAPTOPS, PFMS_IP, WAITING_TEAMS, laptopIp, wpaKeyOf, type Faults } from './teams.ts';
 
 // Playwright is installed in /shots, not among pFMS's dependencies.
 const { chromium } = createRequire('/shots/')('playwright') as typeof import('playwright');
@@ -148,11 +148,11 @@ export const closeBrowsers = async () => {
   for (const b of browsers.values()) await (await b).close();
 };
 
-/** Made-up team logos: a plain shape in a color of the team's own. */
+/** Made-up team logos: no two teams have the same shape and color. */
 const LOGO_COLORS = ['#0f766e', '#b45309', '#6d28d9', '#be123c', '#1d4ed8', '#4d7c0f', '#a21caf'];
+const LOGO_TEAMS = [...new Set(LAPTOPS.map(l => l.team)), ...WAITING_TEAMS];
 function logo(team: number): string {
-  const i = LAPTOPS.findIndex(l => l.team === team);
-  const color = LOGO_COLORS[(i < 0 ? team : i) % LOGO_COLORS.length];
+  const i = Math.max(0, LOGO_TEAMS.indexOf(team));
   const shapes = [
     '<path d="M20 7 33 32H7Z"/>',
     '<circle cx="20" cy="20" r="12"/>',
@@ -161,7 +161,7 @@ function logo(team: number): string {
     '<path d="M20 5 35 20 20 35 5 20Z"/>',
     '<path d="M9 9h9v22H9zM22 9h9v22h-9z"/>',
   ];
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="${color}"/><g fill="#fff">${shapes[(i < 0 ? team : i) % shapes.length]}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="6" fill="${LOGO_COLORS[i % LOGO_COLORS.length]}"/><g fill="#fff">${shapes[i % shapes.length]}</g></svg>`;
 }
 
 export async function pageOn(

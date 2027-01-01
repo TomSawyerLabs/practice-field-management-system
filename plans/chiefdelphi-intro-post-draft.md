@@ -29,9 +29,9 @@ pFMS is built for that:
 - **E-stop works outside matches too.** Robots in free drive can still be stopped from any staff page, and the robot stops within a second. The field takes the DS under control, the same way a real field does. A DS in free drive may not be talking to the field at that moment, so until it takes the stop, the host briefly holds back that DS's control packets. Nothing else is touched: cameras, NetworkTables, and telemetry keep flowing. An E-stop survives a pFMS restart, and it can't be cleared while a Driver Station is still telling the robot to drive.
 - **Multiple robots per team, all active at once.** Bring your comp bot and your practice bot and drive both together, each from its own laptop, even a roboRIO and a SystemCore side by side. Each laptop's DS link, routing, `.local` names (Limelights, roboRIO), and E-stop reach only the robot it drives. One tap on the team page picks which robot that is. A spare set up on a 99xx number works too, and links to its real team.
 
-A team's own page, with two of its robots on the field (12345 and its practice bot):
+A team's own page, with two of its robots on the field (4438 and its practice bot):
 
-![Team 12345's page with a two-minute live timeline of its two robots](https://raw.githubusercontent.com/TomSawyerLabs/practice-field-management-system/master/docs/screenshots/team.png)
+![Team 4438's page with a two-minute live timeline of its two robots](https://raw.githubusercontent.com/TomSawyerLabs/practice-field-management-system/master/docs/screenshots/team.png)
 
 The scoreboard on the field TV, with live video:
 

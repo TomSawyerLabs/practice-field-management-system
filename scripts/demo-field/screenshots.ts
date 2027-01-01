@@ -19,33 +19,33 @@ const tall = (height: number, width = 1280) => ({ viewport: { width, height }, d
 /** Six matches in the queue, three teams in line, and match 1 set up. */
 async function setUpMatch1(): Promise<void> {
   const [red, blue] = [
-    [12345, 14142, 16180],
-    [17320, 22360, 24680],
+    [4438, 792, 2296],
+    [6257, 1383, 10049],
   ];
-  await f.setField(['12345', '14142', '16180', '17320', '22360', '24680']);
+  await f.setField(['4438', '792', '2296', '6257', '1383', '10049']);
   f.send({ type: 'queueClear' });
   const first = Math.ceil(Date.now() / 600_000) * 600_000;
   const later: [number[], number[]][] = [
     [red, blue],
     [
-      [27182, 22360, 14142],
-      [31415, 12345, 26457],
+      [1471, 1383, 792],
+      [929, 4438, 7062],
     ],
     [
-      [24680, 16180, 31415],
-      [17320, 27182, 14142],
+      [10049, 2296, 929],
+      [6257, 1471, 792],
     ],
     [
-      [26457, 12345, 17320],
-      [22360, 24680, 16180],
+      [7062, 4438, 6257],
+      [1383, 10049, 2296],
     ],
     [
-      [31415, 14142, 24680],
-      [26457, 16180, 27182],
+      [929, 792, 10049],
+      [7062, 2296, 1471],
     ],
     [
-      [17320, 27182, 12345],
-      [24680, 26457, 22360],
+      [6257, 1471, 4438],
+      [10049, 7062, 1383],
     ],
   ];
   f.send({
@@ -54,9 +54,9 @@ async function setUpMatch1(): Promise<void> {
     entries: later.map(([r, b], i) => ({ red: r, blue: b, scheduledAt: first + i * 8 * 60_000 })),
   });
   f.send({ type: 'queueSettings', settings: { lineOpen: true, noShowMinutes: 5 } });
-  f.send({ type: 'queueJoinLine', team: 17725, alliance: 'blue' });
-  f.send({ type: 'queueJoinLine', team: 28284 });
-  f.send({ type: 'queueJoinLine', team: 20236, alliance: 'red' });
+  f.send({ type: 'queueJoinLine', team: 3689, alliance: 'blue' });
+  f.send({ type: 'queueJoinLine', team: 1267 });
+  f.send({ type: 'queueJoinLine', team: 523, alliance: 'red' });
   await f.sleep(1500);
   f.send({ type: 'queueSetupNext', mode: 'all' });
   await f.until('six teams in the match', () => f.joined().length === 6);
@@ -65,19 +65,19 @@ async function setUpMatch1(): Promise<void> {
 
 const scenes: Record<string, () => Promise<void>> = {
   async practice() {
-    await f.setField(['12345', '14142', '16180', '17320', '22360', '12345-Practice']);
-    await f.laptop(1, { drive: f.slotOf('12345') });
+    await f.setField(['4438', '792', '2296', '6257', '1383', '4438-Practice']);
+    await f.laptop(1, { drive: f.slotOf('4438') });
     // The team's second laptop opens its Driver Station once it has a robot.
-    await f.laptop(7, { drive: f.slotOf('12345-Practice') });
+    await f.laptop(7, { drive: f.slotOf('4438-Practice') });
     await f.laptop(7, { open: true });
     for (const n of [1, 2, 3, 5, 7]) await f.laptop(n, { practice: true });
     // The team page's chart goes back two minutes.
     await f.sleep(115_000);
     await all([
-      ['team', 'lap1', '/12345', tall(1000)],
-      ['team-robots', 'lap1', '/12345#robots', tall(1000)],
-      ['team-equipment', 'lap4', '/17320#equipment', tall(1000)],
-      ['team-phone', 'staff', '/12345', { ...f.PHONE, viewport: { width: 390, height: 1300 } }],
+      ['team', 'lap1', '/4438', tall(1000)],
+      ['team-robots', 'lap1', '/4438#robots', tall(1000)],
+      ['team-equipment', 'lap4', '/6257#equipment', tall(1000)],
+      ['team-phone', 'staff', '/4438', { ...f.PHONE, viewport: { width: 390, height: 1300 } }],
       ['network', 'staff', '/network', tall(1900)],
       ['home', 'staff', '/', tall(720)],
       ['admin-game', 'staff', '/admin', tall(1000)],
@@ -86,14 +86,20 @@ const scenes: Record<string, () => Promise<void>> = {
 
   async queue() {
     // Trouble for the CSA page.
-    f.fault('24680', { noRio: true });
+    f.fault('10049', { noRio: true });
     await setUpMatch1();
     await all([
       ['queue', 'staff', '/queue', tall(1000)],
-      ['line-phone', 'staff', '/line', { ...f.PHONE, storage: { 'line-team': '28284' } }],
+      ['line-phone', 'staff', '/line', { ...f.PHONE, storage: { 'line-team': '1267' } }],
       ['line-kiosk', 'staff', '/line?kiosk', { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2 }],
       ['queue-tv', 'staff', '/scores?view=queue', f.TV],
-      ['csa', 'staff', '/csa', tall(900)],
+      // The missing roboRIO takes a while to count as a problem.
+      [
+        'csa',
+        'staff',
+        '/csa',
+        { ...tall(900), before: page => page.getByText('2 problems').waitFor({ timeout: 90_000 }) },
+      ],
     ]);
   },
 
@@ -111,7 +117,7 @@ const scenes: Record<string, () => Promise<void>> = {
     f.send({ type: 'staffReady', role: 'scorekeeper', ready: true });
     await all([
       ['match-ready', 'staff', '/match', tall(1100)],
-      ['team-ready', 'lap5', '/22360', tall(900)],
+      ['team-ready', 'lap5', '/1383', tall(900)],
       ['staff-phone', 'staff', '/staff?role=headRef', f.PHONE],
     ]);
     for (const s of stations) f.send({ type: 'stationReady', station: s, ready: true });
@@ -123,7 +129,7 @@ const scenes: Record<string, () => Promise<void>> = {
       // With the field's camera, as the TV shows it.
       f.pageOn('staff', { path: `/scores?video=1&videoSrc=${f.BASE}:8090/field.mp4`, ...f.TV }),
       f.pageOn('staff', { path: '/match', ...tall(1100) }),
-      f.pageOn('lap1', { path: '/12345', ...tall(1000) }),
+      f.pageOn('lap1', { path: '/4438', ...tall(1000) }),
       f.pageOn('staff', { path: '/csa', ...tall(700) }),
     ]);
     const names = ['scores', 'match', 'team-match', 'csa-match'];

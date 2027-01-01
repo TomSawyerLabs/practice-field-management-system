@@ -128,9 +128,11 @@ Nothing has been posted; posting is the user's call.
   "your field camera here", with no team numbers on the robots. Keep it that
   way.
 - `/test` has nothing to show there: it needs `TEST_INTERFACE`.
-- Every number in a picture must be made up, typos included. The robot with a
-  wrong hostname first used 1732, a real team (caught by the Gemini 4 Neon
-  review); it is now 17230.
+- Every number in a picture must belong to no team, typos included, and look
+  like a real one (user, 2026-12-31: "team numbers are rarely 5 digits and if
+  they are, start with 1. find non-existent/defunct team numbers"). The ones in
+  use have never been an FRC team: absent from The Blue Alliance, Statbotics,
+  and FIRST's list for 2026 and 2027. `scripts/demo-field/teams.ts` has them.
 - The post's images load from `raw.githubusercontent.com`. Pushed 2026-12-31
   (`ea5f61f`, user's yes); all four load.
 
