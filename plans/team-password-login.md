@@ -1,9 +1,8 @@
 # Team passwords and network lock
 
-**Status: built and verified off the field (unit tests, headless browser,
-real-kernel netns test). Read-only field server checks passed (2026-11-16). Merged
-into local master 2026-11-16 (`c2c6472`), not deployed. The deploy thread
-takes it from there; the first real lock test needs the user's go-ahead.**
+**Status: on the field since `c3d0436` (2026-11-16). The lock has never been
+tried with a real robot; that test needs the user's go-ahead. Proposed next: a
+stricter mode for other fields (below), waiting on the user's yes.**
 
 ## Goal
 
@@ -221,9 +220,27 @@ what it does today.
       thread finished. Master had added `setRobotAutoConnect` (now `team`
       tier) and re-listed saved-robot/port messages as `anyone`; the
       duplicates were dropped so the gate holds.
-- [ ] Deploy (other thread owns deploys: `plans/deploy-log.md`)
+- [x] Deployed in `c3d0436`, 2026-11-16 (`plans/deploy-log.md`)
 - [ ] First real lock test (needs the user's go-ahead)
 - [ ] Follow-up: "unlogged DS is trying to reach your robot" warning
+
+## Proposed: stricter mode for other fields (not approved, 2027-01-01)
+
+The user asked for per-team passwords that guest Wi-Fi users must enter to reach
+a robot, for fields where teams might interfere with each other. Ours doesn't
+need it. What exists covers a team that opts in. What's missing, from reading the
+code:
+
+1. **A laptop without the login can still take a locked robot's drive session.**
+   See `ISSUES.md`. Needed whether or not the rest is built.
+2. **Nothing makes it field-wide.** A team with no password is open. Proposed: one
+   admin setting, the same for every team, off by default: robots are reachable
+   only by laptops logged in as their team.
+3. **The first password goes to whoever gets there first**, so someone could claim
+   another team's number. Proposed: with the setting on, an admin issues each
+   team's first password from `/admin` → **Access** → **Team Logins**.
+
+Unchanged: stops stay open to everyone, and the lock still goes by address.
 
 ## Things not to do
 

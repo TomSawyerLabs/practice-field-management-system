@@ -39,6 +39,18 @@ again with no login. The user chose to leave it open for now (2026-10-30). Revis
 later: an operator login for the field clear only, with a team still able to clear
 its own from its DS.
 
+## A laptop without the team's login can take a locked robot's drive session
+
+The team network lock (`src/teamLock.ts`) keeps such a laptop's packets off the
+robot, but `DriveSessions.claim` (`src/driveSessions.ts`) never asks about the lock,
+and the `drive` message is open to anyone (`src/wsAccess.ts`). Found by reading the
+code (2027-01-01), not tried. To reproduce: lock a team's network, then set the
+Driver Station on a laptop that isn't logged in to that team number before the
+team's own connects. Expected from the code: it gets the session, and the team's
+laptop is blocked as a duplicate until the first goes quiet for 20 s. Matters
+because one laptop could keep a team from driving, which is what the lock is for.
+Background: `plans/team-password-login.md`.
+
 ## Stops still cut comms
 
 An e-stop out of a match cuts a DS's control traffic (`stopCut` in
