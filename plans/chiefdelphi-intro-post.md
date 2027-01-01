@@ -130,8 +130,8 @@ Nothing has been posted; posting is the user's call.
 - Every number in a picture must be made up, typos included. The robot with a
   wrong hostname first used 1732, a real team (caught by the Gemini 4 Neon
   review); it is now 17230.
-- The post's images load from `raw.githubusercontent.com`, so they only show
-  once `docs/screenshots/` is pushed.
+- The post's images load from `raw.githubusercontent.com`. Pushed 2026-12-31
+  (`ea5f61f`, user's yes); all four load.
 
 ## Open questions for the user
 
