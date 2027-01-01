@@ -109,6 +109,14 @@ Nothing has been posted; posting is the user's call.
 - [x] Location, team count, time running, and name filled in (see "Where the
       draft's facts come from").
 - [x] User's last read of the draft: yes, 2027-01-01, with no changes.
+- [x] 2027-01-01: shortened (user: "All feels a little wordy. Can you get neon
+      to help streamline?"). About 1,860 words down to 830, with every link and
+      picture kept. Gemini 4 Neon reviewed it. Taken: merged bullets, the
+      spare-Wi-Fi-card condition on automatic connecting, "swappable layer",
+      clips only for free drive, and optional passwords. Not taken: its
+      telegram-style wording, and the custom-game file formats. The long
+      version is in `e591a96`.
+- [ ] User reads the short version.
 - [ ] User posts it. Asked 2027-01-01, the answer was no: don't ask again, they
       decide when.
 
