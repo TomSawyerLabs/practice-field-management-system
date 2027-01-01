@@ -163,3 +163,32 @@ To see it: start scene `practice` without the `reopen` line in `lib.ts`, then
 `src=192.168.1.x` in both halves is one of them. Matters because a robot with a static
 address and no gateway (or another gateway) can't answer such a laptop, which then
 shows no robot communication until its Driver Station has been closed for 30 s.
+
+## Most of what a Driver Station says about its robot never reaches a page or a recording
+
+Its round trip to the robot, lost packets, CAN use, and its laptop's CPU. In the
+demo field's match (2027-01-01), five roboRIO Driver Stations each sent two
+readings a second for 160 s; the recording kept nine from one of them and none
+from the other four. In real recordings, 138 of 233 robots have none either,
+though some of those had no Driver Station that sends them. To see it, run
+`scripts/demo-field/run.sh <out> match` and look at `rtt_ms` in the match
+recording's `telemetry.csv`.
+
+Matters because the team page's "Laptop ↔ robot" line, the packet and CPU
+numbers on `/csa`, and its high round trip warning are blank when someone is
+looking for a lag problem. Before fixing it: `/csa` and `/control` show only the newest
+telemetry message, so numbers that come twice a second would flicker, and a
+Driver Station says 255 ms when it has no answer.
+
+## In the demo field, name lookups sometimes fail and the SystemCore robot isn't found
+
+With six healthy robots on `scripts/demo-field` (2027-01-01), the equipment
+checks for `radio.local` and `roboRIO-TEAM-FRC.local` said "no response" in some
+runs and passed in others, usually for several robots at once. The SystemCore
+robot, 2296, got "No roboRIO or SystemCore found on team subnet" every time. To
+see it, run `scripts/demo-field/run.sh <out> practice` with `KEEP=1` and press
+re-run on a team's Equipment tab a few times.
+
+Matters if it isn't only the demo: a real team would see an amber Equipment tab
+with nothing wrong, and a SystemCore team wouldn't get its checks. Nobody has
+compared it with a real robot yet.
