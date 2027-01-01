@@ -1,8 +1,9 @@
 # Team passwords and network lock
 
-**Status: on the field since `c3d0436` (2026-11-16). The lock has never been
-tried with a real robot; that test needs the user's go-ahead. Proposed next: a
-stricter mode for other fields (below), waiting on the user's yes.**
+**Status: team passwords are on the field since `c3d0436` (2026-11-16). Making
+every team log in, and the drive-session fix ([below](#making-every-team-log-in)),
+are built and committed to local master (2027-01-01), not pushed or deployed. The
+lock has never been tried with a real robot; that test needs the user's go-ahead.**
 
 ## Goal
 
@@ -86,8 +87,8 @@ what it does today.
   unbinding an address cuts its open flows (a DS's UDP stream never looks
   new to conntrack, so NEW-only counters would miss it too).
 - Teardown follows the team: a commit, a team leaving, admin reset, or lock off
-  removes its chains. Graceful reload keeps them (rules carry the `pfms-`
-  comment prefix, like everything else).
+  removes its chains. Nothing else does: the rules outlive pFMS
+  ([why](#making-every-team-log-in)).
 
 ### Pages
 
@@ -95,9 +96,8 @@ what it does today.
   logged-in devices list with "log out" each), and the lock switch, with a
   plain warning that a Driver Station laptop that isn't logged in can't reach
   the robot, matches included.
-- _Not built (follow-up):_ a team page warning while locked, "A laptop at
-  192.168.x.y is trying to reach your robot but isn't logged in", from the DS
-  handshake. The page already says a DS laptop must be logged in.
+- While locked, the team page and `/csa` name a Driver Station that is set to the
+  team's number but isn't logged in.
 - `/login/1234`: password box, "Forgot password", and the return URL.
 - `/admin` teams table: password set? lock on? devices; **Reset password**.
 
@@ -166,10 +166,10 @@ what it does today.
   1110 is never NEW again once it's flowing, so NEW-only counters would let a
   binding expire under an active Driver Station, and unbinding wouldn't cut it.
   `--ctdir REPLY` lets replies to robot-started flows through.
-- **The lock can't act until the bridges are known** (`TeamLock.activate()`).
-  At startup `teamsOnBridges()` is empty; reconciling then would tear down the
-  locks a graceful reload kept. It activates on the first commit, or after
-  `recoverLostCommit` on a reload.
+- **After a graceful reload the lock can't act until the bridges are known**
+  (`TeamLock.activate()`). `teamsOnBridges()` is empty until then; reconciling
+  would tear down the locks the reload kept. It activates after
+  `recoverLostCommit`. A full start goes by the configured teams and acts at once.
 - **The portal's redirect must be `no-store`**, or a browser caches
   `http://10.TE.AM.2/` → login and keeps going there after logging in.
 - **A login page that auto-redirects can loop** if the laptop is logged in but
@@ -221,26 +221,66 @@ what it does today.
       tier) and re-listed saved-robot/port messages as `anyone`; the
       duplicates were dropped so the gate holds.
 - [x] Deployed in `c3d0436`, 2026-11-16 (`plans/deploy-log.md`)
+- [x] Warning for a Driver Station that isn't logged in (2027-01-01)
+- [x] Making every team log in, the drive-session fix, and locks that outlive
+      pFMS (2027-01-01, local master)
+- [ ] Push and deploy (the deploy owner, with the user's yes)
 - [ ] First real lock test (needs the user's go-ahead)
-- [ ] Follow-up: "unlogged DS is trying to reach your robot" warning
 
-## Proposed: stricter mode for other fields (not approved, 2027-01-01)
+## Making every team log in
 
-The user asked for per-team passwords that guest Wi-Fi users must enter to reach
-a robot, for fields where teams might interfere with each other. Ours doesn't
-need it. What exists covers a team that opts in. What's missing, from reading the
-code:
+For fields where teams might interfere with each other; ours doesn't need it. The
+user approved all three parts on 2027-01-01 ("Yes. Fix all"):
 
-1. **A laptop without the login can still take a locked robot's drive session.**
-   See `ISSUES.md`. Needed whether or not the rest is built.
-2. **Nothing makes it field-wide.** A team with no password is open. Proposed: one
-   admin setting, the same for every team, off by default: robots are reachable
-   only by laptops logged in as their team.
-3. **The first password goes to whoever gets there first**, so someone could claim
-   another team's number. Proposed: with the setting on, an admin issues each
-   team's first password from `/admin` → **Access** → **Team Logins**.
+1. **A laptop without the login no longer gets a locked robot's drive session.** It
+   could claim the session by setting its Driver Station to the team's number, and
+   the team's own laptop was then blocked as a duplicate.
+2. **One admin setting for the whole field**, off unless chosen: `/admin` →
+   **Access** → **Team Logins** → **Who can reach a robot**
+   (`teamLoginRequired` in the setup settings).
+3. **First passwords come from an admin** while it's on, so nobody can claim another
+   team's number by getting there first.
 
-Unchanged: stops stay open to everyone, and the lock still goes by address.
+### How it works
+
+- `src/robotAccess.ts` (`RobotAccess`) is the one answer to "who may reach this
+  robot". The firewall, the drive sessions, the HTTP API, the socket gate and the
+  pages all ask it. A robot is locked if the setting is on or its team chose the
+  lock. A spare (99xx) goes by the team it's linked to.
+- A laptop that's shut out gets no session and no station from the field, doesn't
+  count as a duplicate, and what it reports about the robot is ignored, except an
+  E-Stop or A-Stop.
+- With the setting on, team settings need a login for every team, including one with
+  no password. Joining the match line keeps its old rule. Stops stay open to everyone.
+- Turning it on needs an admin passphrase (or anyone could undo it) and VLANs that
+  pFMS manages (or there's nothing to lock). Going back is never refused.
+- Issued passwords are `xxxxx-xxxxx`, about 50 random bits with no look-alike
+  letters. Only the asking admin's page gets it, once. The hash is stored, the
+  team's devices are logged out, and it's never logged.
+- Linking a spare that is already another team's takes that team's login too.
+- **Locks outlive pFMS.** A stop, a crash and a cold start used to remove the lock's
+  rules while the bridges stayed up: about 8.5 s in which a locked-out laptop
+  reached the robot. Now the start-up flush skips rules whose comment starts with
+  `pfms-lock`, nothing removes them on the way out, and a robot is locked before its
+  bridge comes up. To stop pFMS for good, unlock first, or reboot.
+
+### Checks run (2027-01-01, none on real hardware)
+
+- Typechecks and the whole test suite.
+- `scripts/test-team-lock-netns.sh` against a real kernel, in a throwaway container
+  with no network.
+- `scripts/demo-field/team-logins.ts` in the Demo Field (real VLANs and firewall; fake
+  radio, robots and laptops; container with `--network none`): a laptop set to another
+  team's number never got the robot, an admin gave out a password, logging in led back
+  to the robot, the match used only the logged-in Driver Station, a laptop that wasn't
+  logged in could still stop the field, and going back left no rules.
+- A reload, a stop and start, a crash (SIGKILL), and a power-on there: the locked-out
+  laptop got no answer in any of them. The logged-in one kept its robot, with a gap of
+  about 50 ms at most (about 18 s at power-on, while the field comes up).
+- Gemini 4 Neon reviewed the page text, pictures and docs (2027-01-01). Taken: what
+  the setting does to passwordless teams before it's confirmed, "log in on each
+  laptop", plurals, and a way out of the login page for the wrong team. Not taken: a
+  "Network locked" mark beside a team with no password (the banner says it).
 
 ## Things not to do
 
