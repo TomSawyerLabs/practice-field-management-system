@@ -106,7 +106,7 @@ Bun.serve({
         status: now < configuringUntil ? 'CONFIGURING' : 'ACTIVE',
         stationStatuses: Object.fromEntries(RADIO_STATIONS.map((s, i) => [s, details(s, i, now)])),
         syslogIpAddress,
-        version: 'VH-113_AP_PRACTICE_1.3.0-02062026',
+        version: `VH-113_AP_${faults().radio?.offseason ? 'OFFSEASON' : 'PRACTICE'}_1.3.0-02062026`,
       });
     }
     if (req.method === 'POST' && pathname === '/configuration') {
@@ -114,6 +114,7 @@ Bun.serve({
         stationConfigurations?: Partial<Record<RadioStation, { ssid: string; wpaKey: string }>>;
         syslogIpAddress?: string;
       };
+      if (faults().radio?.off) return Response.json({}, { status: 202 });
       configuringUntil = now + RECONFIGURE_MS;
       for (const [i, s] of RADIO_STATIONS.entries()) {
         const c = body.stationConfigurations?.[s];

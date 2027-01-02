@@ -22,6 +22,9 @@ for ns in radio staff rob1 rob2 rob3 rob4 rob5 rob6 lap1 lap2 lap3 lap4 lap5 lap
   ip -n "$ns" link set lo up
 done
 
+# This namespace's own name, for a browser on the pFMS computer.
+ip netns attach pfms $$
+
 ip link add trunk0 type veth peer name trunk1 netns radio
 ip addr add 192.168.1.5/24 dev trunk0
 ip link set trunk0 up

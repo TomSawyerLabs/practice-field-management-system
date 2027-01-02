@@ -113,5 +113,7 @@ export const STATIONS_FILE = `${RUN_DIR}/stations.json`;
 export const FAULTS_FILE = `${RUN_DIR}/faults.json`;
 /** '1' while that station's robot is enabled, written by the robot. */
 export const drivingFile = (station: RadioStation) => `${RUN_DIR}/driving-${station}`;
-/** Per robot SSID. `off`: powered down. `noRio`: only its radio answers. */
-export type Faults = Record<string, { off?: boolean; noRio?: boolean }>;
+/** Per robot SSID. `off`: powered down. `noRio`: only its radio answers.
+ *  `off` for "radio": the field radio accepts a configuration and ignores it.
+ *  `offseason`: it runs the firmware that leaves DHCP to pFMS. */
+export type Faults = Record<string, { off?: boolean; noRio?: boolean; offseason?: boolean }>;

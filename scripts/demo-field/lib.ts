@@ -139,7 +139,8 @@ export function fault(ssid: string, f: Faults[string] | null): void {
 
 const browsers = new Map<string, Promise<Browser>>();
 
-/** A browser on a device: `staff` (the tablet), or `lap1`…`lap7`. */
+/** A browser on a device: `staff` (the tablet), `lap1`…`lap7`, or `pfms`, the
+ *  pFMS computer. */
 export function browserOn(device: string): Promise<Browser> {
   let b = browsers.get(device);
   if (!b) {
@@ -200,7 +201,7 @@ export async function pageOn(
     // A visitor who has already seen the "Click here for help" bubble.
     {
       'support-noticed': 'true',
-      ...(device === 'staff' && adminToken && { 'pfms-admin-token': adminToken }),
+      ...(['staff', 'pfms'].includes(device) && adminToken && { 'pfms-admin-token': adminToken }),
       ...storage,
     },
   );
@@ -210,8 +211,13 @@ export async function pageOn(
   return page;
 }
 
-/** A picture of the page, down to the end of what's on it. */
-export async function shot(page: Page, name: string): Promise<void> {
+/** A picture of the page, down to the end of what's on it, or with `whole`
+ *  all of the screen. */
+export async function shot(page: Page, name: string, { whole = false } = {}): Promise<void> {
+  if (whole) {
+    await page.screenshot({ path: `${OUT}/${name}.png`, animations: 'disabled' });
+    return console.log(`  ${name}.png`);
+  }
   const { width, height } = page.viewportSize()!;
   const contentEnd = () =>
     page.evaluate(() =>
