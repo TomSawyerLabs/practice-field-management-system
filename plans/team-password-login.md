@@ -2,8 +2,9 @@
 
 **Status: team passwords are on the field since `c3d0436` (2026-11-16). Making
 every team log in, and the drive-session fix ([below](#making-every-team-log-in)),
-are built and committed to local master (2027-01-01), not pushed or deployed. The
-lock has never been tried with a real robot; that test needs the user's go-ahead.**
+are on the field since `53ffa8d` (2027-01-01), with the setting at its default, so
+nothing changes here. The lock has never been tried with a real robot; that test needs
+the user's go-ahead.**
 
 ## Goal
 
@@ -224,7 +225,7 @@ what it does today.
 - [x] Warning for a Driver Station that isn't logged in (2027-01-01)
 - [x] Making every team log in, the drive-session fix, and locks that outlive
       pFMS (2027-01-01, local master)
-- [ ] Push and deploy (the deploy owner, with the user's yes)
+- [x] Pushed and deployed in `53ffa8d`, 2027-01-01 (`plans/deploy-log.md`)
 - [ ] First real lock test (needs the user's go-ahead)
 
 ## Making every team log in

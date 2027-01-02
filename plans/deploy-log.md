@@ -37,12 +37,12 @@ and nothing is lost between threads.
 
 | What                        | State                                                                                                        |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Running on the field server | `a502e6f`, 1:38 PM PST (21:38Z) 2027-01-01, user's yes in the Chief Delphi post thread                       |
-| `origin/master`             | `a502e6f`                                                                                                    |
+| Running on the field server | `53ffa8d`, 5:34 PM PST (01:34Z Jan 2) 2027-01-01, user's yes in the team passwords thread                    |
+| `origin/master`             | `53ffa8d`                                                                                                    |
 | Last published release      | `build-20270101-0216-a502e6f`                                                                                |
 | Addon                       | `mdns-socket-v0.3.0` (pinned TCP), published 1:02 PM PST (21:02Z) 2026-11-20; the field server fetched 0.3.0 |
-| Release workflow            | Passed on `a502e6f`                                                                                          |
-| Checked after deploy        | Health, journal, served bundle, and status codes; see the `a502e6f` entry                                    |
+| Release workflow            | **Failed on `53ffa8d`** (a test needed dnsmasq); fixed in `23f44e6`, not pushed                              |
+| Checked after deploy        | Health, journal, served bundle, and status codes; see the `53ffa8d` entry                                    |
 
 `8a2dd38` (2026-10-31). Before the deploy, at 1:08 PM PDT (20:08Z): phase idle, no team on any slot, no DS, no
 pending radio commit, all six `eStop` false, no `fieldEStop`, no bookings. The admin
@@ -154,13 +154,27 @@ and five display fixes. Release
 passed. Not seen yet: a recording with a real robot's signal and bandwidth in it, and the
 five fixes in a browser on the field server.
 
+`53ffa8d`: pushed by sha and deployed 2027-01-01 5:34 PM PST (01:34Z Jan 2), on the
+user's "push and deploy" in
+[Per-team guest Wi-Fi VLAN passwords](t3-thread://v2/ab3781d7-a1dd-4bbb-b3e9-6331e19b7569/a8e96535-3522-42fd-8693-233500ce7294).
+Before: typecheck, 1641 tests and the frontend build passed on that code; field idle and
+empty, no stop, no team on any bridge. After: `/health` `53ffa8d`, `eStopped:false`;
+served bundle `53ffa8d`; no errors in the journal and no radio reconfiguration; the main
+pages answer 200; deploy announcement posted (5 changes). Brings team logins for every
+robot (`94bf31d`), which are off here: `teamLoginRequired` isn't set, and none of the 39
+teams with a password has its network lock on. Its release
+[failed](https://github.com/TomSawyerLabs/practice-field-management-system/actions/runs/53230102526)
+at `bun test`: a new test started a real dnsmasq, which the runner doesn't have. The
+field server was never affected. `23f44e6` fixes the test; the next push builds a release.
+Not seen yet: a lock with a real robot.
+
 ## On local master only
 
-Only plan notes. Check `git log origin/master..master`.
+The release's test fix (`23f44e6`) and plan notes. Check `git log origin/master..master`.
 
 ## Pending deploy
 
-Nothing waiting.
+Nothing for the field. Pushing `23f44e6` gets the release built.
 
 `/health` has `eStopped`: a forgotten e-stop blocks `update.sh` for 10 minutes and it
 gives up; `./update.sh force` overrides it.
@@ -174,6 +188,8 @@ what's landed, and raises one only if it gates a deploy.
 
 ## Needs a day with teams
 
+- **Team network lock (`94bf31d`):** never tried with a real robot. Needs the user's yes
+  for that test; `plans/team-password-login.md` has the steps.
 - **Radio columns in recordings (`e2da3f3`):** after the next robot drives, its
   `telemetry.csv` should have a row every 5 s or so with `signal_dbm`, `noise_dbm`, and
   `bandwidth_mbps` filled in. So far only seen with the demo field's fake radio.
