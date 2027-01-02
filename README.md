@@ -150,7 +150,9 @@ signature checks, self-update and automatic updates.
 
 That's a complete field — pFMS serves its own web interface, so no Caddy
 or nginx is required to get started. Add a reverse proxy later for HTTPS
-(casting the scoreboard needs it) and a friendly hostname.
+and a friendly hostname. Google Cast needs HTTPS and a registered
+receiver app, but a TV's browser, or a computer plugged into the TV, can
+open the scoreboard over plain HTTP.
 
 Prefer to read rather than click? **[docs/getting-started.md](docs/getting-started.md)**
 is the same ground as a linear checklist, from bare hardware to your

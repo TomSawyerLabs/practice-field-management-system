@@ -215,8 +215,8 @@ routes so robots stay connected. `restart` does a full cleanup.
 itself, so browsing to `http://<host>:9005` already gives you a working
 field. Add a reverse proxy when you want:
 
-- **HTTPS** — required to cast the scoreboard to a TV (see below), and
-  for a friendly hostname instead of a port number.
+- **HTTPS and a friendly hostname** instead of a port number. Google Cast
+  needs HTTPS, but opening the scoreboard in a browser doesn't (see below).
 - **The internal/external split** — showing outside visitors a public-only
   page. See [External Access](setup.md#external-access).
 
@@ -227,9 +227,11 @@ copies of them — and the classic failure is serving a stale directory so
 updates never appear, or missing `sounds/` so browsers are silent while
 the field speaker works fine.
 
-If you want to cast the scoreboard to a TV, `/scores` **must be served
-over HTTPS** — the Google Cast SDK requires a secure origin. That means a
-real domain name and a certificate.
+**Putting the scoreboard on a TV doesn't need any of this.** Open
+`http://<host>:9005/scores` in the TV's browser, or on a computer plugged
+into the TV. Only Google Cast needs extra setup: `/scores` served over HTTPS
+on a real domain name, and a Cast receiver app registered with Google for
+your address. See [Scoreboard casting](configuration.md#scoreboard-casting).
 
 **Check:** browse to the site. You get the home page with a team-number
 box.
@@ -316,7 +318,7 @@ the service log**, not in the UI. Check there first.
 | Browsers silent, field speaker fine                   | `sounds/` never made it into the web root                                 |
 | Team avatars missing                                  | `FIRST_API_*` set in `.env` instead of `/etc/pfms/environment`            |
 | Deploy interrupts a live match                        | `update.sh` health check port doesn't match `WEBSOCKET_PORT`              |
-| Scoreboard won't cast                                 | `/scores` isn't served over HTTPS                                         |
+| Scoreboard won't cast                                 | Google Cast needs HTTPS and a registered receiver app (see step 7)        |
 | Some Wi-Fi devices intermittently can't load the page | Wired→wireless ARP isn't getting through — see below                      |
 
 **Wi-Fi clients that work, then don't.** If a phone or laptop loads pFMS

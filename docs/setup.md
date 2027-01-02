@@ -124,7 +124,7 @@ It applies the same URL rules described below — clean URLs get `.html`,
 team-number URLs go to the team control page — so both paths behave
 identically.
 
-Add a proxy for TLS (casting needs a secure origin), a friendly hostname,
+Add a proxy for TLS (Google Cast needs a secure origin), a friendly hostname,
 or the internal/external split. Set `WEB_ROOT` to override where the
 backend looks for the built frontend, or point it at a directory that
 doesn't exist to disable static serving entirely.
