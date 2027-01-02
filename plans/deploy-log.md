@@ -38,10 +38,10 @@ and nothing is lost between threads.
 | What                        | State                                                                                                        |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Running on the field server | `53ffa8d`, 5:34 PM PST (01:34Z Jan 2) 2027-01-01, user's yes in the team passwords thread                    |
-| `origin/master`             | `53ffa8d`                                                                                                    |
-| Last published release      | `build-20270101-0216-a502e6f`                                                                                |
+| `origin/master`             | `13159d4`, 11:31 PM PST (07:31Z Jan 2) 2027-01-01: the field's code plus a test fix and plan notes           |
+| Last published release      | `build-20270101-1738-13159d4`                                                                                |
 | Addon                       | `mdns-socket-v0.3.0` (pinned TCP), published 1:02 PM PST (21:02Z) 2026-11-20; the field server fetched 0.3.0 |
-| Release workflow            | **Failed on `53ffa8d`** (a test needed dnsmasq); fixed in `23f44e6`, not pushed                              |
+| Release workflow            | Passed on `13159d4`; failed on `53ffa8d`                                                                     |
 | Checked after deploy        | Health, journal, served bundle, and status codes; see the `53ffa8d` entry                                    |
 
 `8a2dd38` (2026-10-31). Before the deploy, at 1:08 PM PDT (20:08Z): phase idle, no team on any slot, no DS, no
@@ -165,16 +165,18 @@ robot (`94bf31d`), which are off here: `teamLoginRequired` isn't set, and none o
 teams with a password has its network lock on. Its release
 [failed](https://github.com/TomSawyerLabs/practice-field-management-system/actions/runs/53230102526)
 at `bun test`: a new test started a real dnsmasq, which the runner doesn't have. The
-field server was never affected. `23f44e6` fixes the test; the next push builds a release.
+field server was never affected. `23f44e6` fixed the test, pushed as `13159d4` on the user's yes there, and
+[build-20270101-1738-13159d4](https://github.com/TomSawyerLabs/practice-field-management-system/actions/runs/53266524634)
+passed.
 Not seen yet: a lock with a real robot.
 
 ## On local master only
 
-The release's test fix (`23f44e6`) and plan notes. Check `git log origin/master..master`.
+Check `git log origin/master..master`.
 
 ## Pending deploy
 
-Nothing for the field. Pushing `23f44e6` gets the release built.
+Nothing from the team passwords thread.
 
 `/health` has `eStopped`: a forgotten e-stop blocks `update.sh` for 10 minutes and it
 gives up; `./update.sh force` overrides it.
