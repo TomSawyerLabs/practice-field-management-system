@@ -3,7 +3,8 @@
 #
 #   scripts/demo-field/run.sh <output folder> [scene…]
 #
-# Every scene in screenshots.ts gets a demo field of its own, side by side.
+# Every scene in screenshots.ts gets a demo field of its own, side by side. So
+# do those in problems.ts, as problems-new, problems-links, and so on.
 # The fields have no network but their own, so they can't reach a real one.
 # KEEP=1 leaves them running; BUILD_FLAGS go to `docker build`.
 set -e
@@ -31,7 +32,12 @@ shoot() {
     --security-opt apparmor=unconfined --security-opt seccomp=unconfined \
     -v "$out:/out" pfms-demo sh /app/scripts/demo-field/start.sh >/dev/null
   until docker logs "$field" 2>&1 | grep -q 'demo field: up'; do sleep 1; done
-  docker exec "$field" node /app/scripts/demo-field/screenshots.ts "$1" 2>&1 | sed "s/^/$1: /"
+  case "$1" in
+    problems-*) script="problems.ts ${1#problems-}" ;;
+    *) script="screenshots.ts $1" ;;
+  esac
+  # shellcheck disable=SC2086 # the script and its argument
+  docker exec "$field" node /app/scripts/demo-field/$script 2>&1 | sed -u "s/^/$1: /"
   [ -n "$KEEP" ] || docker rm -f "$field" >/dev/null
 }
 for scene in "$@"; do shoot "$scene" & done

@@ -27,7 +27,8 @@ const dayOf = (t: number) => {
 
 write('setup-config.json', {
   version: 1,
-  steps: {},
+  // The container has no sound card.
+  steps: { audio: { status: 'skipped', at: now } },
   settings: {
     recordingStreams: [{ name: 'Field cam', url: CAMERA_URL, enabled: true }],
     timelapse: { ...TIMELAPSE_DEFAULTS, enabled: true },

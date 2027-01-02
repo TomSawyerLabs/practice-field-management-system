@@ -25,6 +25,8 @@ done
 ip link add trunk0 type veth peer name trunk1 netns radio
 ip addr add 192.168.1.5/24 dev trunk0
 ip link set trunk0 up
+# What a default route would do on a real host: somewhere for mDNS to listen.
+ip route add 224.0.0.0/4 dev trunk0
 ip -n radio link add switch type bridge
 ip -n radio link set trunk1 master switch up
 ip -n radio addr add 10.0.100.2/24 dev switch
