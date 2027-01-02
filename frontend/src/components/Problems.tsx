@@ -4,7 +4,8 @@
  *
  * For whoever can fix things it opens by itself, as a modal. It never does
  * while the field is in use (`hold`, decided by the server), and closes when
- * that starts: a stop button must never be under it. The chip in the status
+ * that starts: a stop button must never be under it. Where the page has the
+ * field E-Stop, the window has it too. The chip in the status
  * bar is always there, and during a hold it opens the list in the page's own
  * flow, so it takes room but covers nothing.
  */
@@ -35,14 +36,18 @@ import {
 } from '../hooks/useBackend';
 import { readNotNow, sayNotNow, shouldOpen, tidyNotNow, worstOf } from '../utils/problems';
 import { CopyToClipboard } from './CopyToClipboard';
+import { FieldEStopControl } from './FieldEStop';
 import { InstallServiceAction, InstallToolsAction } from './HostActions';
 
 /** Where the list goes on a page. `staff`: a chip, and it opens by itself.
- *  `team`: no list, only what a team should know. `inline`: the page shows the
+ *  `staffWithStop`: the same, on a page with the field E-Stop, which is then in
+ *  the window too. `team`: no list, only what a team should know. `inline`: the page shows the
  *  list itself. */
-export type ProblemsPlace = 'staff' | 'team' | 'inline';
+export type ProblemsPlace = 'staff' | 'staffWithStop' | 'team' | 'inline';
 
 const NOT_NOW_KEY = 'problems-not-now';
+/** A pause this long in a form isn't someone thinking about the next word. */
+const TYPING_MS = 60_000;
 const TOUCH = '@media (pointer: coarse)';
 const color = (severity: ProblemSeverity) => (severity === 'critical' ? 'error' : 'warning');
 const count = (n: number) => `${n} problem${n === 1 ? '' : 's'}`;
@@ -233,7 +238,8 @@ export function ProblemList({ problems, full }: { problems: Problem[]; full: boo
       ))}
       {!full && problems.some(p => !p.steps) && (
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          <Link href="/admin">Log in as an admin</Link> to see how to fix {problems.length === 1 ? 'it' : 'the rest'}.
+          <Link href="/admin">Log in as an admin</Link> to see how to fix{' '}
+          {problems.length === 1 ? 'it' : problems.some(p => p.steps) ? 'the rest' : 'them'}.
         </Typography>
       )}
     </Box>
@@ -272,7 +278,9 @@ export function ProblemsChip({ problems, onClick }: { problems: Problem[]; onCli
   );
 }
 
-const isTyping = () => {
+/** In a field of a form. Some pages put the cursor in one as they open, so it
+ *  takes a keystroke to count as typing. */
+const isInField = () => {
   const el = document.activeElement;
   return el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 };
@@ -283,9 +291,13 @@ function useView(state: ProblemsState | null, place: ProblemsPlace) {
   const [view, setView] = useState<'closed' | 'modal' | 'panel'>('closed');
   const startTime = useServerStartTime();
   const lastInputAt = useRef(0);
+  const lastKeyAt = useRef(0);
 
   useEffect(() => {
-    const note = () => (lastInputAt.current = Date.now());
+    const note = (e: Event) => {
+      lastInputAt.current = Date.now();
+      if (e.type === 'keydown') lastKeyAt.current = Date.now();
+    };
     const kinds = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
     for (const kind of kinds) window.addEventListener(kind, note, { capture: true, passive: true });
     return () => {
@@ -308,8 +320,15 @@ function useView(state: ProblemsState | null, place: ProblemsPlace) {
       const notNow = tidyNotNow(readNotNow(stored), state.problems, now, upMs);
       const tidied = JSON.stringify(notNow);
       if (stored !== null && stored !== tidied) localStorage.setItem(NOT_NOW_KEY, tidied);
-      const page = { now, typing: isTyping(), dialogOpen: isDialogOpen(), lastInputAt: lastInputAt.current };
-      if (view === 'closed' && shouldOpen(state, notNow, page)) setView('modal');
+      const page = {
+        now,
+        typing: isInField() && now - lastKeyAt.current < TYPING_MS,
+        dialogOpen: isDialogOpen(),
+        lastInputAt: lastInputAt.current,
+      };
+      // The admin page itself asks for a passphrase while there is none.
+      const problems = state.problems.filter(p => p.id !== 'setup:passphrase' || window.location.pathname !== '/admin');
+      if (view === 'closed' && shouldOpen({ ...state, problems }, notNow, page)) setView('modal');
     };
     look();
     const timer = setInterval(look, 1_000);
@@ -331,7 +350,8 @@ function useView(state: ProblemsState | null, place: ProblemsPlace) {
 
 /** Everything a page needs: put `chip` in its status bar, `panel` below
  *  that, and `team` and `modal` at the end. */
-export function useProblemsView(place: ProblemsPlace) {
+export function useProblemsView(on: ProblemsPlace) {
+  const place = on === 'staffWithStop' ? 'staff' : on;
   const connected = useWsConnected();
   const latest = useProblems();
   // What an unreachable pFMS last said may no longer be so.
@@ -379,6 +399,13 @@ export function useProblemsView(place: ProblemsPlace) {
         transitionDuration={{ enter: 200, exit: 0 }}
         aria-labelledby="problems-title"
       >
+        {/* The window closes when pFMS hears a robot is enabled. What is wrong
+            may be what keeps it from hearing that. */}
+        {on === 'staffWithStop' && (
+          <Box sx={{ px: 3, pt: 3 }}>
+            <FieldEStopControl />
+          </Box>
+        )}
         <DialogTitle id="problems-title">{title}</DialogTitle>
         <DialogContent>{list}</DialogContent>
         <DialogActions>

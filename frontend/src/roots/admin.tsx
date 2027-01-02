@@ -4,7 +4,7 @@ import { AdminAuthGate } from '../components/AdminAuthGate';
 import { WrapAll } from './wrap';
 
 createRoot(document.getElementById('root')!).render(
-  <WrapAll>
+  <WrapAll problems="staffWithStop">
     <AdminAuthGate>
       <AdminPage />
     </AdminAuthGate>

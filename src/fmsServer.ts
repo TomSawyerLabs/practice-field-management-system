@@ -749,7 +749,7 @@ function fmsDown(why: string, actions: ProblemInput['actions'], steps: string[])
     detail: `Matches can't run, and pFMS can't stop or hold a robot through its Driver Station. The error: ${why}`,
     steps,
     actions,
-    teams: "Your Driver Station can't connect to the field right now, so matches can't run. Staff have been told.",
+    teams: "Your Driver Station can't connect to the field right now, so matches can't run until staff fix it.",
   });
 }
 

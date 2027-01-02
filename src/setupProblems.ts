@@ -216,6 +216,7 @@ function fieldProblem(probe: SetupProbeState, check: Find, found: Map<string, Pr
             'Check that the radio has power. After a power cut it takes about two minutes to start.',
             'Check the cable from the radio to the field switch.',
             'Moved or reset the radio? Check its address in setup.',
+            'New field or new switch? The radio has to be on the untagged network of the port to the pFMS computer.',
           ],
       actions: [SETUP],
       teams: "The field radio is down. Robots can't connect until staff fix it.",
