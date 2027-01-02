@@ -37,12 +37,12 @@ and nothing is lost between threads.
 
 | What                        | State                                                                                                        |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Running on the field server | `53ffa8d`, 5:34 PM PST (01:34Z Jan 2) 2027-01-01, user's yes in the team passwords thread                    |
-| `origin/master`             | `13159d4`, 11:31 PM PST (07:31Z Jan 2) 2027-01-01: the field's code plus a test fix and plan notes           |
+| Running on the field server | `10932c8`, 1:42 AM PST (09:42Z) 2027-01-02, user's yes in the problems-in-ui thread                          |
+| `origin/master`             | `10932c8`, 1:41 AM PST (09:41Z) 2027-01-02                                                                   |
 | Last published release      | `build-20270101-1738-13159d4`                                                                                |
 | Addon                       | `mdns-socket-v0.3.0` (pinned TCP), published 1:02 PM PST (21:02Z) 2026-11-20; the field server fetched 0.3.0 |
-| Release workflow            | Passed on `13159d4`; failed on `53ffa8d`                                                                     |
-| Checked after deploy        | Health, journal, served bundle, and status codes; see the `53ffa8d` entry                                    |
+| Release workflow            | Passed on `13159d4`; failed on `10932c8` (a test, not the field's code)                                      |
+| Checked after deploy        | Health, journal, served bundle, and status codes; see the `10932c8` entry                                    |
 
 `8a2dd38` (2026-10-31). Before the deploy, at 1:08 PM PDT (20:08Z): phase idle, no team on any slot, no DS, no
 pending radio commit, all six `eStop` false, no `fieldEStop`, no bookings. The admin
@@ -169,6 +169,19 @@ field server was never affected. `23f44e6` fixed the test, pushed as `13159d4` o
 [build-20270101-1738-13159d4](https://github.com/TomSawyerLabs/practice-field-management-system/actions/runs/53266524634)
 passed.
 Not seen yet: a lock with a real robot.
+
+`10932c8`: pushed and deployed 2027-01-02 1:42 AM PST (09:42Z), on the user's "yes push
+and deploy" in the problems-in-ui thread. Before: 1711 tests, typecheck, and the demo
+field passed; field idle, no stop, no bookings through 2027-01-02, and the admin file had
+loaded at the last start. After: `/health` `10932c8`, `eStopped:false`; served bundle
+`10932c8`; no errors in the journal; the admin file loaded; the public site answers 200;
+deploy announcement posted (23 changes). Brings problems on the page with how to fix
+them (`plans/problems-in-ui.md`), and a damaged admin passphrase file that locks the
+admin pages. Without an admin login the field reports no problems. Its release
+[failed](https://github.com/TomSawyerLabs/practice-field-management-system/actions/runs/53279836239)
+at `bun test`: one test left a failed save behind for another, which only shows when all
+tests run in one process. Fixed on local master, not pushed.
+Not seen yet: the list as an admin on the real field, or any real problem there.
 
 ## On local master only
 
