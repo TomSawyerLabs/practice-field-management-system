@@ -1418,6 +1418,9 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
     // Send whether this device is a Driver Station
     sendDsClientState(ws, dsClientOf(ws));
 
+    // The TVs showing the scoreboard
+    ws.send(JSON.stringify(receiverList()));
+
     // Send initial pending commit state
     ws.send(
       JSON.stringify({ type: 'pendingCommitState', ...radioManager.getPendingState() } satisfies PendingCommitState),

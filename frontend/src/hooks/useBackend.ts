@@ -1652,6 +1652,8 @@ export function useWsConnected(): boolean {
   const [connected, setConnected] = useState(wsConnected);
 
   useEffect(() => {
+    // It may have opened since the first render: on the wired display it does.
+    setConnected(wsConnected);
     const handler = (e: Event) => setConnected((e as CustomEvent).detail);
     events.addEventListener('wsStatus', handler);
     return () => events.removeEventListener('wsStatus', handler);

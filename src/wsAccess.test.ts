@@ -1066,6 +1066,7 @@ describe('the WebSocket gate', () => {
         'teamAuthStatus',
         'routePreferenceState',
         'dsClientState',
+        'castReceiverList',
         'pendingCommitState',
         'radioReconfigure',
         'lastLinkedState',

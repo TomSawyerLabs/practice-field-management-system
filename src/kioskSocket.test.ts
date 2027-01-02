@@ -105,6 +105,8 @@ describe('the wired display', () => {
       expect.objectContaining({ name: 'Pit TV', wired: true, swapped: false, muted: false, view: 'scoreboard' }),
     ]);
     expect(kiosk.connected).toBe(true);
+    // Also for a page that opens later
+    await (await page('/ws')).find('castReceiverList', wiredIn);
 
     admin.send({ type: 'adminCheckAuth', token: 'admin' });
     admin.send({ type: 'castReceiverMute', receiverId: receivers![0].id, muted: true });
