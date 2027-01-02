@@ -24,7 +24,7 @@ lives in a separate private infrastructure repo. Everything load-bearing from it
 is restated here.
 
 Related pFMS plans:
-`setup-wizard.md` (where provisioning UI lives), `multi-site-adoption.md` (the
+`kiosk-mode.md` (HDMI mode, built), `setup-wizard.md` (where provisioning UI lives), `multi-site-adoption.md` (the
 ship-to-other-fields constraint that rules out HA), `scoreboard-video-mode.md`
 and `scoreboard-display-mute.md` (the page being displayed).
 
@@ -183,11 +183,10 @@ part that now ships with pFMS rather than living in private site config.
   registry (`castReceiverRegister` → `castReceiverList`, with per-display
   **name**, **mute** and **swap orientation** controls) rides the **public
   WebSocket**, not the Cast protocol — it is already transport-agnostic. But
-  registration is gated on `window.__isCastReceiver`
-  (`ScoreboardPage.tsx:260`), so a wired kiosk currently would not appear in
-  the list or get any of those controls. Widening that gate is small and is
-  most of what "first class" actually means here. The `cast*` naming is then
-  misleading and worth revisiting.
+  registration was gated on `window.__isCastReceiver`. Since 2027-01-02 the
+  gate is `IS_DISPLAY` (`frontend/src/utils/display.ts`), which the wired
+  display passes too. The messages keep their `cast*` names, because a TV can
+  be showing an older page than the server.
 
 - **The two modes fight over one panel.** Observed in practice on a shared shop
   TV: a persistent HDMI display gets knocked off screen whenever someone casts
@@ -229,7 +228,5 @@ part that now ships with pFMS rather than living in private site config.
 - [ ] Pair against a real TV and test `sendAppLink()` with the passthrough URI
 - [ ] Add a networked-standby check to `probeScoreboard()`
 - [ ] Build `tvPairingStore.ts` + `DisplaySection`
-- [ ] Build HDMI mode: pFMS starts the kiosk browser itself. Not started as of
-      2027-01-01, when the user asked whether it exists ("we should also probably
-      have a mode where pFMS launches a browser/kiosk directly"). Until then the
-      docs say to open `/scores` in any browser on the TV.
+- [x] Build HDMI mode: pFMS starts the kiosk browser itself (2027-01-02). Its
+      own plan, with what is left to try on real hardware: `kiosk-mode.md`.
