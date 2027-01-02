@@ -68,7 +68,8 @@ let installing = false;
 /**
  * Install the packages for every missing tool: `apt-get update`, then
  * `apt-get install -y`. Output is passed to `onOutput` as it arrives. One
- * install at a time.
+ * install at a time. `--reinstall` because apt does nothing, and reports
+ * success, for a package it has on record whose program is gone.
  */
 export async function installMissingTools(onOutput: (text: string) => void): Promise<InstallResult> {
   if (installing) return { ok: false, error: 'An install is already running' };
@@ -101,8 +102,12 @@ export async function installMissingTools(onOutput: (text: string) => void): Pro
     if ((await run(['update'])) !== 0) {
       return { ok: false, error: 'apt-get update failed — see the output (no internet, or apt is busy?)' };
     }
-    if ((await run(['install', '-y', '--no-install-recommends', ...packages])) !== 0) {
+    if ((await run(['install', '-y', '--reinstall', '--no-install-recommends', ...packages])) !== 0) {
       return { ok: false, error: 'apt-get install failed — see the output' };
+    }
+    const still = await missingTools(missing);
+    if (still.length > 0) {
+      return { ok: false, error: `apt-get finished, but pFMS still can't find ${still.join(', ')}. See the output.` };
     }
     return { ok: true, installed: packages };
   } catch (err) {

@@ -24,13 +24,13 @@ export function InstallToolsAction({ missing }: { missing: boolean }) {
       {missing && (
         <Box>
           <Button variant="contained" onClick={sendInstallHostTools} disabled={running}>
-            {running ? 'Installing…' : 'Install missing tools'}
+            {running ? 'Installing…' : 'Install what is missing'}
           </Button>
         </Box>
       )}
       {install?.status === 'done' && (
         <Typography variant="body2" color="success.main">
-          Installed. The field network starts on its own within 30 seconds.
+          Installed. pFMS starts using it within 30 seconds.
         </Typography>
       )}
       {install?.status === 'failed' && (
@@ -39,21 +39,22 @@ export function InstallToolsAction({ missing }: { missing: boolean }) {
         </Typography>
       )}
       {install?.log && (
+        // Reversed, so it stays scrolled to the end: the newest line, or why it failed.
         <Box
-          component="pre"
           sx={{
-            m: 0,
+            display: 'flex',
+            flexDirection: 'column-reverse',
             px: 1,
             py: 0.5,
             maxHeight: 240,
             overflow: 'auto',
             borderRadius: 1,
             bgcolor: 'action.hover',
-            fontSize: '0.75rem',
-            whiteSpace: 'pre-wrap',
           }}
         >
-          {install.log}
+          <Box component="pre" sx={{ m: 0, fontSize: '0.75rem', whiteSpace: 'pre-wrap' }}>
+            {install.log}
+          </Box>
         </Box>
       )}
     </Stack>
