@@ -132,6 +132,11 @@ export class MatchAudio {
     }
   }
 
+  /** A player or sounds installed since the start: take them up. */
+  async pickUpInstalled(): Promise<void> {
+    if (!this.player || this.availableSounds.size < SOUND_NAMES.length) await this.init();
+  }
+
   /** Resolve the selected device name to a current ALSA device string, or null. */
   private resolveDevice(): string | null {
     if (!this.selectedDeviceName) return null;

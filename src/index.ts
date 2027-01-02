@@ -1272,6 +1272,9 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
       audioUnused: steps.audio?.status === 'skipped',
       skipAudio: () => void setupConfigStore.markStep('audio', 'skipped'),
     });
+    const audioOk = (id: string) =>
+      probe.steps.find(s => s.id === 'audio')?.checks.find(c => c.id === id)?.status === 'pass';
+    if (audioOk('player') && audioOk('files')) await matchAudio.pickUpInstalled();
     problems.setGroup('setup:', found);
     problems.set(
       'config:TEST_INTERFACE',

@@ -553,8 +553,19 @@ async function probeDeployment(mode: DeploymentMode | undefined): Promise<SetupC
               'sudo systemctl enable practice-field-management-system',
             ),
       );
-    } catch {
-      checks.push(warn('unit', 'Service unit', 'Unit file exists; could not determine whether it is enabled'));
+    } catch (err) {
+      // It also exits 1 to say "disabled", or another state that isn't enabled.
+      const state = (err as { stdout?: string }).stdout?.trim();
+      checks.push(
+        state
+          ? warn(
+              'unit',
+              'Service unit',
+              `Unit is installed but "${state}" — it will not start on boot.`,
+              'sudo systemctl enable practice-field-management-system',
+            )
+          : warn('unit', 'Service unit', 'Unit file exists; could not determine whether it is enabled'),
+      );
     }
 
     return checks;
