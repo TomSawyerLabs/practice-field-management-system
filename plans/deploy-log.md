@@ -38,10 +38,10 @@ and nothing is lost between threads.
 | What                        | State                                                                                                        |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Running on the field server | `10932c8`, 1:42 AM PST (09:42Z) 2027-01-02, user's yes in the problems-in-ui thread                          |
-| `origin/master`             | `10932c8`, 1:41 AM PST (09:41Z) 2027-01-02                                                                   |
-| Last published release      | `build-20270101-1738-13159d4`                                                                                |
+| `origin/master`             | `ec6e303`, 2:01 AM PST (10:01Z) 2027-01-02: the field's code plus a test fix and this log                    |
+| Last published release      | `build-20270102-0145-ec6e303`                                                                                |
 | Addon                       | `mdns-socket-v0.3.0` (pinned TCP), published 1:02 PM PST (21:02Z) 2026-11-20; the field server fetched 0.3.0 |
-| Release workflow            | Passed on `13159d4`; failed on `10932c8` (a test, not the field's code)                                      |
+| Release workflow            | Passed on `ec6e303`; failed on `10932c8` (a test, not the field's code)                                      |
 | Checked after deploy        | Health, journal, served bundle, and status codes; see the `10932c8` entry                                    |
 
 `8a2dd38` (2026-10-31). Before the deploy, at 1:08 PM PDT (20:08Z): phase idle, no team on any slot, no DS, no
@@ -180,7 +180,9 @@ them (`plans/problems-in-ui.md`), and a damaged admin passphrase file that locks
 admin pages. Without an admin login the field reports no problems. Its release
 [failed](https://github.com/TomSawyerLabs/practice-field-management-system/actions/runs/53279836239)
 at `bun test`: one test left a failed save behind for another, which only shows when all
-tests run in one process. Fixed on local master, not pushed.
+tests run in one process. `2391eda` fixed it, pushed as `ec6e303` on the user's yes there, and
+[build-20270102-0145-ec6e303](https://github.com/TomSawyerLabs/practice-field-management-system/actions/runs/53281830356)
+passed.
 Not seen yet: the list as an admin on the real field, or any real problem there.
 
 ## On local master only
