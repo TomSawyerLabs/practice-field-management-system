@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
@@ -17,12 +17,14 @@ import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import CloseIcon from '@mui/icons-material/Close';
 import { TeamAvatar } from './TeamAvatar';
+import { TeamNumber } from './TeamNumber';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import type { Alliance, LineAccess, QueueEntry, QueueShape } from '../../../src/types';
 import { isGuestWifi } from '../../../src/types';
 import { sendQueueAdmin, sendQueueJoinLine, useGuestWifi, useQueueState } from '../hooks/useBackend';
-import { AllianceTeams, QueueNextUp, entryStatusLabel, formatQueueTime } from './QueueNextUp';
+import { MatchTeamChips, QueueNextUp, entryStatusLabel, formatQueueTime } from './QueueNextUp';
+import { teamColumn } from '../utils/teamNumber';
 import { generateSchedule, parseSchedule, type ScheduleMatch } from '../../../src/scheduleGenerator';
 
 /** "1234 5678, 9012" → [1234, 5678, 9012], at most three. */
@@ -292,28 +294,42 @@ function LineCard() {
           </Typography>
         </Box>
         {line.length > 0 && (
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mb: 1.5 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 0.5,
+              mb: 1.5,
+              ...teamColumn(line.map(l => l.team)),
+            }}
+          >
             {line.map((l, i) => (
               <Box key={l.team} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Typography variant="body2" sx={{ width: 24, color: 'text.secondary', textAlign: 'right' }}>
+                <Typography
+                  variant="body2"
+                  sx={{ width: 24, flexShrink: 0, color: 'text.secondary', textAlign: 'right' }}
+                >
                   {i + 1}.
                 </Typography>
                 <TeamAvatar teamNumber={l.team} size={24} />
-                <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 600, minWidth: 56 }}>
-                  {l.team}
+                <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 600, mr: 1 }}>
+                  <TeamNumber team={l.team} />
                 </Typography>
-                {l.alliance && (
-                  <Chip
-                    label={`wants ${l.alliance}`}
-                    size="small"
-                    variant="outlined"
-                    sx={{ height: 20, borderColor: l.alliance === 'red' ? '#d32f2f' : '#1565c0' }}
-                  />
-                )}
-                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                  since {formatQueueTime(l.joinedAt)}
-                </Typography>
-                <Box sx={{ flex: 1 }} />
+                <Box
+                  sx={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1 }}
+                >
+                  {l.alliance && (
+                    <Chip
+                      label={`wants ${l.alliance}`}
+                      size="small"
+                      variant="outlined"
+                      sx={{ height: 20, borderColor: l.alliance === 'red' ? '#d32f2f' : '#1565c0' }}
+                    />
+                  )}
+                  <Typography variant="caption" noWrap sx={{ color: 'text.secondary' }}>
+                    since {formatQueueTime(l.joinedAt)}
+                  </Typography>
+                </Box>
                 <IconButton
                   size="small"
                   disabled={i === 0}
@@ -474,15 +490,8 @@ function EntryRow({
           </Box>
         ) : (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-            <AllianceTeams
-              teams={entry.red}
-              alliance="red"
-              noShows={entry.status === 'onDeck' ? noShows : undefined}
-              onSwap={team => sendQueueAdmin({ type: 'queueReplaceTeam', id: entry.id, team })}
-            />
-            <AllianceTeams
-              teams={entry.blue}
-              alliance="blue"
+            <MatchTeamChips
+              entry={entry}
               noShows={entry.status === 'onDeck' ? noShows : undefined}
               onSwap={team => sendQueueAdmin({ type: 'queueReplaceTeam', id: entry.id, team })}
             />
@@ -654,12 +663,32 @@ function ScheduleCard() {
             <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
               {preview.length === 0 ? 'Nothing to add.' : `${preview.length} match${preview.length === 1 ? '' : 'es'}:`}
             </Typography>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25, mb: 1, maxHeight: 240, overflow: 'auto' }}>
+            <Box
+              sx={{
+                display: 'grid',
+                // number, time, red, v, blue
+                gridTemplateColumns: 'repeat(5, max-content)',
+                columnGap: 1.5,
+                rowGap: 0.25,
+                mb: 1,
+                maxHeight: 240,
+                overflow: 'auto',
+                ...teamColumn(preview.flatMap(m => [...m.red, ...m.blue])),
+                '&& > *': { fontFamily: 'monospace' },
+              }}
+            >
               {preview.map((m, i) => (
-                <Typography key={i} variant="body2" sx={{ fontFamily: 'monospace' }}>
-                  {String(i + 1).padStart(2, ' ')}. {formatQueueTime(m.scheduledAt) ?? '     '} {m.red.join(' ')} v{' '}
-                  {m.blue.join(' ')}
-                </Typography>
+                <Fragment key={i}>
+                  <Typography variant="body2" sx={{ textAlign: 'right' }}>
+                    {i + 1}.
+                  </Typography>
+                  <Typography variant="body2" sx={{ textAlign: 'right' }}>
+                    {formatQueueTime(m.scheduledAt)}
+                  </Typography>
+                  <PreviewTeams teams={m.red} />
+                  <Typography variant="body2">v</Typography>
+                  <PreviewTeams teams={m.blue} />
+                </Fragment>
               ))}
             </Box>
             {preview.length > 0 && (
@@ -679,6 +708,18 @@ function ScheduleCard() {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function PreviewTeams({ teams }: { teams: number[] }) {
+  return (
+    <Typography variant="body2" component="div" sx={{ display: 'flex', gap: 1 }}>
+      {teams.map(team => (
+        <span key={team}>
+          <TeamNumber team={team} />
+        </span>
+      ))}
+    </Typography>
   );
 }
 
@@ -787,7 +828,13 @@ function QueueListCard() {
             Add matches below, or form them from the line as teams show up.
           </Typography>
         ) : (
-          <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              ...teamColumn(entries.flatMap(e => [...e.red, ...e.blue])),
+            }}
+          >
             {entries.map(entry => {
               const mi = movable.findIndex(e => e.id === entry.id);
               return (

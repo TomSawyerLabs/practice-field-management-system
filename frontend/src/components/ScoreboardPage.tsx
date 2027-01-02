@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
 import { TeamAvatar } from './TeamAvatar';
+import { TeamNumber } from './TeamNumber';
 
 import {
   useScoreState,
@@ -42,6 +43,7 @@ import { FieldWifiNote } from './FieldWifiNote';
 import { CameraPicture } from './CameraPicture';
 import { useCastReceiverRegistration } from '../hooks/useCastReceiverRegistration';
 import { switchScoreboardView } from '../utils/scoreboardView';
+import { teamColumn } from '../utils/teamNumber';
 import { ControlChip } from './ControlChip';
 
 // Cast initialization happens in scores.html before this module loads.
@@ -1543,7 +1545,7 @@ function BatteryCard({
             ...(!expanded && { '@container (max-width: 150px)': { fontSize: '0.8rem' } }),
           }}
         >
-          {robot.teamNumber ?? robot.station}
+          {robot.teamNumber ? <TeamNumber team={robot.teamNumber} /> : robot.station}
           {isDuplicate && (
             // One team, two robots: the robot's name says which
             <span style={{ color: 'rgba(255,255,255,0.55)', fontWeight: 500, fontSize: '0.75em' }}>
@@ -1791,8 +1793,9 @@ const BatteryGroup = memo(function BatteryGroup({
 
   return (
     <Box
-      sx={
-        vertical
+      sx={{
+        ...teamColumn(robots.map(r => r.teamNumber)),
+        ...(vertical
           ? { display: 'flex', flexDirection: 'column', gap: 1, alignItems: 'center' }
           : {
               flex: 1,
@@ -1802,8 +1805,8 @@ const BatteryGroup = memo(function BatteryGroup({
               gap: 1,
               justifyContent: align === 'right' ? 'flex-end' : 'flex-start',
               alignItems: 'center',
-            }
-      }
+            }),
+      }}
     >
       {mine.map(robot => (
         <BatteryCard
@@ -1846,6 +1849,7 @@ const BatteryPanel = memo(function BatteryPanel({
   const matchAlliances = matchAlliancesKey ? (matchAlliancesKey.split(',') as Alliance[]) : [];
 
   const panelSx = {
+    ...teamColumn(robots.map(r => r.teamNumber)),
     // Grows into the space the score area gives up (and back); basis stays
     // auto so only flex-grow animates.
     flex: `${expanded ? 1 : 0} 0 auto`,

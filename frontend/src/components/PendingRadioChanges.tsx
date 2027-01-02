@@ -8,6 +8,8 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import CloseIcon from '@mui/icons-material/Close';
 import { TeamAvatar } from './TeamAvatar';
+import { TeamNumber } from './TeamNumber';
+import { teamColumn } from '../utils/teamNumber';
 import {
   StationNameList,
   type PendingChangeView,
@@ -94,15 +96,19 @@ function entries(changes: Record<string, StagedStationChange | null> | undefined
 function ChangeLines({ lines, showSlot }: { lines: ChangeLine[]; showSlot: boolean }) {
   const latest = useLatest();
   const radio = latest?.radioUpdate?.stationStatuses;
+  const currentOn = (station: StationName) => radio?.[station]?.ssid || undefined;
+  const texts = lines.map(l => describeStationChange(l.change, currentOn(l.station)));
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, my: 1 }}>
-      {lines.map(({ station, change }) => {
-        const current = radio?.[station]?.ssid || undefined;
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, my: 1, ...teamColumn(texts) }}>
+      {lines.map(({ station, change }, i) => {
+        const current = currentOn(station);
         const team = teamOfSsid(change?.ssid ?? current);
         return (
           <Box key={station} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <TeamAvatar teamNumber={team} size={24} />
-            <Typography variant="body2">{describeStationChange(change, current)}</Typography>
+            <Typography variant="body2">
+              <TeamNumber team={texts[i]} />
+            </Typography>
             {showSlot && (
               <Chip label={prettyStationName(station)} size="small" variant="outlined" sx={{ height: 20 }} />
             )}
@@ -118,12 +124,12 @@ function ChangeLines({ lines, showSlot }: { lines: ChangeLine[]; showSlot: boole
  *  leave, or drop a request). */
 function PendingChangeLines({ changes }: { changes: PendingChangeView[] }) {
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, my: 1 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, my: 1, ...teamColumn(changes.map(c => c.ssid)) }}>
       {changes.map(change => (
         <Box key={change.id} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <TeamAvatar teamNumber={teamOfSsid(change.ssid)} size={24} />
           <Typography variant="body2" sx={{ flex: 1 }}>
-            {describePendingChange(change)}
+            <TeamNumber team={describePendingChange(change)} />
           </Typography>
           {change.station && (
             <Chip label={prettyStationName(change.station)} size="small" variant="outlined" sx={{ height: 20 }} />

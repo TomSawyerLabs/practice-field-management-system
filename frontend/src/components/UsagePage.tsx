@@ -8,6 +8,8 @@ import Chip from '@mui/material/Chip';
 import { useUsageState } from '../hooks/useBackend';
 import { UsageSession } from '../../../src/types';
 import { TeamAvatar } from './TeamAvatar';
+import { TeamNumber } from './TeamNumber';
+import { teamColumn } from '../utils/teamNumber';
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
@@ -181,7 +183,16 @@ export function UsagePage() {
             <Typography variant="h6" sx={{ mb: 2 }}>
               Team Breakdown
             </Typography>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: 'auto 1fr',
+                alignItems: 'center',
+                columnGap: 1.5,
+                rowGap: 1,
+                ...teamColumn(allTeams.map(t => t.team)),
+              }}
+            >
               {allTeams.map(t => (
                 <TeamUsageRow key={t.team} usage={t} maxFieldTime={allTeams[0].fieldTimeMs} />
               ))}
@@ -197,7 +208,7 @@ export function UsagePage() {
             <Typography variant="h6" sx={{ mb: 2 }}>
               Daily Breakdown
             </Typography>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, ...teamColumn(allTeams.map(t => t.team)) }}>
               {dailySummaries.map(day => (
                 <DaySection key={day.date} day={day} />
               ))}
@@ -242,11 +253,11 @@ function TeamUsageRow({ usage, maxFieldTime }: { usage: TeamUsage; maxFieldTime:
   const barWidth = maxFieldTime > 0 ? (usage.fieldTimeMs / maxFieldTime) * 100 : 0;
 
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 80 }}>
+    <Box sx={{ display: 'contents' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
         <TeamAvatar teamNumber={usage.team} size={20} />
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
-          {usage.team}
+          <TeamNumber team={usage.team} />
         </Typography>
         {usage.active && (
           <Chip
@@ -258,9 +269,7 @@ function TeamUsageRow({ usage, maxFieldTime }: { usage: TeamUsage; maxFieldTime:
           />
         )}
       </Box>
-      <Box
-        sx={{ flex: 1, position: 'relative', height: 24, borderRadius: 1, overflow: 'hidden', bgcolor: 'action.hover' }}
-      >
+      <Box sx={{ position: 'relative', height: 24, borderRadius: 1, overflow: 'hidden', bgcolor: 'action.hover' }}>
         <Box
           sx={{
             position: 'absolute',
@@ -317,8 +326,8 @@ function DaySection({ day }: { day: DailySummary }) {
         {day.teams.map(t => (
           <Box key={t.team} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <TeamAvatar teamNumber={t.team} size={16} />
-            <Typography variant="body2" sx={{ fontWeight: 500, minWidth: 50 }}>
-              {t.team}
+            <Typography variant="body2" sx={{ fontWeight: 500, mr: 1 }}>
+              <TeamNumber team={t.team} />
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {formatHours(t.fieldTimeMs)}

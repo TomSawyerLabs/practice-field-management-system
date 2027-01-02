@@ -28,6 +28,8 @@ import {
 import { ordinal, queueStanding, wifiQrText } from '../../../src/queueStanding';
 import { formatQueueTime } from './QueueNextUp';
 import { useTeamLogin } from './TeamLogin';
+import { TeamNumber } from './TeamNumber';
+import { allianceSlots, teamColumn } from '../utils/teamNumber';
 
 const KIOSK = new URLSearchParams(window.location.search).has('kiosk');
 const TEAM_KEY = 'line-team';
@@ -140,15 +142,25 @@ function Matches({ queue }: { queue: QueueState }) {
   const onDeck = queue.entries.find(e => e.status === 'onDeck');
   const queued = queue.entries.filter(e => e.status === 'queued');
   const more = queued.length - UPCOMING;
+  const upNext = queued.slice(0, UPCOMING);
+  const shown = [playing, onDeck, ...upNext].filter(e => e !== undefined);
+  const slots = allianceSlots(upNext);
   return (
-    <>
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 2,
+        ...teamColumn(shown.flatMap(e => [...e.red, ...e.blue])),
+      }}
+    >
       {playing && <Match entry={playing} label="Playing now" />}
       {onDeck && <Match entry={onDeck} label="On deck" highlight="#66bb6a" noShows={queue.noShows} />}
       {queued.length > 0 && (
         <Card>
           <Heading>Up next</Heading>
-          {queued.slice(0, UPCOMING).map(entry => (
-            <MatchTeams key={entry.id} entry={entry} />
+          {upNext.map(entry => (
+            <MatchTeams key={entry.id} entry={entry} slots={slots} />
           ))}
           {more > 0 && <Typography color="text.secondary">+{more} more</Typography>}
         </Card>
@@ -158,7 +170,7 @@ function Matches({ queue }: { queue: QueueState }) {
           <Typography sx={{ fontSize: KIOSK ? '1.4rem' : undefined }}>No matches lined up yet.</Typography>
         </Card>
       )}
-    </>
+    </Box>
   );
 }
 
@@ -181,10 +193,21 @@ function Match({
   );
 }
 
-function MatchTeams({ entry, big = false, noShows = [] }: { entry: QueueEntry; big?: boolean; noShows?: number[] }) {
+function MatchTeams({
+  entry,
+  big = false,
+  noShows = [],
+  slots,
+}: {
+  entry: QueueEntry;
+  big?: boolean;
+  noShows?: number[];
+  slots?: Record<Alliance, number>;
+}) {
   const time = formatQueueTime(entry.scheduledAt);
   // Three five-digit teams don't fit a phone at the big size
-  const long = Math.max(entry.red.join('').length, entry.blue.join('').length) > 12;
+  const digits = Math.max(...[...entry.red, ...entry.blue].map(team => String(team).length));
+  const long = digits * Math.max(entry.red.length, entry.blue.length) > 12;
   const size = `${(big && (KIOSK || !long) ? 1.7 : 1.25) * (KIOSK ? 1.3 : 1)}rem`;
   const side = (alliance: Alliance) => (
     <Box
@@ -192,17 +215,27 @@ function MatchTeams({ entry, big = false, noShows = [] }: { entry: QueueEntry; b
       sx={{ color: COLOR[alliance], fontWeight: 700, display: 'flex', flexWrap: 'wrap', columnGap: 1.5 }}
       aria-label={`${alliance} alliance`}
     >
-      {entry[alliance].length === 0
-        ? '—'
-        : entry[alliance].map(team => (
-            <Box
-              key={team}
-              component="span"
-              sx={noShows.includes(team) ? { opacity: 0.6, textDecoration: 'line-through' } : undefined}
-            >
-              {team}
-            </Box>
-          ))}
+      {entry[alliance].map(team => (
+        <Box
+          key={team}
+          component="span"
+          sx={noShows.includes(team) ? { opacity: 0.6, textDecoration: 'line-through' } : undefined}
+        >
+          <TeamNumber team={team} />
+        </Box>
+      ))}
+      {entry[alliance].length === 0 && (
+        <Box component="span" sx={{ minWidth: 'calc(var(--team-digits) * 1ch)' }}>
+          —
+        </Box>
+      )}
+      {KIOSK &&
+        slots &&
+        Array.from({ length: Math.max(0, slots[alliance] - Math.max(1, entry[alliance].length)) }, (_, i) => (
+          <span key={i}>
+            <TeamNumber team={null} />
+          </span>
+        ))}
     </Box>
   );
   return (
@@ -228,7 +261,7 @@ function MatchTeams({ entry, big = false, noShows = [] }: { entry: QueueEntry; b
       >
         {side('red')}
         {KIOSK && (
-          <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.7em', mx: 1.5 }}>
+          <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.7em', mx: 1 }}>
             vs
           </Box>
         )}
@@ -252,15 +285,37 @@ function Line({ queue }: { queue: QueueState }) {
       ) : (
         <Box
           component="ol"
-          sx={{ m: 0, mt: 0.5, p: 0, listStyle: 'none', display: 'flex', flexWrap: 'wrap', columnGap: 3, rowGap: 0.5 }}
+          sx={{
+            m: 0,
+            mt: 0.5,
+            p: 0,
+            listStyle: 'none',
+            fontSize: KIOSK ? '1.6rem' : '1.2rem',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, 7.5em)',
+            columnGap: 2.5,
+            rowGap: 0.5,
+            ...teamColumn(line.map(e => e.team)),
+          }}
         >
           {line.map((entry, i) => (
-            <Box component="li" key={entry.team} sx={{ fontSize: KIOSK ? '1.6rem' : '1.2rem' }}>
-              <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.75em', mr: 0.75 }}>
+            <Box component="li" key={entry.team} sx={{ whiteSpace: 'nowrap' }}>
+              <Box
+                component="span"
+                sx={{
+                  display: 'inline-block',
+                  // "1." is as wide as "10." once the line is that long
+                  minWidth: line.length > 9 ? '1.5em' : undefined,
+                  textAlign: 'right',
+                  color: 'text.secondary',
+                  fontSize: '0.75em',
+                  mr: 0.75,
+                }}
+              >
                 {i + 1}.
               </Box>
               <Box component="span" sx={{ fontWeight: 700, color: entry.alliance && COLOR[entry.alliance] }}>
-                {entry.team}
+                <TeamNumber team={entry.team} />
               </Box>
               {entry.alliance && (
                 <Box component="span" sx={{ color: 'text.secondary', fontSize: '0.75em', ml: 0.75 }}>

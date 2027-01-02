@@ -15,6 +15,7 @@ import {
   sendStationSelfUndisable,
 } from '../hooks/useBackend';
 import { describeStopPress, type StopPress } from '../utils/stopDelivery';
+import { splitTeamLabel, teamColumn } from '../utils/teamNumber';
 import { STOPS_OFFLINE } from './FieldEStop';
 import { useMatchAudio, usePeriodCues } from '../hooks/useMatchAudio';
 
@@ -321,9 +322,20 @@ function updateConsole(state: ConsoleState) {
   robotsEl.style.display = astopLive ? 'none' : 'flex';
   if (!astopLive) {
     robotsEl.innerHTML = '';
+    const digits = teamColumn(robots.map(r => r.team))['--team-digits'];
     for (const r of robots) {
       const chip = doc.createElement('span');
-      chip.textContent = `${r.team ?? '—'} ${r.ready ? '✓' : '·'}`;
+      // TeamNumber by hand: this window has no React
+      const [number, rest] = splitTeamLabel(r.team ?? '—');
+      const num = doc.createElement('span');
+      num.textContent = number;
+      num.style.cssText =
+        `display:inline-block;min-width:${number ? digits : 0}ch;` +
+        'text-align:right;font-variant-numeric:tabular-nums;';
+      const mark = doc.createElement('span');
+      mark.textContent = r.ready ? '✓' : '·';
+      mark.style.cssText = 'display:inline-block;width:1em;margin-left:4px;text-align:center;';
+      chip.append(num, rest, mark);
       const red = r.alliance === 'red';
       chip.style.cssText =
         'padding:3px 12px;border-radius:999px;font-size:14px;font-weight:600;' +

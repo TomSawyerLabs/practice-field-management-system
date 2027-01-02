@@ -16,6 +16,7 @@ import { TeamLoginsSection } from './TeamLoginsAdmin';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { TeamAvatar } from './TeamAvatar';
+import { TeamNumber } from './TeamNumber';
 import { FieldEStopControl, stopWaitReason } from './FieldEStop';
 
 import Table from '@mui/material/Table';
@@ -110,6 +111,7 @@ import {
   sendUpdateSetupSettings,
 } from '../hooks/useBackend';
 import { fieldIsFull, parkedHostStations } from '../utils/fieldIssues';
+import { teamColumn } from '../utils/teamNumber';
 
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
@@ -360,7 +362,7 @@ function ConnectedTeamRow({ row, isHost }: { row: TeamRow; isHost: boolean }) {
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <TeamAvatar teamNumber={teamNumber} size={28} />
           <Typography variant="subtitle1" fontWeight="bold" sx={{ whiteSpace: 'nowrap' }}>
-            {label}
+            <TeamNumber team={label} />
           </Typography>
           {isHost && <Chip label="Host" size="small" color="info" variant="outlined" />}
         </Box>
@@ -472,7 +474,7 @@ function StationControlSection() {
                   <TableCell />
                 </TableRow>
               </TableHead>
-              <TableBody>
+              <TableBody sx={teamColumn(sorted.map(row => row.label))}>
                 {sorted.map(row => (
                   <ConnectedTeamRow key={row.station} row={row} isHost={hostTeams.includes(row.teamNumber)} />
                 ))}

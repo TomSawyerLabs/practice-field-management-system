@@ -7,8 +7,10 @@ import Link from '@mui/material/Link';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { TeamAvatar } from './TeamAvatar';
+import { TeamNumber } from './TeamNumber';
 import type { Alliance, QueueEntry, QueueState } from '../../../src/types';
 import { useMatchState, useQueueState, sendQueueAdmin } from '../hooks/useBackend';
+import { teamColumn } from '../utils/teamNumber';
 
 export const ALLIANCE_COLOR: Record<Alliance, string> = { red: '#d32f2f', blue: '#1565c0' };
 
@@ -37,8 +39,47 @@ export function entryStatusLabel(status: QueueEntry['status']): string {
   }
 }
 
-/** One alliance's teams as chips. A no-show is outlined and says so. */
-export function AllianceTeams({
+/** A match's teams as chips, red over blue, each team under the one above.
+ *  Where they don't fit side by side, each alliance wraps on its own. The
+ *  list they're in sets `teamColumn()`, so matches line up with each other. */
+export function MatchTeamChips({
+  entry,
+  noShows = [],
+  onSwap,
+}: {
+  entry: QueueEntry;
+  noShows?: number[];
+  /** Offered per no-show: swap in the next team from the line. */
+  onSwap?: (team: number) => void;
+}) {
+  // The alliance and three plain chips fit in 340 px. A column with a no-show is wider.
+  const wide = 340 + 120 * [0, 1, 2].filter(i => [entry.red[i], entry.blue[i]].some(t => noShows.includes(t))).length;
+  return (
+    <Box sx={{ containerType: 'inline-size' }}>
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 0.75,
+          [`@container (min-width: ${wide}px)`]: {
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, max-content)',
+            justifyItems: 'start',
+            // && to win over the rows' own flex
+            '&& > *, && > * > .teams': { display: 'contents' },
+            '& .alliance': { gridColumnStart: 1 },
+          },
+        }}
+      >
+        <AllianceTeams teams={entry.red} alliance="red" noShows={noShows} onSwap={onSwap} />
+        <AllianceTeams teams={entry.blue} alliance="blue" noShows={noShows} onSwap={onSwap} />
+      </Box>
+    </Box>
+  );
+}
+
+/** One alliance's teams. A no-show is outlined and says so. */
+function AllianceTeams({
   teams,
   alliance,
   noShows,
@@ -46,41 +87,48 @@ export function AllianceTeams({
 }: {
   teams: number[];
   alliance: Alliance;
-  noShows?: number[];
-  /** Offered per no-show: swap in the next team from the line. */
+  noShows: number[];
   onSwap?: (team: number) => void;
 }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
+    <Box sx={{ display: 'flex', gap: 0.75 }}>
       <Chip
+        className="alliance"
         label={alliance === 'red' ? 'Red' : 'Blue'}
         size="small"
         sx={{ backgroundColor: ALLIANCE_COLOR[alliance], color: '#fff', fontWeight: 700, minWidth: 48 }}
       />
-      {teams.length === 0 && (
-        <Typography variant="body2" sx={{ color: 'text.disabled' }}>
-          nobody
-        </Typography>
-      )}
-      {teams.map(team => {
-        const noShow = noShows?.includes(team) ?? false;
-        return (
-          <Tooltip key={team} title={noShow ? 'No robot on the field and not joined — the clock has run out' : ''}>
-            <Chip
-              avatar={<TeamAvatar teamNumber={team} size={22} />}
-              label={noShow ? `${team} · no-show` : String(team)}
-              size="small"
-              variant={noShow ? 'outlined' : 'filled'}
-              color={noShow ? 'warning' : 'default'}
-              onDelete={noShow && onSwap ? () => onSwap(team) : undefined}
-              deleteIcon={
-                noShow && onSwap ? <span style={{ fontSize: '0.7rem', padding: '0 4px' }}>swap</span> : undefined
-              }
-              sx={{ fontFamily: 'monospace' }}
-            />
-          </Tooltip>
-        );
-      })}
+      <Box className="teams" sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
+        {teams.length === 0 && (
+          <Typography variant="body2" sx={{ color: 'text.disabled' }}>
+            nobody
+          </Typography>
+        )}
+        {teams.map(team => {
+          const noShow = noShows.includes(team);
+          return (
+            <Tooltip key={team} title={noShow ? 'No robot on the field and not joined — the clock has run out' : ''}>
+              <Chip
+                avatar={<TeamAvatar teamNumber={team} size={22} />}
+                label={
+                  <>
+                    <TeamNumber team={team} />
+                    {noShow && ' · no-show'}
+                  </>
+                }
+                size="small"
+                variant={noShow ? 'outlined' : 'filled'}
+                color={noShow ? 'warning' : 'default'}
+                onDelete={noShow && onSwap ? () => onSwap(team) : undefined}
+                deleteIcon={
+                  noShow && onSwap ? <span style={{ fontSize: '0.7rem', padding: '0 4px' }}>swap</span> : undefined
+                }
+                sx={{ fontFamily: 'monospace' }}
+              />
+            </Tooltip>
+          );
+        })}
+      </Box>
     </Box>
   );
 }
@@ -132,9 +180,8 @@ export function QueueNextUp({ linkToQueue = false }: { linkToQueue?: boolean }) 
 
         {next ? (
           <>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, mb: 1.5 }}>
-              <AllianceTeams teams={next.red} alliance="red" noShows={noShows} onSwap={swap} />
-              <AllianceTeams teams={next.blue} alliance="blue" noShows={noShows} onSwap={swap} />
+            <Box sx={{ mb: 1.5, ...teamColumn([...next.red, ...next.blue]) }}>
+              <MatchTeamChips entry={next} noShows={noShows} onSwap={swap} />
             </Box>
             {next.notes && (
               <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>

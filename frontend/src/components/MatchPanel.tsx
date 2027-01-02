@@ -8,6 +8,7 @@ import Chip from '@mui/material/Chip';
 import Alert from '@mui/material/Alert';
 import Typography from '@mui/material/Typography';
 import { TeamAvatar } from './TeamAvatar';
+import { TeamNumber } from './TeamNumber';
 import { AStopPopout, openMatchPopup } from './AStopPopout';
 import { StopPressNotes } from './FieldEStop';
 import { MatchPhase, StationName, StationControlState } from '../../../src/types';
@@ -26,6 +27,7 @@ import {
 } from '../hooks/useBackend';
 import { MatchTimeline } from './MatchTimeline';
 import { phaseLabel } from '../utils/matchFormat';
+import { teamColumn } from '../utils/teamNumber';
 
 const phaseColors: Record<MatchPhase, string> = {
   idle: 'text.secondary',
@@ -317,11 +319,18 @@ function controlChipLabel(
   allStates: Partial<Record<StationName, StationControlState>>,
 ) {
   const label = state && teamLabelAmong(state, Object.values(allStates));
-  const readySuffix = state?.ready ? ' \u2713' : '';
+  // Its room is kept before it shows, so the chips stay in line
+  const readySuffix = <span style={{ visibility: state?.ready ? undefined : 'hidden' }}> {'\u2713'}</span>;
   const alliance = state?.alliance;
   const allianceTag = alliance ? `${alliance === 'red' ? 'R' : 'B'}` : '';
-  if (label) return `${allianceTag} ${label}${readySuffix}`;
-  return `No Team${readySuffix}`;
+  return label ? (
+    <>
+      {allianceTag} <TeamNumber team={label} />
+      {readySuffix}
+    </>
+  ) : (
+    <>No Team{readySuffix}</>
+  );
 }
 
 /**
@@ -438,7 +447,14 @@ export function MatchPanelForControl({ station }: { station: StationName; ssid: 
               </Typography>
             )}
             {(redStations.length > 0 || blueStations.length > 0) && (
-              <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  gap: 2,
+                  flexWrap: 'wrap',
+                  ...teamColumn(joinedStations.map(s => stationStates[s]?.teamNumber)),
+                }}
+              >
                 {redStations.length > 0 && (
                   <Box>
                     <Typography variant="caption" sx={{ color: 'error.main', fontWeight: 700 }}>

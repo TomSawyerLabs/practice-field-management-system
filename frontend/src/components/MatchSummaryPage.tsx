@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
@@ -10,6 +10,8 @@ import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
 import BoltIcon from '@mui/icons-material/Bolt';
 import type { Alliance, PublicMatchSummary } from '../../../src/types';
 import { formatBytes } from './MatchVideoCard';
+import { TeamNumber } from './TeamNumber';
+import { teamColumn } from '../utils/teamNumber';
 
 /**
  * What a drive team lands on after scanning the post-match QR code:
@@ -270,20 +272,33 @@ function AllianceColumn({ summary, alliance, won }: { summary: PublicMatchSummar
           sensors counted {live}; reviewed by {review.reviewer}
         </Typography>
       )}
-      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, mt: 1 }}>
-        {teams.map(t => (
-          <Box key={t.station} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <img
-              src={t.avatarUrl}
-              alt=""
-              width={24}
-              height={24}
-              style={{ borderRadius: 4 }}
-              onError={e => ((e.currentTarget as HTMLImageElement).style.display = 'none')}
-            />
-            <Typography sx={{ fontWeight: 600 }}>{t.label ?? t.teamNumber}</Typography>
-          </Box>
-        ))}
+      {/* Logos in one column, numbers in the next */}
+      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1 }}>
+        <Box
+          sx={{
+            display: 'grid',
+            alignItems: 'center',
+            justifyItems: 'start',
+            rowGap: 0.5,
+            ...teamColumn(teams.map(t => t.label ?? t.teamNumber)),
+          }}
+        >
+          {teams.map(t => (
+            <Fragment key={t.station}>
+              <img
+                src={t.avatarUrl}
+                alt=""
+                width={24}
+                height={24}
+                style={{ gridColumn: 1, borderRadius: 4, marginRight: 8 }}
+                onError={e => ((e.currentTarget as HTMLImageElement).style.display = 'none')}
+              />
+              <Typography sx={{ gridColumn: 2, fontWeight: 600 }}>
+                <TeamNumber team={t.label ?? t.teamNumber} />
+              </Typography>
+            </Fragment>
+          ))}
+        </Box>
       </Box>
     </Box>
   );

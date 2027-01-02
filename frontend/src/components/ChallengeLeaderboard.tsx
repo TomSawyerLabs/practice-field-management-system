@@ -15,9 +15,11 @@ import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Typography from '@mui/material/Typography';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { ChallengeLeaderboardTables, ChallengeTiming, isCountUpTiming } from '../../../src/types';
 import { CHALLENGE_COLOR } from '../utils/matchFormat';
+import { teamColumn } from '../utils/teamNumber';
+import { TeamNumber } from './TeamNumber';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
@@ -52,7 +54,14 @@ export function ChallengeLeaderboard({
   if (tables.length === 0 && (compact || !emptyText)) return null;
 
   const body = (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: compact ? 2 : 3 }}>
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: compact ? 2 : 3,
+        ...teamColumn(tables.flatMap(t => t.rows.flatMap(r => r.teams))),
+      }}
+    >
       {tables.map(({ timing, rows }) => (
         <Box key={timing}>
           <Typography
@@ -94,7 +103,12 @@ export function ChallengeLeaderboard({
                     color: compact ? '#fff' : 'text.primary',
                   }}
                 >
-                  {row.teams.join(' + ')}
+                  {row.teams.map((team, j) => (
+                    <Fragment key={team}>
+                      {j > 0 && ' + '}
+                      <TeamNumber team={team} />
+                    </Fragment>
+                  ))}
                 </Typography>
                 <Typography
                   sx={{

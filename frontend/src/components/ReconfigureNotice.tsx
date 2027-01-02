@@ -7,7 +7,9 @@ import Typography from '@mui/material/Typography';
 import WifiIcon from '@mui/icons-material/Wifi';
 import type { ReconfigProgress } from '../hooks/useReconfigProgress';
 import { describeReconfigureChanges, type ReconfigureLine } from '../utils/reconfigureChanges';
+import { teamColumn } from '../utils/teamNumber';
 import { TeamAvatar } from './TeamAvatar';
+import { TeamNumber } from './TeamNumber';
 
 /** Seconds left on the countdown, and how far along it is (0–100). Null
  *  until the start of the reconfigure is known. */
@@ -34,7 +36,15 @@ function ChangeList({ lines, size }: { lines: ReconfigureLine[]; size: 'small' |
   return (
     <Box
       component="ul"
-      sx={{ listStyle: 'none', p: 0, m: 0, display: 'flex', flexDirection: 'column', gap: large ? 1.5 : 0.5 }}
+      sx={{
+        listStyle: 'none',
+        p: 0,
+        m: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: large ? 1.5 : 0.5,
+        ...teamColumn(lines.map(l => l.text)),
+      }}
     >
       {lines.map(l => (
         <Box component="li" key={`${l.kind}-${l.ssid}`} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -49,7 +59,7 @@ function ChangeList({ lines, size }: { lines: ReconfigureLine[]; size: 'small' |
           />
           <TeamAvatar teamNumber={l.team} size={large ? 56 : 24} />
           <Typography sx={{ fontSize: large ? '2.4rem' : '0.95rem', fontWeight: l.kind === 'join' ? 700 : 400 }}>
-            {l.text}
+            <TeamNumber team={l.text} />
           </Typography>
         </Box>
       ))}

@@ -24,6 +24,7 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import Tooltip from '@mui/material/Tooltip';
 import IconButton from '@mui/material/IconButton';
 import { TeamAvatar } from './TeamAvatar';
+import { TeamNumber } from './TeamNumber';
 import {
   Alliance,
   MatchPhase,
@@ -95,6 +96,7 @@ import {
 } from './FieldEStop';
 import { MatchTimer, PHASE_HEX, getActiveColor } from './MatchTimer';
 import { gameOf, inactiveGoalNow, teleopBoundaries } from '../utils/game';
+import { teamColumn } from '../utils/teamNumber';
 import { phaseLabel, formatName, isChallengeConfig, CHALLENGE_COLOR, challengeElapsed } from '../utils/matchFormat';
 
 // ── Phase display helpers ───────────────────────────────────────────
@@ -726,7 +728,14 @@ function CreatedView({
                 )}, this match cancels itself so it does not keep holding teams' Wi-Fi requests.`}
             </Typography>
           ) : (
-            <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+            <Box
+              sx={{
+                display: 'flex',
+                gap: 4,
+                flexWrap: 'wrap',
+                ...teamColumn(joinedStations.map(s => teamLabel(stationStates[s], stationStates, spare))),
+              }}
+            >
               {/* Red Alliance */}
               <Box sx={{ flex: 1, minWidth: 200 }}>
                 <Typography variant="subtitle2" sx={{ color: 'error.main', fontWeight: 700, mb: 1 }}>
@@ -965,7 +974,7 @@ function ParticipantRow({
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <TeamAvatar teamNumber={state?.teamNumber} size={22} />
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
-          {teamLabel(state, allStates, spare)}
+          <TeamNumber team={teamLabel(state, allStates, spare)} />
         </Typography>
         {state?.ready && <Chip label="Ready" color="success" size="small" sx={{ height: 20, fontSize: '0.7rem' }} />}
         {/* The team's Ready button is greyed while this shows: the field has
@@ -1036,6 +1045,7 @@ function ActiveMatchView({
   matchState: NonNullable<ReturnType<typeof useMatchState>>;
   activeColor: string;
 }) {
+  const spare = useSpareLabel();
   const { phase, remainingTime, totalMatchTime, config, stationStates, awaitingAutoWinner, resumeAt } = matchState;
 
   const isPaused = phase === 'paused';
@@ -1169,7 +1179,14 @@ function ActiveMatchView({
           <Typography variant="h6" sx={{ mb: 1 }}>
             Participants
           </Typography>
-          <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+          <Box
+            sx={{
+              display: 'flex',
+              gap: 4,
+              flexWrap: 'wrap',
+              ...teamColumn(joinedStations.map(s => teamLabel(stationStates[s], stationStates, spare))),
+            }}
+          >
             <Box sx={{ flex: 1, minWidth: 200 }}>
               <Typography variant="subtitle2" sx={{ color: 'error.main', fontWeight: 700, mb: 0.5 }}>
                 Red Alliance
@@ -1295,14 +1312,16 @@ function EStopsOutsideMatch({ stationStates }: { stationStates: MatchState['stat
   return (
     <Alert severity="error" sx={{ mb: 2, '& .MuiAlert-message': { width: '100%' } }}>
       Out of a match, e-stopped on their own:
-      {stopped.map(s => (
-        <Box key={s} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mt: 0.5 }}>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            {teamLabel(stationStates[s], stationStates, spare)}
-          </Typography>
-          <ClearEStopButton station={s} state={stationStates[s]} />
-        </Box>
-      ))}
+      <Box sx={teamColumn(stopped.map(s => teamLabel(stationStates[s], stationStates, spare)))}>
+        {stopped.map(s => (
+          <Box key={s} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mt: 0.5 }}>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              <TeamNumber team={teamLabel(stationStates[s], stationStates, spare)} />
+            </Typography>
+            <ClearEStopButton station={s} state={stationStates[s]} />
+          </Box>
+        ))}
+      </Box>
       {waiting > 0 && (
         <Typography variant="body2" sx={{ mt: 0.5 }}>
           {stopWaitReason(waiting)}
@@ -1383,7 +1402,7 @@ function ActiveParticipantRow({ station, state }: { station: StationName; state:
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <TeamAvatar teamNumber={state?.teamNumber} size={22} />
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            {teamLabel(state, allStates, spare)}
+            <TeamNumber team={teamLabel(state, allStates, spare)} />
           </Typography>
           {isEStopped && (
             <Chip
@@ -1521,7 +1540,14 @@ function PostMatchView({ matchState }: { matchState: NonNullable<ReturnType<type
             <Typography variant="h6" sx={{ mb: 1 }}>
               Participants
             </Typography>
-            <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+            <Box
+              sx={{
+                display: 'flex',
+                gap: 4,
+                flexWrap: 'wrap',
+                ...teamColumn(joinedStations.map(s => teamLabel(stationStates[s], stationStates, spare))),
+              }}
+            >
               {redStations.length > 0 && (
                 <Box sx={{ flex: 1, minWidth: 200 }}>
                   <Typography variant="subtitle2" sx={{ color: 'error.main', fontWeight: 700, mb: 0.5 }}>
@@ -1544,7 +1570,7 @@ function PostMatchView({ matchState }: { matchState: NonNullable<ReturnType<type
                       >
                         <TeamAvatar teamNumber={stationStates[s]?.teamNumber} size={20} />
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                          {teamLabel(stationStates[s], stationStates, spare)}
+                          <TeamNumber team={teamLabel(stationStates[s], stationStates, spare)} />
                         </Typography>
                       </Box>
                     ))}
@@ -1573,7 +1599,7 @@ function PostMatchView({ matchState }: { matchState: NonNullable<ReturnType<type
                       >
                         <TeamAvatar teamNumber={stationStates[s]?.teamNumber} size={20} />
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                          {teamLabel(stationStates[s], stationStates, spare)}
+                          <TeamNumber team={teamLabel(stationStates[s], stationStates, spare)} />
                         </Typography>
                       </Box>
                     ))}
@@ -1765,9 +1791,8 @@ function HistoryTeams({
     <Box
       sx={{
         display: 'flex',
-        gap: 1,
-        minWidth: 0,
-        overflow: 'hidden',
+        flexWrap: 'wrap',
+        columnGap: 1,
         justifyContent: align === 'right' ? 'flex-end' : 'flex-start',
       }}
     >
@@ -1775,7 +1800,7 @@ function HistoryTeams({
         <Box key={t.station} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, whiteSpace: 'nowrap' }}>
           <TeamAvatar teamNumber={t.teamNumber} size={16} />
           <Typography variant="body2" sx={{ fontWeight: 500, color }}>
-            {teamLabelAmong(t, all, spare)}
+            <TeamNumber team={teamLabelAmong(t, all, spare)} />
           </Typography>
         </Box>
       ))}
@@ -1797,7 +1822,20 @@ function MatchHistorySection({ matches }: { matches: MatchHistoryEntry[] }) {
           </Button>
         </Box>
 
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <Box
+          sx={{
+            display: 'grid',
+            // #  | red teams | red score | — | blue score | blue teams | duration | actions | end | ago
+            // Every row shares these columns, so they line up down the list. The
+            // teams get what's left over, and wrap before they'd be cut off.
+            gridTemplateColumns:
+              'auto minmax(min-content, 1fr) auto auto auto minmax(min-content, 1fr) repeat(4, auto)',
+            columnGap: 1,
+            rowGap: 1,
+            overflowX: 'auto',
+            ...teamColumn(matches.flatMap(m => m.teams.map(t => t.teamNumber))),
+          }}
+        >
           {reversed.map((match, i) => (
             <MatchHistoryRow key={match.startedAt} match={match} index={matches.length - i} />
           ))}
@@ -1880,12 +1918,9 @@ function MatchHistoryRow({ match, index }: { match: MatchHistoryEntry; index: nu
     <Box
       sx={{
         display: 'grid',
-        // #  | red teams | red score | — | blue score | blue teams | duration | actions | end | ago
-        // The two team columns share the leftover width equally and the score
-        // columns are fixed, so the red|blue split sits at the same x on every row.
-        gridTemplateColumns: '36px minmax(0, 1fr) 64px 16px 64px minmax(0, 1fr) 44px auto 28px 56px',
+        gridColumn: '1 / -1',
+        gridTemplateColumns: 'subgrid',
         alignItems: 'center',
-        columnGap: 1,
         px: 1.5,
         py: 0.75,
         borderRadius: 1,

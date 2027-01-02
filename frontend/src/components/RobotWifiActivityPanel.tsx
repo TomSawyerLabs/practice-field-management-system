@@ -6,6 +6,8 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import type { RobotWifiScanState } from '../../../src/types';
 import { clockTime, robotWifiUnderWay, utcTime } from '../utils/robotWifiActivity';
+import { teamColumn } from '../utils/teamNumber';
+import { TeamNumber } from './TeamNumber';
 
 const SHOWN = 8;
 const TONE_COLOR = { info: 'text.primary', good: 'success.main', bad: 'warning.main' } as const;
@@ -37,7 +39,7 @@ export function RobotWifiActivityPanel({ scan, now }: { scan: RobotWifiScanState
           Nothing heard yet.
         </Typography>
       ) : (
-        <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
+        <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', ...teamColumn(shown.map(e => e.robot)) }}>
           {shown.map((e, i) => (
             <Box component="li" key={`${e.at}-${i}`} sx={{ display: 'flex', gap: 1, alignItems: 'baseline' }}>
               <Tooltip title={utcTime(e.at)} arrow enterTouchDelay={0}>
@@ -49,7 +51,10 @@ export function RobotWifiActivityPanel({ scan, now }: { scan: RobotWifiScanState
                 </Typography>
               </Tooltip>
               <Typography variant="body2" sx={{ color: TONE_COLOR[e.tone], minWidth: 0 }}>
-                <b>{e.robot}</b> {e.text}
+                <b>
+                  <TeamNumber team={e.robot} />
+                </b>{' '}
+                {e.text}
               </Typography>
             </Box>
           ))}

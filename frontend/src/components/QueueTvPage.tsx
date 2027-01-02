@@ -16,6 +16,8 @@ import { useCastReceiverRegistration } from '../hooks/useCastReceiverRegistratio
 import { switchScoreboardView } from '../utils/scoreboardView';
 import { ControlChip } from './ControlChip';
 import { TeamAvatar } from './TeamAvatar';
+import { TeamNumber } from './TeamNumber';
+import { allianceSlots, teamColumn } from '../utils/teamNumber';
 import { formatQueueTime } from './QueueNextUp';
 
 const ALLIANCE_COLOR: Record<Alliance, string> = { red: '#ef5350', blue: '#42a5f5' };
@@ -122,17 +124,28 @@ function QueueBoard({ queue }: { queue: QueueState }) {
   const queued = queue.entries.filter(e => e.status === 'queued').slice(0, UPCOMING);
   const noShows = queue.noShows ?? [];
   const nothingQueued = !playing && !onDeck && queued.length === 0;
+  const shown = [playing, onDeck, ...queued].filter(e => e !== undefined);
+  const slots = allianceSlots(queued);
 
   return (
     <Box sx={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-      <Box sx={{ flex: '3 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+      <Box
+        sx={{
+          flex: '3 1 560px',
+          minWidth: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 2.5,
+          ...teamColumn(shown.flatMap(e => [...e.red, ...e.blue])),
+        }}
+      >
         {playing && <MatchRow entry={playing} label="Now playing" highlight="rgba(255,255,255,0.5)" />}
         {onDeck && <MatchRow entry={onDeck} label="On deck" highlight="#66bb6a" noShows={noShows} />}
         {queued.length > 0 && (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
             <SectionLabel>Up next</SectionLabel>
             {queued.map(entry => (
-              <MatchRow key={entry.id} entry={entry} compact />
+              <MatchRow key={entry.id} entry={entry} slots={slots} compact />
             ))}
           </Box>
         )}
@@ -172,12 +185,14 @@ function MatchRow({
   label,
   highlight,
   noShows = [],
+  slots,
   compact = false,
 }: {
   entry: QueueEntry;
   label?: string;
   highlight?: string;
   noShows?: number[];
+  slots?: Record<Alliance, number>;
   compact?: boolean;
 }) {
   const time = formatQueueTime(entry.scheduledAt);
@@ -213,9 +228,14 @@ function MatchRow({
           </Typography>
         )}
       </Box>
-      <AllianceRow teams={entry.red} alliance="red" size={teamSize} noShows={noShows} />
-      <Typography sx={{ color: 'rgba(255,255,255,0.4)', fontWeight: 700, fontSize: teamSize }}>vs</Typography>
-      <AllianceRow teams={entry.blue} alliance="blue" size={teamSize} noShows={noShows} />
+      {/* When both don't fit on a line, blue goes under red, not under the match number */}
+      <Box
+        sx={{ flex: '1 1 320px', minWidth: 0, display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 3 }}
+      >
+        <AllianceRow teams={entry.red} alliance="red" size={teamSize} noShows={noShows} slots={slots?.red} />
+        <Typography sx={{ color: 'rgba(255,255,255,0.4)', fontWeight: 700, fontSize: teamSize }}>vs</Typography>
+        <AllianceRow teams={entry.blue} alliance="blue" size={teamSize} noShows={noShows} slots={slots?.blue} />
+      </Box>
     </Box>
   );
 }
@@ -225,17 +245,18 @@ function AllianceRow({
   alliance,
   size,
   noShows,
+  slots = 1,
 }: {
   teams: number[];
   alliance: Alliance;
   size: string;
   noShows: number[];
+  /** Room to keep, in teams. An empty alliance's dash takes the first. */
+  slots?: number;
 }) {
-  if (teams.length === 0) {
-    return <Typography sx={{ color: 'rgba(255,255,255,0.35)', fontSize: size, fontWeight: 700 }}>—</Typography>;
-  }
+  const numberSx = { fontWeight: 800, fontFamily: 'monospace', fontSize: size };
   return (
-    <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+    <Box sx={{ display: 'flex', columnGap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
       {teams.map(team => {
         const noShow = noShows.includes(team);
         return (
@@ -243,18 +264,26 @@ function AllianceRow({
             <TeamAvatar teamNumber={team} size={36} />
             <Typography
               sx={{
+                ...numberSx,
                 color: ALLIANCE_COLOR[alliance],
-                fontWeight: 800,
-                fontFamily: 'monospace',
-                fontSize: size,
                 textDecoration: noShow ? 'line-through' : undefined,
               }}
             >
-              {team}
+              <TeamNumber team={team} />
             </Typography>
           </Box>
         );
       })}
+      {Array.from({ length: Math.max(0, slots - teams.length) }, (_, i) => (
+        <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Typography sx={{ ...numberSx, width: 36, color: 'rgba(255,255,255,0.35)' }}>
+            {teams.length === 0 && i === 0 && '—'}
+          </Typography>
+          <Typography sx={numberSx}>
+            <TeamNumber team={null} />
+          </Typography>
+        </Box>
+      ))}
     </Box>
   );
 }
@@ -289,11 +318,28 @@ function LineColumn({ line, status }: { line: LineEntry[]; status: string | null
           Nobody yet
         </Typography>
       ) : (
-        <Box component="ol" sx={{ m: 0, p: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <Box
+          component="ol"
+          sx={{
+            m: 0,
+            p: 0,
+            listStyle: 'none',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1,
+            ...teamColumn(shown.map(e => e.team)),
+          }}
+        >
           {shown.map((entry, i) => (
             <Box component="li" key={entry.team} sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <Typography
-                sx={{ color: 'rgba(255,255,255,0.45)', fontFamily: 'monospace', minWidth: '2.2em', fontSize: '1.3rem' }}
+                sx={{
+                  color: 'rgba(255,255,255,0.45)',
+                  fontFamily: 'monospace',
+                  minWidth: `${String(shown.length).length + 1}ch`,
+                  textAlign: 'right',
+                  fontSize: '1.3rem',
+                }}
               >
                 {i + 1}.
               </Typography>
@@ -306,7 +352,7 @@ function LineColumn({ line, status }: { line: LineEntry[]; status: string | null
                   color: entry.alliance ? ALLIANCE_COLOR[entry.alliance] : '#fff',
                 }}
               >
-                {entry.team}
+                <TeamNumber team={entry.team} />
               </Typography>
             </Box>
           ))}

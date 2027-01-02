@@ -77,6 +77,7 @@ import {
   type IssueSeverity,
 } from '../utils/fieldIssues';
 import { issuesBesides, problemsBesides, worstOf } from '../utils/problems';
+import { teamColumn } from '../utils/teamNumber';
 import { ProblemList } from './Problems';
 import LinearProgress from '@mui/material/LinearProgress';
 import { ESTIMATED_RECONFIGURATION_SECONDS, useReconfigProgress } from '../hooks/useReconfigProgress';
@@ -86,6 +87,7 @@ import { OperatorBar } from './OperatorAccess';
 import { RobotWifiActivityPanel } from './RobotWifiActivityPanel';
 import { HostDisplay } from './HostDisplay';
 import { TeamAvatar } from './TeamAvatar';
+import { TeamNumber } from './TeamNumber';
 import { StatusIcon } from './TeamChecksPanel';
 
 // ── Local hooks ──────────────────────────────────────────────────────
@@ -326,7 +328,15 @@ function GroupCard({
         <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1.3 }}>
           {row.title}
         </Typography>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25, mt: 0.5 }}>
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 0.25,
+            mt: 0.5,
+            ...teamColumn(row.members.map(m => (m.station ? names[m.station] : m.team))),
+          }}
+        >
           {row.members.map(m => (
             <Box
               key={m.id}
@@ -335,7 +345,7 @@ function GroupCard({
             >
               {m.team ? <TeamAvatar teamNumber={m.team} size={18} /> : null}
               <Typography variant="body2" sx={{ fontWeight: 600, fontFamily: 'monospace' }}>
-                {m.station ? names[m.station] : (m.team ?? '—')}
+                <TeamNumber team={m.station ? names[m.station] : (m.team ?? '—')} />
               </Typography>
               {(m.evidence ?? m.detail) && (
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
@@ -566,7 +576,7 @@ function StationTile({ facts, now, onClick }: { facts: StationFacts; now: number
               whiteSpace: 'nowrap',
             }}
           >
-            {facts.ssid}
+            <TeamNumber team={facts.ssid} />
           </Typography>
         </Box>
         <Box sx={{ display: 'flex', gap: 0.9, flexWrap: 'wrap' }}>
@@ -1214,6 +1224,7 @@ export function CsaPage() {
               sm: `repeat(${Math.min(facts.length, 6)}, minmax(0, 1fr))`,
             },
             gap: 0.75,
+            ...teamColumn(facts.map(f => f.ssid)),
           }}
         >
           {facts.map(f => (

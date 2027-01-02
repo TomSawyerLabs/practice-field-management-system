@@ -26,6 +26,8 @@ import {
   useRecordingsInventory,
 } from '../hooks/useBackend';
 import { recordingSidecarUrl, recordingThumbUrl, recordingUrl } from './MatchVideoCard';
+import { TeamNumber } from './TeamNumber';
+import { teamColumn } from '../utils/teamNumber';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -260,7 +262,7 @@ export function RecordingsInventorySection({ isAdmin }: { isAdmin: boolean }) {
                   <TableCell />
                 </TableRow>
               </TableHead>
-              <TableBody>
+              <TableBody sx={teamColumn(rows.flatMap(e => e.teams))}>
                 {rows.map(e => (
                   <InventoryRow
                     key={e.id}
@@ -482,7 +484,19 @@ function InventoryRow({
           </ButtonBase>
           {e.videos === 0 && <Chip size="small" color="warning" variant="outlined" label="no video" sx={{ ml: 1 }} />}
         </TableCell>
-        <TableCell>{e.teams.join(', ') || '—'}</TableCell>
+        <TableCell>
+          {e.teams.length === 0 ? (
+            '—'
+          ) : (
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, max-content)', columnGap: 1 }}>
+              {e.teams.map(team => (
+                <span key={team}>
+                  <TeamNumber team={team} />
+                </span>
+              ))}
+            </Box>
+          )}
+        </TableCell>
         <TableCell align="right">{length}</TableCell>
         <TableCell align="right">{formatSize(e.bytes)}</TableCell>
         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
