@@ -305,21 +305,32 @@ Network operations log what they _would_ do instead of touching the OS.
 
 ## When something's wrong
 
-pFMS is quiet about misconfiguration — **startup problems appear only in
-the service log**, not in the UI. Check there first.
+Open any pFMS page and log in at `/admin`. Whatever is wrong shows up there
+with how to fix it: a window opens by itself, and the count in the bar at the
+top opens it again. That goes for a missing program, an unplugged cable, a
+radio that doesn't answer, a setting pFMS can't use, a camera that is down,
+and a full disk. It goes away once it's fixed. The window never opens while a
+robot or a match is running; the count is still there.
 
-| Symptom                                               | Likely cause                                                              |
-| ----------------------------------------------------- | ------------------------------------------------------------------------- |
-| Exits immediately, code 78                            | A required tool is missing — the log names it                             |
-| Log repeats "waiting for radio"                       | AP unreachable. Field control probably isn't the native VLAN on the trunk |
-| Robots associate but are unreachable                  | Switch VLAN IDs don't match the `slot1→10 … slot6→60` mapping             |
-| Laptops can't reach robots                            | Missing `10.0.0.0/8` static route on the site router                      |
-| Field speaker silent                                  | No audio device selected in `/admin`, or no ALSA player installed         |
-| Browsers silent, field speaker fine                   | `sounds/` never made it into the web root                                 |
-| Team avatars missing                                  | `FIRST_API_*` set in `.env` instead of `/etc/pfms/environment`            |
-| Deploy interrupts a live match                        | `update.sh` health check port doesn't match `WEBSOCKET_PORT`              |
-| Scoreboard won't cast                                 | Google Cast needs HTTPS and a registered receiver app (see step 7)        |
-| Some Wi-Fi devices intermittently can't load the page | Wired→wireless ARP isn't getting through — see below                      |
+Without a login you see what is wrong, and how to fix what anyone at the
+field can. Until an admin passphrase is set, everyone on the field network
+sees all of it.
+
+**No page at all?** Then pFMS isn't running, and only its log can say why:
+`journalctl -u pfms -n 50`. Exit code 78 means this isn't a Linux computer,
+the only kind that can run a field.
+
+What pFMS can't see for itself:
+
+| Symptom                                               | Likely cause                                                       |
+| ----------------------------------------------------- | ------------------------------------------------------------------ |
+| Robots associate but are unreachable                  | Switch VLAN IDs don't match the `slot1→10 … slot6→60` mapping      |
+| Laptops can't reach robots                            | Missing `10.0.0.0/8` static route on the site router               |
+| Browsers silent, field speaker fine                   | `sounds/` never made it into the web root                          |
+| Team avatars missing                                  | `FIRST_API_*` set in `.env` instead of `/etc/pfms/environment`     |
+| Deploy interrupts a live match                        | `update.sh` health check port doesn't match `WEBSOCKET_PORT`       |
+| Scoreboard won't cast                                 | Google Cast needs HTTPS and a registered receiver app (see step 7) |
+| Some Wi-Fi devices intermittently can't load the page | Wired→wireless ARP isn't getting through — see below               |
 
 **Wi-Fi clients that work, then don't.** If a phone or laptop loads pFMS
 sometimes and not others, the usual cause is that ARP from the server to
@@ -340,5 +351,6 @@ more likely to suppress broadcast. An L2 loop or a mis-provisioned switch
 port produce identical symptoms, so don't trust a controller's topology map
 as evidence — check its event log for MAC flapping instead.
 
-`/logs` shows the live backend log stream once the app is up, and the
-support widget on every page can file an issue with a screenshot attached.
+`/logs` shows the live backend log stream, for the history of something that
+comes and goes, and the support widget on every page can file an issue with a
+screenshot attached.

@@ -9,8 +9,10 @@ service restart — no `systemctl daemon-reload` needed.
 > The production systemd unit runs `bun --no-env-file src/index.ts`, which
 > does **not** read `.env`. Anything you need in
 > production (including `FIRST_API_USERNAME` / `FIRST_API_AUTH_TOKEN`)
-> must go in `/etc/pfms/environment`, or team avatars will silently be
-> disabled.
+> must go in `/etc/pfms/environment`, or there are no team avatars.
+
+A value pFMS can't use doesn't stop it: it carries on without the setting, and
+shows admins which one it is and what it does instead.
 
 ## Core
 

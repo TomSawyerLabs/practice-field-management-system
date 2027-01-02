@@ -1,7 +1,10 @@
 # Investigating field incidents
 
 Where to look when something went wrong on the field, and which sources to
-trust. Start with [Investigating a match incident](match-system.md#investigating-a-match-incident)
+trust. For what is wrong right now, open any page as an admin: pFMS lists its
+own problems there, with how to fix each. This page is for what already
+happened. Start with
+[Investigating a match incident](match-system.md#investigating-a-match-incident)
 for match questions; this page covers the rest. Paths are relative to the
 service's working directory on the pFMS host.
 

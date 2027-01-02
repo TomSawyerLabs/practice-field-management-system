@@ -410,6 +410,38 @@ put it back.
 This allows development and testing on any OS without root access or a
 real network stack.
 
+## Problems
+
+Anything wrong that a person can fix is shown to that person, in the UI, with
+what to do. `src/problems.ts` holds the one list. Whoever finds a fault calls
+`problems.raise(id, …)`, and `problems.clear(id)` when it's over; `after` keeps
+a fault that may pass by itself off the list until it has lasted that long.
+So a new `console.error` or `appWarn` for something that lasts needs a problem
+next to it, and a refused click needs `appRefuse()` or `tellAsker()`
+(`src/appLogger.ts`), which answer whoever pressed the button.
+
+- **Where they come from.** `src/setupProblems.ts` turns the setup checks, which
+  run every 30 s, into problems, and names only the first broken link on the
+  way to the robots. `src/configProblems.ts` has environment settings that
+  can't be used, `src/storeFiles.ts` data files that can't be read or saved,
+  `src/recordingProblems.ts` cameras, recording and the timelapse,
+  `src/stopCuts.ts` a stop that couldn't cut a robot off. The rest are raised
+  where they happen.
+- **Who gets them** (`src/problemAccess.ts`). Admins, and everyone on site while
+  there is no passphrase, get everything. Others on site get the titles, so a
+  title never names a path, an address or an interface, and all of the ones
+  marked `staff`, which anyone at the field can fix. Visitors from outside and
+  the TVs get nothing.
+- **How they're shown** (`frontend/src/components/Problems.tsx`). A window that
+  opens by itself on staff pages, in the page on `/csa` and `/setup`, and one
+  line on team pages for those with a `teams` text. The server's `hold` is true
+  while a match is set up or running or a robot is enabled, and for 30 s after:
+  the window closes and stays closed. On pages with the field E-Stop the window
+  has that button too, for a robot pFMS can't hear.
+
+`scripts/demo-field/problems.ts` causes each kind in the [demo
+field](#demo-field), and fixes it.
+
 ## Demo Field
 
 `scripts/demo-field/` runs pFMS for real, not dry, against a field that
@@ -429,4 +461,6 @@ captures with the teams left out (`traces.ts`); their signal, noise, and
 bandwidth are made up. With `KEEP=1` the fields stay up afterwards, for
 trying things on: `docker exec -it pfms-demo-match bash`. `team-logins.ts`
 runs in one: it makes every team log in, and checks that a laptop set to another
-team's number gets nowhere.
+team's number gets nowhere. `problems.ts` breaks fields of its own
+(`run.sh <output folder> problems-new problems-links problems-files
+problems-use`), and checks what the pages say about it.
