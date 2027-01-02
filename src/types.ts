@@ -4015,6 +4015,8 @@ export interface AdminAuthResult {
   token?: string;
   /** Whether a passphrase has been configured. */
   passphraseConfigured: boolean;
+  /** The passphrase file is damaged, so nobody can log in for now. */
+  locked?: boolean;
   /** External access token — fetch /admin/auth/<token> to set the cookie. */
   externalAccessToken?: string;
   /** Too many tries from outside the field: how long to wait. */

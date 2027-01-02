@@ -43,6 +43,14 @@ export function AdminAuthGate({ children }: { children: ReactNode }) {
     if (!localStorage.getItem(ADMIN_TOKEN_KEY)) sendAdminCheckAuth('');
   }, [wsConnected]);
 
+  // Locked: ask again now and then, so this page follows once it's fixed.
+  const locked = !!authResult?.locked;
+  useEffect(() => {
+    if (!locked || !wsConnected) return;
+    const timer = setInterval(() => sendAdminCheckAuth(localStorage.getItem(ADMIN_TOKEN_KEY) ?? ''), 10_000);
+    return () => clearInterval(timer);
+  }, [locked, wsConnected]);
+
   // Handle auth result changes
   useEffect(() => {
     if (!authResult) return;
@@ -56,7 +64,7 @@ export function AdminAuthGate({ children }: { children: ReactNode }) {
       localStorage.setItem(ADMIN_TOKEN_KEY, authResult.token);
     }
 
-    if (!authResult.authenticated && authResult.passphraseConfigured) {
+    if (!authResult.authenticated && authResult.passphraseConfigured && !authResult.locked) {
       // Clear invalid token
       const token = localStorage.getItem(ADMIN_TOKEN_KEY);
       if (token) {
@@ -80,6 +88,25 @@ export function AdminAuthGate({ children }: { children: ReactNode }) {
   // Authenticated — show admin content
   if (authResult?.authenticated) {
     return <>{children}</>;
+  }
+
+  if (locked) {
+    return (
+      <Container maxWidth="sm" sx={{ py: 8 }}>
+        <Card>
+          <CardContent sx={{ textAlign: 'center', py: 4 }}>
+            <LockIcon sx={{ fontSize: 48, color: 'error.main', mb: 2 }} />
+            <Typography variant="h5" gutterBottom>
+              Nobody can log in right now
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              The file with the admin passphrase is damaged. Someone has to fix it on the pFMS computer. Driving and the
+              rest of the field still work as usual. At the field, the problem list on the admin page has the steps.
+            </Typography>
+          </CardContent>
+        </Card>
+      </Container>
+    );
   }
 
   // Not authenticated but passphrase is configured — show login

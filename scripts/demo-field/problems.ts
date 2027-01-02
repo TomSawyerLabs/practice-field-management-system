@@ -262,6 +262,40 @@ const scenes: Record<string, () => Promise<void>> = {
     await check('recording without ffmpeg', shown('recording:ffmpeg'), 30_000);
     restore();
     await check('starts by itself once it is there', gone('recording:ffmpeg'), 90_000);
+
+    // A damaged passphrase file must not hand the field to whoever asks first.
+    const good = readFileSync('/data/admin-auth.json', 'utf8');
+    const auth = async () => {
+      delete f.last.adminAuthResult;
+      f.send({ type: 'adminCheckAuth', token: '' });
+      await f.until('the admin state', () => f.last.adminAuthResult);
+      return f.last.adminAuthResult;
+    };
+    const lock = shown('store:load:admin-auth.json');
+    await restartPfms({}, () => writeFileSync('/data/admin-auth.json', good.slice(0, 50)));
+    await check('a damaged passphrase file is shown without a login', lock);
+    await check('and nobody can log in', async () => (await auth()).locked);
+    f.send({ type: 'adminSetPassphrase', passphrase: 'somebody else entirely' });
+    f.send({ type: 'updateSetupSettings', settings: { idleReleaseMinutes: 18 } });
+    await stays('or set a passphrase', async () => (await auth()).locked);
+    await check('or change the setup', () => readFileSync('/data/setup-config.json', 'utf8').includes('17'));
+    const visitor = await f.pageOn('lap7', { path: '/admin', ...TABLET });
+    await check('the admin page says so', () => visitor.getByText('Nobody can log in right now').isVisible());
+    await check('and how to fix it', () =>
+      list(visitor)
+        .getByText(/admin-auth\.json\.unreadable/)
+        .first()
+        .isVisible(),
+    );
+    await f.sleep(1000);
+    await f.shot(visitor, 'problems-locked', { whole: true });
+    await restartPfms();
+    await check('a restart does not open it', async () => lock() && (await auth()).locked);
+    writeFileSync('/data/admin-auth.json', good);
+    await check('with a good copy back it goes away', () => !lock(), 60_000);
+    await check('and the page asks for the passphrase', () => visitor.getByLabel('Passphrase').isVisible(), 30_000);
+    await f.signIn();
+    await check('which still works', () => f.last.adminAuthResult.authenticated);
   },
 
   async use() {

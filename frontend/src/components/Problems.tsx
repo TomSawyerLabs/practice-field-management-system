@@ -31,6 +31,7 @@ import {
   sendAdminRestart,
   sendResolveProblem,
   serverToBrowserTime,
+  useAdminAuth,
   useProblems,
   useServerStartTime,
   useWsConnected,
@@ -287,7 +288,8 @@ export function ProblemList({
   full: boolean;
   onGo?: () => void;
 }) {
-  const login = full ? null : loginFor(problems, others);
+  const locked = !!useAdminAuth()?.locked;
+  const login = full || locked ? null : loginFor(problems, others);
   // One or two are read at a glance; of more, the worst is open and the rest
   // are a tap away.
   const openFirst = problems.length <= 2 ? problems.length : 1;
@@ -358,6 +360,10 @@ const isDialogOpen = () => document.querySelector('[role="dialog"], [role="menu"
 function useView(state: ProblemsState | null, place: ProblemsPlace) {
   const [view, setView] = useState<'closed' | 'modal' | 'panel'>('closed');
   const startTime = useServerStartTime();
+  // With a damaged passphrase file nobody is an admin. This page only knows if
+  // it asked to log in, so it's in front of someone who should be one.
+  const locked = !!useAdminAuth()?.locked;
+  const canFix = !!state?.full || locked;
   const lastInputAt = useRef(0);
   const lastKeyAt = useRef(0);
 
@@ -380,7 +386,7 @@ function useView(state: ProblemsState | null, place: ProblemsPlace) {
   }, [state]);
 
   useEffect(() => {
-    if (place !== 'staff' || !state?.full) return;
+    if (place !== 'staff' || !state || !canFix) return;
     const look = () => {
       const now = Date.now();
       const upMs = startTime === null ? 0 : now - serverToBrowserTime(startTime);
@@ -396,18 +402,18 @@ function useView(state: ProblemsState | null, place: ProblemsPlace) {
       };
       // The admin page itself asks for a passphrase while there is none.
       const problems = state.problems.filter(p => p.id !== 'setup:passphrase' || window.location.pathname !== '/admin');
-      if (view === 'closed' && shouldOpen({ ...state, problems }, notNow, page)) setView('modal');
+      if (view === 'closed' && shouldOpen({ ...state, full: canFix, problems }, notNow, page)) setView('modal');
     };
     look();
     const timer = setInterval(look, 1_000);
     return () => clearInterval(timer);
-  }, [state, place, view, startTime]);
+  }, [state, place, view, startTime, canFix]);
 
   return {
     view,
     toggle: () => setView(v => (v !== 'closed' ? 'closed' : state?.hold ? 'panel' : 'modal')),
     close: () => {
-      if (state?.full) {
+      if (state && canFix) {
         const notNow = sayNotNow(readNotNow(localStorage.getItem(NOT_NOW_KEY)), state.problems, Date.now());
         localStorage.setItem(NOT_NOW_KEY, JSON.stringify(notNow));
       }

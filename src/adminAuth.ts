@@ -1,4 +1,6 @@
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { basename } from 'node:path';
 import { loadStore, saveStore } from './storeFiles.js';
 
 const DEFAULT_FILE = 'admin-auth.json';
@@ -54,6 +56,9 @@ export class AdminAuth {
   private salt: string | null = null;
   private storedCost: ScryptCost | null = null;
   private tokenHashes = new Set<string>();
+  /** The file is there and can't be read: there is a passphrase, and nobody
+   *  can prove they know it. */
+  private locked = false;
   private filePath: string;
   /** Anything slow that reads or changes the passphrase takes its turn here. */
   private lastCheck: Promise<unknown> = Promise.resolve();
@@ -67,9 +72,23 @@ export class AdminAuth {
     this.load();
   }
 
-  /** Whether a passphrase has been configured. */
+  /** Whether a passphrase has been configured, readable or not. */
   isConfigured(): boolean {
-    return this.passphraseHash !== null;
+    return this.passphraseHash !== null || this.locked;
+  }
+
+  /**
+   * Nobody can log in, or set a new passphrase, because the file is damaged.
+   * Otherwise a disk fault would hand the field to whoever asks first. It
+   * takes someone at the pFMS computer to put the file back or delete it.
+   */
+  isLocked(): boolean {
+    return this.locked;
+  }
+
+  /** See whether the file that locked this was put back or deleted. */
+  recheck(): void {
+    if (this.locked && (existsSync(this.filePath) || !existsSync(this.setAside()))) this.load();
   }
 
   /**
@@ -78,7 +97,7 @@ export class AdminAuth {
    */
   setPassphrase(passphrase: string, force = false): Promise<boolean> {
     return this.inTurn(async () => {
-      if (this.passphraseHash && !force) return false;
+      if (this.locked || (this.passphraseHash && !force)) return false;
       if (!passphrase || passphrase.length < MIN_PASSPHRASE_LENGTH) return false;
 
       await this.storeHash(passphrase);
@@ -173,16 +192,29 @@ export class AdminAuth {
 
   // ── Persistence ─────────────────────────────────────────────────────
 
+  private setAside(): string {
+    return `${this.filePath}.unreadable`;
+  }
+
   private load(): void {
-    loadStore(
+    const name = basename(this.filePath);
+    const loaded = loadStore(
       this.filePath,
       {
-        what: 'admin logins',
-        lost: 'No admin passphrase is set now, so anyone on the field network can change the field. Set one on the admin page first.',
+        what: 'admin passphrase',
+        lost: 'The file with the admin passphrase is damaged. Nobody can log in as an admin until someone fixes it on the pFMS computer. Driving and the rest of the field still work as usual.',
         severity: 'critical',
+        staff: true,
+        waits: {
+          steps: [
+            `On the pFMS computer, open the folder pFMS runs in. The damaged file is there, named ${name}.unreadable.`,
+            `If you have a good copy of ${name}, put it in that folder. The old passphrase works again within 30 seconds.`,
+            `If you don't have a good copy, delete ${name}.unreadable and wait 30 seconds. Then open the admin page and set a new passphrase right away. Until you do, anyone on the field network can set one.`,
+          ],
+        },
       },
       (parsed: StoredAuth) => {
-        if (!parsed.passphraseHash || !parsed.salt) return;
+        if (!parsed?.passphraseHash || !parsed.salt) throw new Error('there is no passphrase in it');
         this.passphraseHash = parsed.passphraseHash;
         this.salt = parsed.salt;
         this.storedCost = parsed.scrypt ?? null;
@@ -190,6 +222,7 @@ export class AdminAuth {
         console.log(`Loaded admin auth from ${this.filePath}`);
       },
     );
+    this.locked = !loaded && (existsSync(this.filePath) || existsSync(this.setAside()));
   }
 
   private persist(): void {

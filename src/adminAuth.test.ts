@@ -28,6 +28,74 @@ function legacyFile(passphrase: string, tokenHashes: string[] = []) {
   return { passphraseHash, salt };
 }
 
+describe('a damaged file', () => {
+  const aside = () => `${file}.unreadable`;
+  const locked = (auth: AdminAuth) => auth.isLocked() && auth.isConfigured();
+
+  for (const [what, text] of [
+    ['cut short', '{"'],
+    ['empty', ''],
+    ['without a passphrase in it', '{}'],
+    ['holding nothing', 'null'],
+  ]) {
+    test(`${what} locks the field, and nobody can claim it`, async () => {
+      writeFileSync(file, text);
+      const auth = new AdminAuth(file, CHEAP);
+      expect(locked(auth)).toBe(true);
+      expect(await auth.setPassphrase('correct horse')).toBe(false);
+      expect(await auth.setPassphrase('correct horse', true)).toBe(false);
+      expect(await auth.login('correct horse')).toBeNull();
+      expect(readFileSync(aside(), 'utf-8')).toBe(text);
+      expect(existsSync(file)).toBe(false);
+    });
+  }
+
+  test('stays locked through a restart', () => {
+    writeFileSync(file, '{"');
+    new AdminAuth(file, CHEAP);
+    const auth = new AdminAuth(file, CHEAP);
+    auth.recheck();
+    expect(locked(auth)).toBe(true);
+  });
+
+  test('put back, the old passphrase and logins work again', async () => {
+    const before = new AdminAuth(file, CHEAP);
+    await before.setPassphrase('correct horse');
+    const token = (await before.login('correct horse'))!;
+    const good = readFileSync(file, 'utf-8');
+    writeFileSync(file, good.slice(0, 40));
+    const auth = new AdminAuth(file, CHEAP);
+    expect(auth.validateToken(token)).toBe(false);
+    writeFileSync(file, good);
+    auth.recheck();
+    expect(auth.isLocked()).toBe(false);
+    expect(auth.validateToken(token)).toBe(true);
+    expect(await auth.login('correct horse')).toBeTruthy();
+    expect(existsSync(aside())).toBe(false);
+    expect(new AdminAuth(file, CHEAP).isLocked()).toBe(false);
+  });
+
+  test('deleted, the field is new again', async () => {
+    writeFileSync(file, '{"');
+    const auth = new AdminAuth(file, CHEAP);
+    rmSync(aside());
+    auth.recheck();
+    expect(auth.isConfigured()).toBe(false);
+    expect(await auth.setPassphrase('correct horse')).toBe(true);
+  });
+
+  test('a file that can not be opened locks it too, until it can', () => {
+    mkdirSync(file);
+    const auth = new AdminAuth(file, CHEAP);
+    expect(locked(auth)).toBe(true);
+    auth.recheck();
+    expect(locked(auth)).toBe(true);
+    rmSync(file, { recursive: true });
+    auth.recheck();
+    expect(auth.isConfigured()).toBe(false);
+  });
+});
+
 describe('a new passphrase', () => {
   test('is hashed with scrypt, and the cost is kept with it', async () => {
     const auth = new AdminAuth(file, CHEAP);

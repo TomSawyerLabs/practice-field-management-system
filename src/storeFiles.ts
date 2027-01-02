@@ -34,6 +34,9 @@ export interface StoreText {
   severity?: 'critical' | 'warning';
   /** Everyone on site should know `lost`, not only admins. */
   staff?: true;
+  /** pFMS can't carry on without this file: it waits until a good copy is back
+   *  or the damaged one is deleted, and these steps say so. */
+  waits?: { steps: string[] };
 }
 
 export interface SaveOptions {
@@ -75,12 +78,13 @@ const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
  */
 export function loadStore(
   file: string,
-  { what, lost, severity = 'warning', staff }: StoreText,
+  { what, lost, severity = 'warning', staff, waits }: StoreText,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   use: (parsed: any) => void,
 ): boolean {
   const aside = `${file}.unreadable`;
   const id = `store:load:${basename(file)}`;
+  const readId = `store:read:${basename(file)}`;
   const title = `The ${what} couldn't be read`;
 
   const damaged = (detail: string): ProblemInput => ({
@@ -89,21 +93,27 @@ export function loadStore(
     title,
     detail: lost,
     adminDetail: detail,
-    steps: staff
-      ? undefined
-      : [
-          `To get them back: stop pFMS, put a good copy at ${resolve(file)}, delete ${basename(aside)}, and start pFMS again.`,
-          'If there is nothing worth keeping, carry on without it. The damaged file stays on the disk under another name.',
-        ],
-    resolve: {
-      label: 'Carry on without it',
-      run: () => {
-        if (existsSync(aside)) renameSync(aside, `${file}.damaged-${Date.now()}`);
-        setAside.delete(id);
-        problems.clear(id);
-      },
-    },
+    steps: waits
+      ? waits.steps
+      : staff
+        ? undefined
+        : [
+            `To get them back: stop pFMS, put a good copy at ${resolve(file)}, delete ${basename(aside)}, and start pFMS again.`,
+            'If there is nothing worth keeping, carry on without it. The damaged file stays on the disk under another name.',
+          ],
+    resolve: waits ? undefined : { label: 'Carry on without it', run: settle },
   });
+  const settle = () => {
+    if (existsSync(aside)) renameSync(aside, `${file}.damaged-${Date.now()}`);
+    setAside.delete(id);
+    problems.clear(id);
+  };
+  // Nothing is in the way any more, if something was the last time.
+  const readable = () => {
+    unread.delete(resolve(file));
+    problems.clear(readId);
+    if (!existsSync(aside)) problems.clear(id);
+  };
 
   if (existsSync(aside)) {
     // Set aside by an earlier run, and nobody has dealt with it since.
@@ -111,7 +121,10 @@ export function loadStore(
     problems.raise(id, damaged(`The file was damaged, and is kept as ${resolve(aside)}.`));
     watch();
   }
-  if (!existsSync(file)) return false;
+  if (!existsSync(file)) {
+    readable();
+    return false;
+  }
 
   let text: string;
   try {
@@ -119,7 +132,7 @@ export function loadStore(
   } catch (err) {
     console.error(`Could not read the ${what} from ${file}: ${reason(err)}`);
     unread.add(resolve(file));
-    problems.raise(`store:read:${basename(file)}`, {
+    problems.raise(readId, {
       severity,
       staff,
       title,
@@ -133,6 +146,9 @@ export function loadStore(
 
   try {
     use(JSON.parse(text));
+    // Nothing was saved while it waited, so this is a good copy put back.
+    if (waits) settle();
+    readable();
     return true;
   } catch (err) {
     console.error(`${file} (${what}) is damaged: ${reason(err)}`);

@@ -302,6 +302,7 @@ describe('the WebSocket gate', () => {
       // Read once at startup, so this forwards to whichever the test set up.
       adminAuth: {
         isConfigured: () => adminAuth.isConfigured(),
+        isLocked: () => adminAuth.isLocked(),
         login: (passphrase: string) => adminAuth.login(passphrase),
         validateToken: (token: string) => adminAuth.validateToken(token),
         setPassphrase: (passphrase: string, force?: boolean) => adminAuth.setPassphrase(passphrase, force),

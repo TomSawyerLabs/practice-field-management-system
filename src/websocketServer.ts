@@ -2303,6 +2303,7 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
               type: 'adminAuthResult',
               authenticated: false,
               passphraseConfigured: adminAuth.isConfigured(),
+              locked: adminAuth.isLocked() || undefined,
               retryAfterMs,
             };
             ws.send(JSON.stringify(reply));
@@ -2340,6 +2341,7 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
                     type: 'adminAuthResult',
                     authenticated: false,
                     passphraseConfigured: adminAuth.isConfigured(),
+                    locked: adminAuth.isLocked() || undefined,
                   }),
                 );
               }
@@ -2357,6 +2359,7 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
               type: 'adminAuthResult',
               authenticated: valid,
               passphraseConfigured: adminAuth.isConfigured(),
+              locked: adminAuth.isLocked() || undefined,
             }),
           );
           if (valid) reviewOutsiders();

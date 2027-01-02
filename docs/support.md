@@ -91,7 +91,7 @@ designed for a field LAN, not the public internet, and it
 specific things to know:
 
 **Claim the field first.** The admin passphrase is
-trust-on-first-use: the first person to reach `/admin` sets it, minimum 4
+trust-on-first-use: the first person to reach `/admin` sets it, minimum 12
 characters. Until then, anyone on the network can claim it — and claiming
 it also mints an [external access token](setup.md#external-access). Set a
 passphrase before guest teams arrive.
@@ -284,6 +284,10 @@ The `/admin` page is secured with a shared passphrase:
 - Subsequent visits require login; a session token is stored in the
   browser (up to 20 active tokens; changing the passphrase invalidates
   them all)
+- If the file it's kept in gets damaged, nobody can log in, or set a new
+  passphrase, until someone at the pFMS computer puts back a good copy of
+  `admin-auth.json` or deletes `admin-auth.json.unreadable`. Every page on
+  site says so, with these steps
 - Required for Slack configuration and other admin operations
 
 Admin login also issues an [external access token](setup.md#external-access)

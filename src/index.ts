@@ -1269,6 +1269,7 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
   // reflect what the operator just chose rather than the command line.
   const probeSetup = async (): Promise<SetupProbeState> => {
     const { settings, steps } = setupConfigStore.get();
+    adminAuth.recheck();
     const unclaimed = !adminAuth.isConfigured();
     const probe = await runSetupProbe({
       vlanInterface: trunkSetting(),
