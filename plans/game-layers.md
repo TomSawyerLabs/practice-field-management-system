@@ -7,10 +7,9 @@ Turn pFMS's season-specific match and scoring logic into a swappable
 self-contained layer that can be switched without touching the core, and
 teams/fields can define their **own custom games** without forking.
 
-Asked for by the user in a review comment on the Chief Delphi intro post
-draft (`plans/chiefdelphi-intro-post-draft.md`, "Game-agnostic scoring"
-bullet): _"Can we make each year a game "layer" that can easily be swapped
-out? Can teams use this system as a base for their own custom games?"_
+Asked for by the user: _"Can we make each year a game "layer" that can easily
+be swapped out? Can teams use this system as a base for their own custom
+games?"_
 
 ## Environment / context
 
@@ -20,7 +19,6 @@ out? Can teams use this system as a base for their own custom games?"_
 - Checks: `bun run typecheck`, `bun test` (backend, `src/**/*.test.ts`) and the
   frontend tests (`frontend/src/**/*.test.ts`).
 - Never test against field hardware: `DRY_RUN=1` plus a fake `RADIO_URL`.
-- The CD draft is owned by the CD-post thread. Don't edit it; propose wording.
 
 ## Inventory (season-specific code, as of `3ba8a96`)
 
@@ -187,7 +185,6 @@ only**:
 - REBUILT moves first with **no behaviour change**; existing tests must pass.
 - Wire contract with balls-counter is frozen (ids + field names above).
 - E-stop, network and radio behaviour are out of scope.
-- The CD draft is not edited here; wording is proposed to the user.
 - Custom games: declarative JSON **and** runtime JS/TS plugins (user, 2026-11-07).
 - Storage: `games/` dir **and** `/admin` upload (user, 2026-11-07). Web upload
   is JSON only (security call, see "Custom games" above).
@@ -226,8 +223,7 @@ only**:
        switched game; skip-auto reset when the new game needs a winner.
 9. [x] Merged into local master 2026-11-08 (fast-forward to `b9a3f1c`
        after rebasing onto `f31579c`); not pushed — deploys go through the
-       deploy-owner thread. CD wording handed to the "Introduce pFMS to FIRST
-       community" thread to apply.
+       deploy-owner thread.
 
 ## Findings / gotchas
 
@@ -274,10 +270,9 @@ run build` fails in untouched `NudgeSettings.tsx` (Uint8Array/BufferSource).
 
 ## Open questions for the user
 
-_None open._ (Merge and CD hand-off approved 2026-11-08.)
+_None open._ (Merge approved 2026-11-08.)
 
 ## Things not to do
 
 - Don't rename `subPeriod` / `inactiveGoalAlliance` or REBUILT's period ids.
 - Don't let a game switch change the rules of a match already running.
-- Don't edit `plans/chiefdelphi-intro-post-draft.md`.
