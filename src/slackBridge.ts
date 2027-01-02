@@ -20,7 +20,7 @@ interface StoredSlackConfig {
  * Each chat session becomes a single Slack thread.
  * Issues are posted as formatted messages.
  */
-const OPEN_ADMIN = { kind: 'open', href: '/admin', label: 'Open the admin page' } as const;
+const OPEN_SLACK = { kind: 'open', href: '/admin#scoring', label: 'Open Slack settings' } as const;
 
 export class SlackBridge {
   private web: WebClient | null = null;
@@ -164,14 +164,21 @@ export class SlackBridge {
         this.fetchCustomEmoji();
       });
 
-      this.socketMode.on('disconnected', () => {
+      const lost = () => {
+        if (!this.connected) return;
         console.log('Slack Socket Mode disconnected');
         this.connected = false;
         // It reconnects by itself, usually within seconds.
         if (this.config) this.showConnectProblem('The connection was lost.', 5 * 60_000);
         this.notifyListeners();
-      });
+      };
+      // A connection that drops is only a 'close': the client starts over
+      // without saying 'disconnected'.
+      this.socketMode.on('close', lost);
+      this.socketMode.on('disconnected', lost);
 
+      // Without internet, start() goes on trying for hours before it fails.
+      if (!problems.has('slack:connect')) this.showConnectProblem("Slack doesn't answer.", 60_000);
       await this.socketMode.start();
 
       // Refresh custom emoji periodically (every 30 minutes)
@@ -201,9 +208,13 @@ export class SlackBridge {
       title: "Slack isn't connected",
       detail: `Help requests and messages from the field don't reach Slack. ${refused ? 'Slack turned down the tokens' : 'The error'}: ${why}`,
       steps: refused
-        ? ['On the admin page, under Slack, enter new tokens.']
-        : ['Check that the pFMS computer has internet. pFMS keeps trying.'],
-      actions: [OPEN_ADMIN],
+        ? [
+            'On the admin page, under Scoring & integrations, open the setup wizard in Slack Integration.',
+            'Enter new tokens, and press Save & Connect.',
+          ]
+        : ['Check that the pFMS computer has internet.'],
+      ...(!refused && { note: 'pFMS keeps trying.' }),
+      actions: [OPEN_SLACK],
       resolve: { label: 'Stop using Slack', run: () => this.forget() },
     });
   }
@@ -218,13 +229,13 @@ export class SlackBridge {
     problems.raise('slack:post', {
       severity: 'warning',
       title: 'Slack is turning down messages from the field',
-      detail: `The error: ${message}`,
+      detail: `Help requests and messages from the field don't reach Slack. The error: ${message}`,
       steps: [
         /channel|archived/.test(code)
           ? 'Check that the support channel still exists, and invite the pFMS app to it.'
-          : 'Check what the pFMS app is allowed to do in Slack, and connect it again on the admin page.',
+          : 'Check what the pFMS app is allowed to do in Slack. Then connect it again on the admin page, under Scoring & integrations.',
       ],
-      actions: [OPEN_ADMIN],
+      actions: [OPEN_SLACK],
       resolve: { label: 'Stop using Slack', run: () => this.forget() },
     });
   }
