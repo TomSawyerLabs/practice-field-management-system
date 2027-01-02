@@ -312,9 +312,10 @@ radio that doesn't answer, a setting pFMS can't use, a camera that is down,
 and a full disk. It goes away once it's fixed. The window never opens while a
 robot or a match is running; the count is still there.
 
-Without a login you see what is wrong, and how to fix what anyone at the
-field can. Until an admin passphrase is set, everyone on the field network
-sees all of it.
+Without a login, the staff pages show what anyone at the field can fix, such
+as a cable or the radio's power, and how many more problems need an admin.
+Teams only hear what keeps them from driving. Until an admin passphrase is
+set, everyone on the field network sees all of it.
 
 **No page at all?** Then pFMS isn't running, and only its log can say why:
 `journalctl -u pfms -n 50`. Exit code 78 means this isn't a Linux computer,

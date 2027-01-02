@@ -180,3 +180,15 @@ re-run on a team's Equipment tab a few times.
 Matters if it isn't only the demo: a real team would see an amber Equipment tab
 with nothing wrong, and a SystemCore team wouldn't get its checks. Nobody has
 compared it with a real robot yet.
+
+## A damaged admin passphrase file opens the field to everyone on site
+
+When `admin-auth.json` can't be read, pFMS starts as if no passphrase had ever
+been set: anyone on the field network gets the admin controls, and the first to
+set a passphrase keeps them. Since 2027-01-02 every page says so, as a serious
+problem, and the damaged file is kept. To see it, put `{"` in the file and start
+pFMS.
+
+Matters because a disk fault, or a crash while the file was written by an older
+version, hands the field over without anyone asking for it. Staying locked
+instead would need a way back in for an admin at the pFMS computer.

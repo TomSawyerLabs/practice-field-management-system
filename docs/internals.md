@@ -428,18 +428,21 @@ next to it, and a refused click needs `appRefuse()` or `tellAsker()`
   `src/stopCuts.ts` a stop that couldn't cut a robot off. The rest are raised
   where they happen.
 - **Who gets them** (`src/problemAccess.ts`). Admins, and everyone on site while
-  there is no passphrase, get everything. Others on site get the titles, so a
-  title never names a path, an address or an interface, and all of the ones
-  marked `staff`, which anyone at the field can fix. Visitors from outside and
-  the TVs get nothing.
+  there is no passphrase, get everything. Others on site get the ones marked
+  `staff`, which anyone at the field can fix, without `adminDetail`; the title
+  of those with a `teams` text; and how many more there are. So a path, an
+  address, an interface or a raw error goes in `adminDetail`. Visitors from
+  outside and the TVs get nothing.
 - **How they're shown** (`frontend/src/components/Problems.tsx`). A window that
   opens by itself on staff pages, in the page on `/csa` and `/setup`, and one
-  line on team pages for those with a `teams` text. The server's `hold` is true
+  line at the top of team pages for those with a `teams` text. Pages both use,
+  such as `/` and `/recordings`, are staff pages for an admin and team pages
+  for anyone else. The server's `hold` is true
   while a match is set up or running or a robot is enabled, and for 30 s after:
   the window closes and stays closed. On pages with the field E-Stop the window
   has that button too, for a robot pFMS can't hear.
 
-`scripts/demo-field/problems.ts` causes each kind in the [demo
+`scripts/demo-field/problems.ts` causes most kinds in the [demo
 field](#demo-field), and fixes it.
 
 ## Demo Field
@@ -463,4 +466,5 @@ trying things on: `docker exec -it pfms-demo-match bash`. `team-logins.ts`
 runs in one: it makes every team log in, and checks that a laptop set to another
 team's number gets nowhere. `problems.ts` breaks fields of its own
 (`run.sh <output folder> problems-new problems-links problems-files
-problems-use`), and checks what the pages say about it.
+problems-use problems-network problems-around`), and checks what the pages say
+about it.
