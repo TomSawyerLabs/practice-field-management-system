@@ -1,7 +1,7 @@
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import type RadioManager from './radioManager.js';
 import type { StationName, UsageSession, UsageState } from './types.js';
 import { StationNameList } from './types.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const DEFAULT_FILE = 'usage-data.json';
 /** Close a session after 2 hours without a link. */
@@ -237,24 +237,14 @@ export class UsageTracker {
   // ── Persistence ───────────────────────────────────────────────────
 
   private load(): void {
-    try {
-      if (!existsSync(this.filePath)) return;
-      const raw = readFileSync(this.filePath, 'utf-8');
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        this.sessions = parsed;
-        console.log(`Loaded ${this.sessions.length} usage sessions from ${this.filePath}`);
-      }
-    } catch (err) {
-      console.warn(`Failed to load usage data from ${this.filePath}:`, (err as Error).message);
-    }
+    loadStore(this.filePath, { what: 'usage history', lost: 'The usage page starts empty.' }, parsed => {
+      if (!Array.isArray(parsed)) throw new Error('not a list');
+      this.sessions = parsed;
+      console.log(`Loaded ${this.sessions.length} usage sessions from ${this.filePath}`);
+    });
   }
 
   private persist(): void {
-    try {
-      writeFileSync(this.filePath, JSON.stringify(this.sessions, null, 2), 'utf-8');
-    } catch (err) {
-      console.error(`Failed to save usage data to ${this.filePath}:`, (err as Error).message);
-    }
+    saveStore(this.filePath, 'usage history', JSON.stringify(this.sessions, null, 2));
   }
 }

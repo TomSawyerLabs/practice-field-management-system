@@ -1,4 +1,3 @@
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import type { MatchEngine } from './matchEngine.js';
 import type { ScoringEngine } from './scoringEngine.js';
 import type {
@@ -14,6 +13,7 @@ import type {
 import { StationNameList, isChallengeConfig, challengePenalties, type ChallengeTally } from './types.js';
 import { mintShareToken } from './matchEngine.js';
 import { gameOf } from './game/rules.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 /** Only alliances that actually had a robot on the field are recorded — a
  *  solo run shouldn't leave an empty second entry on the leaderboard. */
@@ -268,35 +268,25 @@ export class MatchHistoryStore {
   }
 
   private load(): void {
-    try {
-      if (!existsSync(this.filePath)) return;
-      const raw = readFileSync(this.filePath, 'utf-8');
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        this.matches = parsed;
-        console.log(`Loaded ${this.matches.length} match history entries from ${this.filePath}`);
-        // Entries recorded before share tokens existed get one now, so their
-        // summary/video can be linked too.
-        let backfilled = 0;
-        for (const m of this.matches) {
-          if (!m.shareToken) {
-            m.shareToken = mintShareToken();
-            backfilled++;
-          }
+    loadStore(this.filePath, { what: 'match history', lost: 'The history starts empty.' }, parsed => {
+      if (!Array.isArray(parsed)) throw new Error('not a list');
+      this.matches = parsed;
+      console.log(`Loaded ${this.matches.length} match history entries from ${this.filePath}`);
+      // Entries recorded before share tokens existed get one now, so their
+      // summary/video can be linked too.
+      let backfilled = 0;
+      for (const m of this.matches) {
+        if (!m.shareToken) {
+          m.shareToken = mintShareToken();
+          backfilled++;
         }
-        if (backfilled > 0) this.persist();
       }
-    } catch (err) {
-      console.warn(`Failed to load match history from ${this.filePath}:`, (err as Error).message);
-    }
+      if (backfilled > 0) this.persist();
+    });
   }
 
   private persist(): void {
-    try {
-      writeFileSync(this.filePath, JSON.stringify(this.matches, null, 2), 'utf-8');
-    } catch (err) {
-      console.error(`Failed to save match history to ${this.filePath}:`, (err as Error).message);
-    }
+    saveStore(this.filePath, 'match history', JSON.stringify(this.matches, null, 2));
   }
 }
 

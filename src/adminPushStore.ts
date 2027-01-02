@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { PushDevice } from './teamPrefsStore.js';
 import { isPushSubscriptionInput, type PushSubscriptionInput } from './types.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const MAX_DEVICES = 20;
 
@@ -34,28 +34,27 @@ export class AdminPushStore {
   }
 
   private load(): void {
-    try {
-      if (!existsSync(this.filePath)) return;
-      const raw = JSON.parse(readFileSync(this.filePath, 'utf8'));
-      if (!Array.isArray(raw)) return;
-      this.devices = (raw.filter(isPushSubscriptionInput) as Partial<PushDevice>[] as PushDevice[]).map(d => ({
-        endpoint: d.endpoint,
-        keys: { ...d.keys },
-        addedAt: typeof d.addedAt === 'number' ? d.addedAt : Date.now(),
-        label: typeof d.label === 'string' ? d.label : undefined,
-      }));
-    } catch (err) {
-      console.error(`Failed to load admin push devices from ${this.filePath}:`, (err as Error).message);
-    }
+    loadStore(
+      this.filePath,
+      {
+        what: 'browsers that get admin notifications',
+        lost: 'Nobody gets admin notifications until they turn them on again.',
+      },
+      raw => {
+        if (!Array.isArray(raw)) throw new Error('not a list');
+        this.devices = (raw.filter(isPushSubscriptionInput) as Partial<PushDevice>[] as PushDevice[]).map(d => ({
+          endpoint: d.endpoint,
+          keys: { ...d.keys },
+          addedAt: typeof d.addedAt === 'number' ? d.addedAt : Date.now(),
+          label: typeof d.label === 'string' ? d.label : undefined,
+        }));
+      },
+    );
   }
 
   private persist(): void {
-    try {
-      const temp = `${this.filePath}.tmp`;
-      writeFileSync(temp, JSON.stringify(this.devices, null, 2), { mode: 0o600 });
-      renameSync(temp, this.filePath);
-    } catch (err) {
-      console.error(`Failed to save admin push devices to ${this.filePath}:`, (err as Error).message);
-    }
+    saveStore(this.filePath, 'browsers that get admin notifications', JSON.stringify(this.devices, null, 2), {
+      mode: 0o600,
+    });
   }
 }

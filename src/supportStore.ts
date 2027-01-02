@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import type { SupportIssue, SupportChatSession, SupportChatMessage, SupportMetadata, SupportState } from './types.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const DEFAULT_ISSUES_FILE = 'support-issues.json';
 const DEFAULT_CHATS_FILE = 'support-chats.json';
@@ -237,62 +237,42 @@ export class SupportStore {
   // ── Persistence ─────────────────────────────────────────────────────
 
   private loadIssues(): void {
-    try {
-      if (!existsSync(this.issuesFilePath)) return;
-      const raw = readFileSync(this.issuesFilePath, 'utf-8');
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        for (const issue of parsed) {
-          if (typeof issue?.id === 'string') {
-            this.issues.set(issue.id, issue as SupportIssue);
-          }
+    loadStore(this.issuesFilePath, { what: 'help requests', lost: 'The list starts empty.' }, parsed => {
+      if (!Array.isArray(parsed)) throw new Error('not a list');
+      for (const issue of parsed) {
+        if (typeof issue?.id === 'string') {
+          this.issues.set(issue.id, issue as SupportIssue);
         }
-        console.log(`Loaded ${this.issues.size} support issue(s) from ${this.issuesFilePath}`);
       }
-    } catch (err) {
-      console.warn(`Failed to load support issues from ${this.issuesFilePath}:`, (err as Error).message);
-    }
+      console.log(`Loaded ${this.issues.size} support issue(s) from ${this.issuesFilePath}`);
+    });
   }
 
   private loadChats(): void {
-    try {
-      if (!existsSync(this.chatsFilePath)) return;
-      const raw = readFileSync(this.chatsFilePath, 'utf-8');
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        for (const session of parsed) {
-          if (typeof session?.id === 'string') {
-            this.chatSessions.set(session.id, session as SupportChatSession);
-          }
+    loadStore(this.chatsFilePath, { what: 'support chats', lost: 'The chats start empty.' }, parsed => {
+      if (!Array.isArray(parsed)) throw new Error('not a list');
+      for (const session of parsed) {
+        if (typeof session?.id === 'string') {
+          this.chatSessions.set(session.id, session as SupportChatSession);
         }
-        console.log(`Loaded ${this.chatSessions.size} chat session(s) from ${this.chatsFilePath}`);
       }
-    } catch (err) {
-      console.warn(`Failed to load chat sessions from ${this.chatsFilePath}:`, (err as Error).message);
-    }
+      console.log(`Loaded ${this.chatSessions.size} chat session(s) from ${this.chatsFilePath}`);
+    });
   }
 
   private persistIssues(): void {
-    try {
-      // Persist issues without screenshots to keep file size manageable
-      const issues = [...this.issues.values()].map(i => ({ ...i, screenshotDataUrl: undefined }));
-      writeFileSync(this.issuesFilePath, JSON.stringify(issues, null, 2), 'utf-8');
-    } catch (err) {
-      console.error(`Failed to save support issues to ${this.issuesFilePath}:`, (err as Error).message);
-    }
+    // Persist issues without screenshots to keep file size manageable
+    const issues = [...this.issues.values()].map(i => ({ ...i, screenshotDataUrl: undefined }));
+    saveStore(this.issuesFilePath, 'help requests', JSON.stringify(issues, null, 2));
   }
 
   private persistChats(): void {
-    try {
-      // Persist chats without screenshots to keep file size manageable
-      const sessions = [...this.chatSessions.values()].map(s => ({
-        ...s,
-        messages: s.messages.map(m => ({ ...m, screenshotDataUrl: undefined })),
-      }));
-      writeFileSync(this.chatsFilePath, JSON.stringify(sessions, null, 2), 'utf-8');
-    } catch (err) {
-      console.error(`Failed to save chat sessions to ${this.chatsFilePath}:`, (err as Error).message);
-    }
+    // Persist chats without screenshots to keep file size manageable
+    const sessions = [...this.chatSessions.values()].map(s => ({
+      ...s,
+      messages: s.messages.map(m => ({ ...m, screenshotDataUrl: undefined })),
+    }));
+    saveStore(this.chatsFilePath, 'support chats', JSON.stringify(sessions, null, 2));
   }
 
   private pruneIssues(): void {

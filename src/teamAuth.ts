@@ -1,8 +1,8 @@
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { LoginLimiter } from './loginLimiter.js';
 import { isStandInTeam } from './types.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const DEFAULT_FILE = 'team-auth.json';
 
@@ -361,31 +361,28 @@ export class TeamAuth {
   // ── Persistence ─────────────────────────────────────────────────────
 
   private load(): void {
-    try {
-      if (!existsSync(this.filePath)) return;
-      const parsed: StoredFile = JSON.parse(readFileSync(this.filePath, 'utf-8'));
-      for (const [team, t] of Object.entries(parsed.teams ?? {})) {
-        const n = Number(team);
-        if (Number.isInteger(n) && n > 0 && t?.passwordHash && t.salt) {
-          this.teams.set(n, { ...t, lock: !!t.lock, devices: t.devices ?? [] });
+    loadStore(
+      this.filePath,
+      {
+        what: 'team logins',
+        lost: 'No team has a password now, so a robot its team had locked is open to every laptop on the field network.',
+        severity: 'critical',
+      },
+      (parsed: StoredFile) => {
+        for (const [team, t] of Object.entries(parsed.teams ?? {})) {
+          const n = Number(team);
+          if (Number.isInteger(n) && n > 0 && t?.passwordHash && t.salt) {
+            this.teams.set(n, { ...t, lock: !!t.lock, devices: t.devices ?? [] });
+          }
         }
-      }
-      console.log(`Loaded team logins from ${this.filePath}`);
-    } catch (err) {
-      console.warn(`Failed to load team logins from ${this.filePath}:`, (err as Error).message);
-    }
+        console.log(`Loaded team logins from ${this.filePath}`);
+      },
+    );
   }
 
   private persist(): void {
-    try {
-      const data: StoredFile = { teams: Object.fromEntries(this.teams) };
-      // Replaced whole, so a crash mid-write can't leave a team unlocked.
-      const temp = `${this.filePath}.tmp`;
-      writeFileSync(temp, JSON.stringify(data, null, 2), { encoding: 'utf-8', mode: 0o600 });
-      renameSync(temp, this.filePath);
-    } catch (err) {
-      console.error(`Failed to save team logins to ${this.filePath}:`, (err as Error).message);
-    }
+    const data: StoredFile = { teams: Object.fromEntries(this.teams) };
+    saveStore(this.filePath, 'team logins', JSON.stringify(data, null, 2), { mode: 0o600 });
   }
 }
 

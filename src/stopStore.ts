@@ -1,6 +1,6 @@
-import { closeSync, fsyncSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
 import { appError, appWarn } from './appLogger.js';
 import { StationNameList, type EStopSource, type StationName } from './types.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const DEFAULT_FILE = 'estop-state.json';
 
@@ -15,8 +15,7 @@ export type SavedStops = {
 
 const EStopSources: readonly string[] = ['ds', 'team', 'staff'] satisfies EStopSource[];
 
-function parseStops(text: string): SavedStops {
-  const raw = JSON.parse(text) as Partial<SavedStops>;
+function parseStops(raw: Partial<SavedStops>): SavedStops {
   const stops: SavedStops = {
     fieldEStopSince: typeof raw.fieldEStopSince === 'number' ? raw.fieldEStopSince : null,
     stations: {},
@@ -55,36 +54,23 @@ export class StopStore {
   /** What the last run left. Null with nothing there; a file that can't be
    *  read is said out loud, because a stop may have been lost with it. */
   load(): SavedStops | null {
-    let text: string;
-    try {
-      text = readFileSync(this.filePath, 'utf-8');
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-        appError(`Could not read ${this.filePath}, so any saved e-stops are lost: ${(err as Error).message}`);
-      }
-      return null;
-    }
-    try {
-      return parseStops(text);
-    } catch (err) {
-      appError(`${this.filePath} is unreadable, so any saved e-stops are lost: ${(err as Error).message}`);
-      return null;
-    }
+    let stops: SavedStops | null = null;
+    loadStore(
+      this.filePath,
+      {
+        what: 'saved e-stops',
+        lost: 'An e-stop from before pFMS restarted may have been lifted. Check every robot before anyone enables.',
+        severity: 'critical',
+        staff: true,
+      },
+      raw => {
+        stops = parseStops(raw);
+      },
+    );
+    return stops;
   }
 
   save(stops: SavedStops): void {
-    const temp = `${this.filePath}.tmp`;
-    try {
-      const fd = openSync(temp, 'w');
-      try {
-        writeSync(fd, JSON.stringify(stops, null, 2));
-        fsyncSync(fd);
-      } finally {
-        closeSync(fd);
-      }
-      renameSync(temp, this.filePath);
-    } catch (err) {
-      appWarn(`Could not save the e-stops to ${this.filePath}, a restart would lift them: ${(err as Error).message}`);
-    }
+    saveStore(this.filePath, 'e-stops', JSON.stringify(stops, null, 2), { sync: true });
   }
 }

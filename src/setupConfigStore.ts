@@ -18,9 +18,10 @@
  * actually uses the wizard. `resolveSetting()` reports which source won so the
  * UI can say where a value came from.
  */
-import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { existsSync, unlinkSync } from 'node:fs';
 import type { SetupStepId, SetupStepProgress, SetupConfig, SetupSettings } from './types.js';
 import { SetupStepOrder } from './types.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const DEFAULT_FILE = 'setup-config.json';
 
@@ -137,33 +138,29 @@ export class SetupConfigStore {
   }
 
   private load(): void {
-    if (!existsSync(this.file)) return;
-    try {
-      const parsed: unknown = JSON.parse(readFileSync(this.file, 'utf8'));
-      if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object');
-
-      const candidate = parsed as Partial<SetupConfig>;
-      this.config = {
-        version: 1,
-        steps: candidate.steps ?? {},
-        settings: candidate.settings ?? {},
-        completedAt: candidate.completedAt,
-      };
-      console.log(`Setup config loaded from ${this.file} (next step: ${this.nextStep() ?? 'complete'})`);
-    } catch (err) {
-      // A corrupt file must not stop the field from starting — the wizard just
-      // starts over, and the bad file is left alone for inspection.
-      console.error(`Setup config at ${this.file} is unreadable, ignoring it:`, err);
-      this.config = emptyConfig();
-    }
+    loadStore(
+      this.file,
+      {
+        what: 'settings made in the web pages',
+        lost: 'pFMS started without them, so the field network may not be running. Go through setup again if you have no copy.',
+        severity: 'critical',
+      },
+      (parsed: unknown) => {
+        if (typeof parsed !== 'object' || parsed === null) throw new Error('not an object');
+        const candidate = parsed as Partial<SetupConfig>;
+        this.config = {
+          version: 1,
+          steps: candidate.steps ?? {},
+          settings: candidate.settings ?? {},
+          completedAt: candidate.completedAt,
+        };
+        console.log(`Setup config loaded from ${this.file} (next step: ${this.nextStep() ?? 'complete'})`);
+      },
+    );
   }
 
   private persist(): void {
-    try {
-      writeFileSync(this.file, JSON.stringify(this.config, null, 2));
-    } catch (err) {
-      console.error(`Could not write setup config to ${this.file}:`, err);
-    }
+    saveStore(this.file, 'settings made in the web pages', JSON.stringify(this.config, null, 2));
     this.notify();
   }
 }

@@ -1,8 +1,8 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { LoginLimiter } from './loginLimiter.js';
 import type { OperatorDevice } from './types.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const DEFAULT_FILE = 'operator-auth.json';
 
@@ -191,31 +191,28 @@ export class OperatorAuth {
   // ── Persistence ─────────────────────────────────────────────────────
 
   private load(): void {
-    try {
-      if (!existsSync(this.filePath)) return;
-      const parsed: StoredAuth = JSON.parse(readFileSync(this.filePath, 'utf-8'));
-      this.codeHash = parsed.codeHash ?? null;
-      this.salt = parsed.salt ?? null;
-      for (const device of parsed.devices ?? []) this.devices.set(device.id, device);
-      console.log(`Loaded operator auth from ${this.filePath}`);
-    } catch (err) {
-      console.warn(`Failed to load operator auth from ${this.filePath}:`, (err as Error).message);
-    }
+    loadStore(
+      this.filePath,
+      {
+        what: 'staff logins',
+        lost: 'No staff code is set now, so anyone on the field network can run matches. Set one on the admin page.',
+        severity: 'critical',
+      },
+      (parsed: StoredAuth) => {
+        this.codeHash = parsed.codeHash ?? null;
+        this.salt = parsed.salt ?? null;
+        for (const device of parsed.devices ?? []) this.devices.set(device.id, device);
+        console.log(`Loaded operator auth from ${this.filePath}`);
+      },
+    );
   }
 
   private persist(): void {
-    try {
-      const data: StoredAuth = {
-        codeHash: this.codeHash ?? undefined,
-        salt: this.salt ?? undefined,
-        devices: [...this.devices.values()],
-      };
-      // Replaced whole, so a crash mid-write can't leave the field unlocked.
-      const temp = `${this.filePath}.tmp`;
-      writeFileSync(temp, JSON.stringify(data, null, 2), { encoding: 'utf-8', mode: 0o600 });
-      renameSync(temp, this.filePath);
-    } catch (err) {
-      console.error(`Failed to save operator auth to ${this.filePath}:`, (err as Error).message);
-    }
+    const data: StoredAuth = {
+      codeHash: this.codeHash ?? undefined,
+      salt: this.salt ?? undefined,
+      devices: [...this.devices.values()],
+    };
+    saveStore(this.filePath, 'staff logins', JSON.stringify(data, null, 2), { mode: 0o600 });
   }
 }

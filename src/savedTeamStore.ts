@@ -1,7 +1,7 @@
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import type { SavedTeamConfig, SavedTeamsState } from './types.js';
 import { teamOfSsid } from './utils.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const DEFAULT_FILE = 'saved-teams.json';
 const DEFAULT_HISTORY_FILE = 'team-passphrases.json';
@@ -167,11 +167,11 @@ export class SavedTeamStore {
   }
 
   private load(): void {
-    try {
-      if (!existsSync(this.filePath)) return;
-      const raw = readFileSync(this.filePath, 'utf-8');
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
+    loadStore(
+      this.filePath,
+      { what: 'saved robots', lost: "Teams have to type their robot's Wi-Fi passphrase again." },
+      parsed => {
+        if (!Array.isArray(parsed)) throw new Error('not a list');
         for (const entry of parsed) {
           if (typeof entry?.ssid === 'string' && typeof entry?.wpaKey === 'string') {
             // Recompute hash in case it's stale or missing
@@ -187,28 +187,29 @@ export class SavedTeamStore {
           }
         }
         console.log(`Loaded ${this.teams.size} saved team config(s) from ${this.filePath}`);
-      }
-    } catch (err) {
-      console.warn(`Failed to load saved teams from ${this.filePath}:`, (err as Error).message);
-    }
+      },
+    );
   }
 
   /** Read the history, then add any saved robot's passphrase it lacks (the
    *  first run seeds it from the saved robots). */
   private loadHistory(): void {
-    try {
-      if (existsSync(this.historyPath)) {
-        const raw: unknown = JSON.parse(readFileSync(this.historyPath, 'utf-8'));
-        for (const [key, value] of Object.entries(typeof raw === 'object' && raw ? raw : {})) {
+    loadStore(
+      this.historyPath,
+      {
+        what: 'past robot passphrases',
+        lost: "A team's older passphrases are no longer suggested. The saved robots keep theirs.",
+      },
+      raw => {
+        if (typeof raw !== 'object' || !raw) throw new Error('not an object');
+        for (const [key, value] of Object.entries(raw)) {
           const team = Number(key);
           if (!Number.isInteger(team) || team <= 0 || !Array.isArray(value)) continue;
           const keys = value.filter((k): k is string => typeof k === 'string' && k.length > 0);
           this.history.set(team, [...new Set(keys)]);
         }
-      }
-    } catch (err) {
-      console.warn(`Failed to load team passphrases from ${this.historyPath}:`, (err as Error).message);
-    }
+      },
+    );
     let added = false;
     for (const config of [...this.teams.values()].sort((a, b) => a.lastUsedAt - b.lastUsedAt)) {
       const team = teamOfSsid(config.ssid);
@@ -220,23 +221,14 @@ export class SavedTeamStore {
   }
 
   private persistHistory(): void {
-    try {
-      const out: Record<string, string[]> = {};
-      for (const [team, keys] of [...this.history].sort((a, b) => a[0] - b[0])) out[String(team)] = keys;
-      writeFileSync(this.historyPath, JSON.stringify(out, null, 2), 'utf-8');
-    } catch (err) {
-      console.error(`Failed to save team passphrases to ${this.historyPath}:`, (err as Error).message);
-    }
+    const out: Record<string, string[]> = {};
+    for (const [team, keys] of [...this.history].sort((a, b) => a[0] - b[0])) out[String(team)] = keys;
+    saveStore(this.historyPath, 'past robot passphrases', JSON.stringify(out, null, 2));
   }
 
   private persist(): void {
-    try {
-      // Exclude wpaKeyHash — it's a derived value recomputed on load
-      const teams = this.getTeams().map(({ wpaKeyHash: _, ...rest }) => rest);
-      const data = JSON.stringify(teams, null, 2);
-      writeFileSync(this.filePath, data, 'utf-8');
-    } catch (err) {
-      console.error(`Failed to save teams to ${this.filePath}:`, (err as Error).message);
-    }
+    // Exclude wpaKeyHash — it's a derived value recomputed on load
+    const teams = this.getTeams().map(({ wpaKeyHash: _, ...rest }) => rest);
+    saveStore(this.filePath, 'saved robots', JSON.stringify(teams, null, 2));
   }
 }

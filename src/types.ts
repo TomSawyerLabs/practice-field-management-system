@@ -1009,6 +1009,73 @@ export function isUpdateSetupSettings(msg: unknown): msg is UpdateSetupSettings 
   return true;
 }
 
+// ── Problems (src/problems.ts) ──────────────────────────────────────
+
+/** `critical`: the field can't do its job, or something will be lost.
+ *  `warning`: one part doesn't work, and the rest of the field does. */
+export type ProblemSeverity = 'critical' | 'warning';
+
+/** Something pFMS can do, or a page that can, to fix a problem. */
+export type ProblemAction =
+  | { kind: 'installTools' }
+  | { kind: 'installService' }
+  | { kind: 'restart' }
+  | { kind: 'open'; href: string; label: string };
+
+/** Something wrong right now that a person can fix. */
+export interface Problem {
+  /** Stable while the problem lasts: what a page remembers as "seen". */
+  id: string;
+  severity: ProblemSeverity;
+  /** One line that names no paths, addresses or interfaces: everyone on the
+   *  field network may read it. */
+  title: string;
+  /** What is wrong and what it breaks. Only for who can fix it. */
+  detail?: string;
+  /** What to do, in order. */
+  steps?: string[];
+  /** A shell command for the pFMS host, when that's the fix. */
+  command?: string;
+  actions?: ProblemAction[];
+  /** Label of a button that has pFMS fix or settle it (`resolveProblem`). */
+  resolve?: string;
+  /** What a team should know about it. Shown on station pages. */
+  teams?: string;
+  /** Anyone at the field can fix it, so everyone on site gets all of it. */
+  staff?: true;
+  /** Epoch ms it started. */
+  since: number;
+}
+
+/** What is wrong right now, for this client. Sent on connect and whenever it
+ *  changes. An admin gets everything (and so does everyone on site while no
+ *  passphrase is set); others get titles and the `staff` ones. */
+export interface ProblemsState {
+  type: 'problemsState';
+  problems: Problem[];
+  /** This client may fix them: the page opens the list by itself. */
+  full: boolean;
+  /** A match is set up, running or just over, or a robot may be enabled:
+   *  nothing may cover the page. */
+  hold: boolean;
+}
+
+export function isProblemsState(msg: unknown): msg is ProblemsState {
+  const m = msg as ProblemsState;
+  return m?.type === 'problemsState' && Array.isArray(m.problems);
+}
+
+/** Admin: press the button a problem offers (`Problem.resolve`). */
+export interface ResolveProblem {
+  type: 'resolveProblem';
+  id: string;
+}
+
+export function isResolveProblem(msg: unknown): msg is ResolveProblem {
+  const m = msg as ResolveProblem;
+  return m?.type === 'resolveProblem' && typeof m.id === 'string' && m.id.length <= 200;
+}
+
 /** Mark a wizard step done, skipped, or re-opened. */
 export interface MarkSetupStep {
   type: 'markSetupStep';

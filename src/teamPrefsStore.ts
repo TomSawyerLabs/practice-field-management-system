@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type { NudgeChannels, PushSubscriptionInput } from './types.js';
 import { isPushSubscriptionInput } from './types.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 export type PushDevice = PushSubscriptionInput & { addedAt: number; label?: string };
 
@@ -73,41 +73,37 @@ export class TeamPrefsStore {
   }
 
   private load(): void {
-    if (!existsSync(this.filePath)) return;
-    try {
-      const raw = JSON.parse(readFileSync(this.filePath, 'utf8'));
-      if (typeof raw !== 'object' || !raw) return;
-      for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-        const team = Number(key);
-        if (!Number.isInteger(team) || team <= 0 || typeof value !== 'object' || !value) continue;
-        const v = value as Partial<TeamPrefs>;
-        const nudge = { ...DEFAULT_NUDGE };
-        if (v.nudge) {
-          if (typeof v.nudge.slack === 'boolean') nudge.slack = v.nudge.slack;
-          if (typeof v.nudge.push === 'boolean') nudge.push = v.nudge.push;
+    loadStore(
+      this.filePath,
+      { what: "teams' notification choices", lost: 'Teams have to turn their notifications on again.' },
+      raw => {
+        if (typeof raw !== 'object' || !raw) throw new Error('not an object');
+        for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+          const team = Number(key);
+          if (!Number.isInteger(team) || team <= 0 || typeof value !== 'object' || !value) continue;
+          const v = value as Partial<TeamPrefs>;
+          const nudge = { ...DEFAULT_NUDGE };
+          if (v.nudge) {
+            if (typeof v.nudge.slack === 'boolean') nudge.slack = v.nudge.slack;
+            if (typeof v.nudge.push === 'boolean') nudge.push = v.nudge.push;
+          }
+          const push = Array.isArray(v.push)
+            ? v.push.filter(isPushSubscriptionInput).map(d => ({
+                endpoint: d.endpoint,
+                keys: { ...d.keys },
+                addedAt: typeof (d as PushDevice).addedAt === 'number' ? (d as PushDevice).addedAt : Date.now(),
+                label: typeof (d as PushDevice).label === 'string' ? (d as PushDevice).label : undefined,
+              }))
+            : [];
+          this.teams.set(team, { nudge, push });
         }
-        const push = Array.isArray(v.push)
-          ? v.push.filter(isPushSubscriptionInput).map(d => ({
-              endpoint: d.endpoint,
-              keys: { ...d.keys },
-              addedAt: typeof (d as PushDevice).addedAt === 'number' ? (d as PushDevice).addedAt : Date.now(),
-              label: typeof (d as PushDevice).label === 'string' ? (d as PushDevice).label : undefined,
-            }))
-          : [];
-        this.teams.set(team, { nudge, push });
-      }
-    } catch (err) {
-      console.error('Failed to load team preferences:', err);
-    }
+      },
+    );
   }
 
   private persist(): void {
-    try {
-      const out: Record<string, TeamPrefs> = {};
-      for (const [team, prefs] of this.teams) out[String(team)] = prefs;
-      writeFileSync(this.filePath, JSON.stringify(out, null, 2));
-    } catch (err) {
-      console.error('Failed to save team preferences:', err);
-    }
+    const out: Record<string, TeamPrefs> = {};
+    for (const [team, prefs] of this.teams) out[String(team)] = prefs;
+    saveStore(this.filePath, "teams' notification choices", JSON.stringify(out, null, 2));
   }
 }

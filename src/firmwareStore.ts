@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, unlinkSync } from 'node:fs';
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { join } from 'node:path';
+import { loadStore, saveStore } from './storeFiles.js';
 
 // ── Known firmware releases ─────────────────────────────────────────
 
@@ -263,32 +264,31 @@ export class FirmwareStore {
   }
 
   private loadManifest(): void {
-    const manifestPath = join(this.dir, MANIFEST_FILE);
-    if (!existsSync(manifestPath)) {
-      this.entries = [];
-      return;
-    }
-    try {
-      const data = JSON.parse(readFileSync(manifestPath, 'utf-8')) as FirmwareManifest;
-      this.entries = data.entries ?? [];
-      // Verify file paths still exist on disk
-      for (const entry of this.entries) {
-        if (entry.filePath && !existsSync(entry.filePath)) {
-          entry.filePath = undefined;
+    this.entries = [];
+    loadStore(
+      join(this.dir, MANIFEST_FILE),
+      {
+        what: 'list of radio firmware files',
+        lost: 'The official versions come back by themselves. Files you uploaded have to be uploaded again.',
+      },
+      (data: FirmwareManifest) => {
+        this.entries = data.entries ?? [];
+        // Verify file paths still exist on disk
+        for (const entry of this.entries) {
+          if (entry.filePath && !existsSync(entry.filePath)) {
+            entry.filePath = undefined;
+          }
+          entry.downloading = false;
         }
-        entry.downloading = false;
-      }
-    } catch {
-      this.entries = [];
-    }
+      },
+    );
   }
 
   private saveManifest(): void {
-    const manifestPath = join(this.dir, MANIFEST_FILE);
     const data: FirmwareManifest = {
       entries: this.entries.map(({ downloading, downloadedBytes, totalBytes, downloadError, ...rest }) => rest),
     };
-    writeFileSync(manifestPath, JSON.stringify(data, null, 2));
+    saveStore(join(this.dir, MANIFEST_FILE), 'list of radio firmware files', JSON.stringify(data, null, 2));
   }
 
   /** Ensure all known releases are in the manifest (adds missing ones). */

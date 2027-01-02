@@ -1,4 +1,3 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import type {
   Alliance,
@@ -11,6 +10,7 @@ import type {
   QueueState,
 } from './types.js';
 import { isGuestWifi, isLineAccess, isQueueShape } from './types.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 /**
  * The match queue: one ordered list of upcoming matches, fed by a pre-made
@@ -493,20 +493,20 @@ export class MatchQueue {
   // ── Persistence ──────────────────────────────────────────────────
 
   private load(): void {
-    if (!existsSync(this.filePath)) return;
-    try {
-      const raw = JSON.parse(readFileSync(this.filePath, 'utf8'));
-      if (Array.isArray(raw.entries)) this.entries = raw.entries.filter(isEntry);
-      if (Array.isArray(raw.line)) this.line = raw.line.filter(isLineEntry);
-      if (raw.settings && typeof raw.settings === 'object') this.updateSettingsQuietly(raw.settings);
-      if (isGuestWifi(raw.guestWifi)) this.guestWifi = raw.guestWifi;
-      // A match that was playing when we went down has either ended or been
-      // abandoned; either way it is not coming back as "playing".
-      for (const e of this.entries) if (e.status === 'playing') e.status = 'played';
-      this.armNoShowClock();
-    } catch (err) {
-      console.error('Failed to load the match queue:', err);
-    }
+    loadStore(
+      this.filePath,
+      { what: 'match queue', lost: 'The queue, the line and their settings start empty.' },
+      raw => {
+        if (Array.isArray(raw.entries)) this.entries = raw.entries.filter(isEntry);
+        if (Array.isArray(raw.line)) this.line = raw.line.filter(isLineEntry);
+        if (raw.settings && typeof raw.settings === 'object') this.updateSettingsQuietly(raw.settings);
+        if (isGuestWifi(raw.guestWifi)) this.guestWifi = raw.guestWifi;
+        // A match that was playing when we went down has either ended or been
+        // abandoned; either way it is not coming back as "playing".
+        for (const e of this.entries) if (e.status === 'playing') e.status = 'played';
+        this.armNoShowClock();
+      },
+    );
   }
 
   private updateSettingsQuietly(s: Partial<QueueSettings>): void {
@@ -521,18 +521,8 @@ export class MatchQueue {
   }
 
   private persist(): void {
-    try {
-      writeFileSync(
-        this.filePath,
-        JSON.stringify(
-          { entries: this.entries, line: this.line, settings: this.settings, guestWifi: this.guestWifi },
-          null,
-          2,
-        ),
-      );
-    } catch (err) {
-      console.error('Failed to save the match queue:', err);
-    }
+    const data = { entries: this.entries, line: this.line, settings: this.settings, guestWifi: this.guestWifi };
+    saveStore(this.filePath, 'match queue', JSON.stringify(data, null, 2));
   }
 }
 

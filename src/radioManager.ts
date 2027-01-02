@@ -1,5 +1,6 @@
 import { skippedInDryRunUnlessLocal } from './dryRun.js';
-import { writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { loadStore, saveStore } from './storeFiles.js';
 import {
   configureNetwork,
   restoreStationsFromBridges,
@@ -251,71 +252,64 @@ class RadioManager {
   }
 
   private saveStagedConfig(): void {
-    try {
-      // Only write while something waits; delete the file when nothing does
-      if (this.changes.length > 0) {
-        writeFileSync(this.stagedConfigPath, JSON.stringify({ changes: this.changes }, null, 2));
-      } else if (existsSync(this.stagedConfigPath)) {
-        rmSync(this.stagedConfigPath);
-      }
-    } catch (err) {
-      console.error('Failed to persist pending Wi-Fi changes:', err);
-    }
+    // Only keep a file while something waits
+    if (this.changes.length === 0 && !existsSync(this.stagedConfigPath)) return;
+    saveStore(this.stagedConfigPath, 'waiting Wi-Fi changes', JSON.stringify({ changes: this.changes }, null, 2));
   }
 
   /** Runs after loadActiveConfig(): the old per-station file's releases
    *  become releases of whichever robot is active on that station. */
   private loadStagedConfig(): void {
-    if (!existsSync(this.stagedConfigPath)) return;
-    try {
-      const raw = JSON.parse(readFileSync(this.stagedConfigPath, 'utf8'));
-      if (raw && typeof raw === 'object' && Array.isArray(raw.changes)) {
-        this.changes = raw.changes.filter(isPendingChange);
-      } else if (raw && typeof raw === 'object') {
-        // Pre-list format: one entry per station (slot or radio name),
-        // null = release that station, object = put this config there.
-        const validStations = new Set<string>(StationNameList);
-        const radioNames = new Set<string>(RadioStationNameList);
-        for (const [key, config] of Object.entries(raw)) {
-          const station = validStations.has(key)
-            ? (key as StationName)
-            : radioNames.has(key)
-              ? defaultRadioToSlot[key as RadioStationName]
-              : undefined;
-          if (!station) continue;
-          if (config === null) {
-            const ssid = this.activeConfig[station]?.ssid;
-            if (ssid) this.changes.push({ id: newChangeId(), kind: 'release', ssid, reason: 'team' });
-          } else if (config && typeof config === 'object' && typeof (config as any).ssid === 'string') {
-            const { ssid, wpaKey, internetAccess } = config as {
-              ssid: string;
-              wpaKey?: unknown;
-              internetAccess?: unknown;
-            };
-            this.changes.push({
-              id: newChangeId(),
-              kind: 'enable',
-              ssid,
-              wpaKey: typeof wpaKey === 'string' ? wpaKey : '',
-              internetAccess: typeof internetAccess === 'boolean' ? internetAccess : undefined,
-              station,
-            });
+    loadStore(
+      this.stagedConfigPath,
+      { what: 'waiting Wi-Fi changes', lost: 'Teams that were waiting for a Wi-Fi change have to ask again.' },
+      raw => {
+        if (raw && typeof raw === 'object' && Array.isArray(raw.changes)) {
+          this.changes = raw.changes.filter(isPendingChange);
+        } else if (raw && typeof raw === 'object') {
+          // Pre-list format: one entry per station (slot or radio name),
+          // null = release that station, object = put this config there.
+          const validStations = new Set<string>(StationNameList);
+          const radioNames = new Set<string>(RadioStationNameList);
+          for (const [key, config] of Object.entries(raw)) {
+            const station = validStations.has(key)
+              ? (key as StationName)
+              : radioNames.has(key)
+                ? defaultRadioToSlot[key as RadioStationName]
+                : undefined;
+            if (!station) continue;
+            if (config === null) {
+              const ssid = this.activeConfig[station]?.ssid;
+              if (ssid) this.changes.push({ id: newChangeId(), kind: 'release', ssid, reason: 'team' });
+            } else if (config && typeof config === 'object' && typeof (config as any).ssid === 'string') {
+              const { ssid, wpaKey, internetAccess } = config as {
+                ssid: string;
+                wpaKey?: unknown;
+                internetAccess?: unknown;
+              };
+              this.changes.push({
+                id: newChangeId(),
+                kind: 'enable',
+                ssid,
+                wpaKey: typeof wpaKey === 'string' ? wpaKey : '',
+                internetAccess: typeof internetAccess === 'boolean' ? internetAccess : undefined,
+                station,
+              });
+            }
+          }
+          if (this.changes.length) {
+            console.log('Migrated pending Wi-Fi changes from the per-station format');
+            this.saveStagedConfig();
           }
         }
         if (this.changes.length) {
-          console.log('Migrated pending Wi-Fi changes from the per-station format');
-          this.saveStagedConfig();
+          console.log(
+            `Restored ${this.changes.length} pending Wi-Fi change(s): ${this.changes.map(describeChange).join(', ')}`,
+          );
+          this.setPendingCommit(true);
         }
-      }
-      if (this.changes.length) {
-        console.log(
-          `Restored ${this.changes.length} pending Wi-Fi change(s): ${this.changes.map(describeChange).join(', ')}`,
-        );
-        this.setPendingCommit(true);
-      }
-    } catch (err) {
-      console.error('Failed to restore pending Wi-Fi changes:', err);
-    }
+      },
+    );
   }
 
   /** Put a config on a station, stamping when the team took the slot. A team
@@ -338,59 +332,59 @@ class RadioManager {
   }
 
   private saveActiveConfig(): void {
-    try {
-      writeFileSync(this.activeConfigPath, JSON.stringify(this.activeConfig, null, 2));
-    } catch (err) {
-      console.error('Failed to persist active config:', err);
-    }
+    saveStore(this.activeConfigPath, 'teams on the field Wi-Fi', JSON.stringify(this.activeConfig, null, 2));
   }
 
   private loadActiveConfig(): void {
-    if (!existsSync(this.activeConfigPath)) return;
-    try {
-      const raw = JSON.parse(readFileSync(this.activeConfigPath, 'utf8'));
-      const validStations = new Set<string>(StationNameList);
-      const radioNames = new Set<string>(RadioStationNameList);
-      let migrated = false;
-      for (const [key, config] of Object.entries(raw)) {
-        // Migrate old radio-keyed configs (red1-blue3) to slot names (slot1-slot6)
-        let station = key;
-        if (!validStations.has(station) && radioNames.has(station)) {
-          station = defaultRadioToSlot[key as RadioStationName];
-          migrated = true;
+    loadStore(
+      this.activeConfigPath,
+      {
+        what: 'teams on the field Wi-Fi',
+        lost: 'The field started with no teams on it, so each one has to connect again.',
+        severity: 'critical',
+      },
+      raw => {
+        const validStations = new Set<string>(StationNameList);
+        const radioNames = new Set<string>(RadioStationNameList);
+        let migrated = false;
+        for (const [key, config] of Object.entries(raw)) {
+          // Migrate old radio-keyed configs (red1-blue3) to slot names (slot1-slot6)
+          let station = key;
+          if (!validStations.has(station) && radioNames.has(station)) {
+            station = defaultRadioToSlot[key as RadioStationName];
+            migrated = true;
+          }
+          if (!validStations.has(station)) continue;
+          if (
+            config &&
+            typeof config === 'object' &&
+            typeof (config as any).ssid === 'string' &&
+            typeof (config as any).wpaKey === 'string'
+          ) {
+            const { ssid, wpaKey, internetAccess, connectedAt } = config as {
+              ssid: string;
+              wpaKey: string;
+              internetAccess?: boolean;
+              connectedAt?: unknown;
+            };
+            this.activeConfig[station as StationName] = {
+              ssid,
+              wpaKey,
+              internetAccess,
+              // Configs written before pFMS tracked this have no timestamp;
+              // leave it undefined rather than inventing "connected at restart".
+              connectedAt: typeof connectedAt === 'number' ? connectedAt : undefined,
+            };
+          }
         }
-        if (!validStations.has(station)) continue;
-        if (
-          config &&
-          typeof config === 'object' &&
-          typeof (config as any).ssid === 'string' &&
-          typeof (config as any).wpaKey === 'string'
-        ) {
-          const { ssid, wpaKey, internetAccess, connectedAt } = config as {
-            ssid: string;
-            wpaKey: string;
-            internetAccess?: boolean;
-            connectedAt?: unknown;
-          };
-          this.activeConfig[station as StationName] = {
-            ssid,
-            wpaKey,
-            internetAccess,
-            // Configs written before pFMS tracked this have no timestamp;
-            // leave it undefined rather than inventing "connected at restart".
-            connectedAt: typeof connectedAt === 'number' ? connectedAt : undefined,
-          };
+        const stations = Object.keys(this.activeConfig);
+        if (stations.length) console.log(`Restored active config for: ${stations.join(', ')}`);
+        if (migrated) {
+          console.log('Migrated active config from radio station names (red1-blue3) to slot names (slot1-slot6)');
+          this.saveActiveConfig();
         }
-      }
-      const stations = Object.keys(this.activeConfig);
-      if (stations.length) console.log(`Restored active config for: ${stations.join(', ')}`);
-      if (migrated) {
-        console.log('Migrated active config from radio station names (red1-blue3) to slot names (slot1-slot6)');
-        this.saveActiveConfig();
-      }
-    } catch (err) {
-      console.error('Failed to restore active config:', err);
-    }
+      },
+    );
   }
 
   private updateBusy: boolean = false;

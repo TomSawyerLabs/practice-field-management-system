@@ -1,7 +1,7 @@
 import { skippedInDryRun } from './dryRun.js';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import webpush from 'web-push';
 import type { PushSubscriptionInput } from './types.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 export type PushPayload = { title: string; body: string; url?: string; tag?: string };
 
@@ -55,20 +55,21 @@ export class PushService {
   }
 
   private load(): void {
-    try {
-      if (existsSync(this.keysPath)) {
-        const raw = JSON.parse(readFileSync(this.keysPath, 'utf8'));
-        if (typeof raw?.publicKey === 'string' && typeof raw?.privateKey === 'string') {
-          this.keys = { publicKey: raw.publicKey, privateKey: raw.privateKey };
-          return;
-        }
-      }
-      this.keys = webpush.generateVAPIDKeys();
-      writeFileSync(this.keysPath, JSON.stringify(this.keys, null, 2), { mode: 0o600 });
+    loadStore(
+      this.keysPath,
+      {
+        what: 'notification keys',
+        lost: 'pFMS made new ones, so everyone who turned on notifications has to turn them on again.',
+      },
+      raw => {
+        if (typeof raw?.publicKey !== 'string' || typeof raw.privateKey !== 'string') throw new Error('no keys in it');
+        this.keys = { publicKey: raw.publicKey, privateKey: raw.privateKey };
+      },
+    );
+    if (this.keys) return;
+    this.keys = webpush.generateVAPIDKeys();
+    if (saveStore(this.keysPath, 'notification keys', JSON.stringify(this.keys, null, 2), { mode: 0o600 })) {
       console.log(`Generated web push (VAPID) keys in ${this.keysPath}`);
-    } catch (err) {
-      console.error('Web push unavailable — could not load or create VAPID keys:', err);
-      this.keys = null;
     }
   }
 }

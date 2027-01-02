@@ -1,9 +1,9 @@
 import { skippedInDryRun } from './dryRun.js';
 import { WebClient } from '@slack/web-api';
 import { SocketModeClient } from '@slack/socket-mode';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { emojify } from 'node-emoji';
 import type { SupportIssue, SlackConfigState } from './types.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const DEFAULT_CONFIG_FILE = 'slack-config.json';
 
@@ -594,25 +594,19 @@ export class SlackBridge {
   // ── Persistence ─────────────────────────────────────────────────────
 
   private loadConfig(): void {
-    try {
-      if (!existsSync(this.configFilePath)) return;
-      const raw = readFileSync(this.configFilePath, 'utf-8');
-      const parsed: StoredSlackConfig = JSON.parse(raw);
-      if (parsed.botToken && parsed.appToken && parsed.channelId) {
+    loadStore(
+      this.configFilePath,
+      { what: 'Slack settings', lost: 'Slack is off until you connect it again on the admin page.' },
+      (parsed: StoredSlackConfig) => {
+        if (!parsed.botToken || !parsed.appToken || !parsed.channelId) return;
         this.config = parsed;
         console.log(`Loaded Slack config from ${this.configFilePath}`);
-      }
-    } catch (err) {
-      console.warn(`Failed to load Slack config from ${this.configFilePath}:`, (err as Error).message);
-    }
+      },
+    );
   }
 
   private persistConfig(): void {
-    try {
-      writeFileSync(this.configFilePath, JSON.stringify(this.config, null, 2), 'utf-8');
-    } catch (err) {
-      console.error(`Failed to save Slack config to ${this.configFilePath}:`, (err as Error).message);
-    }
+    saveStore(this.configFilePath, 'Slack settings', JSON.stringify(this.config, null, 2));
   }
 }
 

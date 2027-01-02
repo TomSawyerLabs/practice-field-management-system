@@ -1,5 +1,5 @@
 import { randomBytes, createHash, scrypt, timingSafeEqual } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const DEFAULT_FILE = 'admin-auth.json';
 
@@ -174,37 +174,31 @@ export class AdminAuth {
   // ── Persistence ─────────────────────────────────────────────────────
 
   private load(): void {
-    try {
-      if (!existsSync(this.filePath)) return;
-      const raw = readFileSync(this.filePath, 'utf-8');
-      const parsed: StoredAuth = JSON.parse(raw);
-      if (parsed.passphraseHash && parsed.salt) {
+    loadStore(
+      this.filePath,
+      {
+        what: 'admin logins',
+        lost: 'No admin passphrase is set now, so anyone on the field network can change the field. Set one on the admin page first.',
+        severity: 'critical',
+      },
+      (parsed: StoredAuth) => {
+        if (!parsed.passphraseHash || !parsed.salt) return;
         this.passphraseHash = parsed.passphraseHash;
         this.salt = parsed.salt;
         this.storedCost = parsed.scrypt ?? null;
         this.tokenHashes = new Set(parsed.tokenHashes ?? []);
         console.log(`Loaded admin auth from ${this.filePath}`);
-      }
-    } catch (err) {
-      console.warn(`Failed to load admin auth from ${this.filePath}:`, (err as Error).message);
-    }
+      },
+    );
   }
 
   private persist(): void {
-    try {
-      const data: StoredAuth = {
-        passphraseHash: this.passphraseHash ?? '',
-        salt: this.salt ?? '',
-        scrypt: this.storedCost ?? undefined,
-        tokenHashes: [...this.tokenHashes],
-      };
-      // Replaced whole: a torn file would read as a field nobody has claimed,
-      // which anyone could then claim.
-      const temp = `${this.filePath}.tmp`;
-      writeFileSync(temp, JSON.stringify(data, null, 2), { encoding: 'utf-8', mode: 0o600 });
-      renameSync(temp, this.filePath);
-    } catch (err) {
-      console.error(`Failed to save admin auth to ${this.filePath}:`, (err as Error).message);
-    }
+    const data: StoredAuth = {
+      passphraseHash: this.passphraseHash ?? '',
+      salt: this.salt ?? '',
+      scrypt: this.storedCost ?? undefined,
+      tokenHashes: [...this.tokenHashes],
+    };
+    saveStore(this.filePath, 'admin logins', JSON.stringify(data, null, 2), { mode: 0o600 });
   }
 }

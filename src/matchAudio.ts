@@ -2,10 +2,11 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { promisify } from 'node:util';
 import { resolve } from 'node:path';
 import { bundledPath } from './assetRoot.js';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import type { MatchEngine } from './matchEngine.js';
 import type { AudioDeviceInfo, AudioDeviceState } from './types.js';
 import { gameOf, periodCue } from './game/rules.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -221,31 +222,22 @@ export class MatchAudio {
   // ── Persistence ─────────────────────────────────────────────────
 
   private loadConfig(): void {
-    try {
-      if (!existsSync(CONFIG_FILE)) return;
-      const raw = readFileSync(CONFIG_FILE, 'utf-8');
-      const parsed: SavedConfig = JSON.parse(raw);
-      if (typeof parsed.deviceName === 'string') {
-        this.selectedDeviceName = parsed.deviceName;
-      }
-    } catch (err) {
-      console.warn(`Failed to load audio config: ${(err as Error).message}`);
-    }
+    loadStore(
+      CONFIG_FILE,
+      { what: 'speaker choice', lost: 'The field speaker stays silent until you pick it again on the setup page.' },
+      (parsed: SavedConfig) => {
+        if (typeof parsed.deviceName === 'string') this.selectedDeviceName = parsed.deviceName;
+      },
+    );
   }
 
   private saveConfig(): void {
-    try {
-      if (this.selectedDeviceName) {
-        const config: SavedConfig = { deviceName: this.selectedDeviceName };
-        writeFileSync(CONFIG_FILE, JSON.stringify(config, null, 2), 'utf-8');
-      } else {
-        // Remove config file when disabled
-        if (existsSync(CONFIG_FILE)) {
-          writeFileSync(CONFIG_FILE, '{}', 'utf-8');
-        }
-      }
-    } catch (err) {
-      console.error(`Failed to save audio config: ${(err as Error).message}`);
+    if (this.selectedDeviceName) {
+      const config: SavedConfig = { deviceName: this.selectedDeviceName };
+      saveStore(CONFIG_FILE, 'speaker choice', JSON.stringify(config, null, 2));
+    } else if (existsSync(CONFIG_FILE)) {
+      // Emptied, not removed: setup still counts the speaker as decided
+      saveStore(CONFIG_FILE, 'speaker choice', '{}');
     }
   }
 

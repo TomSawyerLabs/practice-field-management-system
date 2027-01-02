@@ -72,6 +72,7 @@ import {
   type TimelapseSessionEntry,
   type TimelapseState,
 } from './types.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 /** Schedule and presence are checked on this cadence. */
 const TICK_MS = 15_000;
@@ -1894,24 +1895,21 @@ export class FieldTimelapse {
 
   private load(): void {
     mkdirSync(this.root, { recursive: true });
-    const file = join(this.root, STATE_FILE);
-    if (!existsSync(file)) return;
-    try {
-      const parsed = JSON.parse(readFileSync(file, 'utf8')) as PersistedState;
-      if (Array.isArray(parsed.frames)) this.persisted.frames = parsed.frames;
-      if (Array.isArray(parsed.sessions)) this.persisted.sessions = parsed.sessions;
-    } catch (err) {
-      console.warn(`Field timelapse: could not read ${file}: ${(err as Error).message}`);
-    }
+    loadStore(
+      join(this.root, STATE_FILE),
+      {
+        what: 'timelapse list',
+        lost: "The pictures and clips are still on the disk, but pFMS doesn't list the older ones any more.",
+      },
+      (parsed: PersistedState) => {
+        if (Array.isArray(parsed.frames)) this.persisted.frames = parsed.frames;
+        if (Array.isArray(parsed.sessions)) this.persisted.sessions = parsed.sessions;
+      },
+    );
   }
 
   private persist(): void {
-    try {
-      mkdirSync(this.root, { recursive: true });
-      writeFileSync(join(this.root, STATE_FILE), JSON.stringify(this.persisted, null, 2));
-    } catch (err) {
-      console.error(`Field timelapse: could not write state: ${(err as Error).message}`);
-    }
+    saveStore(join(this.root, STATE_FILE), 'timelapse list', JSON.stringify(this.persisted, null, 2));
   }
 
   private emit(): void {

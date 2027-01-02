@@ -17,10 +17,10 @@
  * from the spare's page, or automatically when the spare is enabled with the
  * team's Wi-Fi passphrase. See plans/stand-in-team-links.md.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { practiceDayOf } from './practiceStore.js';
 import { isLinkableTeam, isStandInTeam, type TeamLink, type TeamLinkVia, type TeamLinksState } from './types.js';
 import { teamOfSsid } from './utils.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const DEFAULT_FILE = 'team-links.json';
 /** Links are small, but there is one per robot per day: keep about a season. */
@@ -115,30 +115,30 @@ export class TeamLinkStore {
   }
 
   private load(): void {
-    try {
-      if (!existsSync(this.filePath)) return;
-      const parsed = JSON.parse(readFileSync(this.filePath, 'utf-8')) as { links?: unknown };
-      const links = Array.isArray(parsed.links) ? parsed.links : [];
-      this.links = links.filter(
-        (l): l is TeamLink =>
-          !!l &&
-          typeof l === 'object' &&
-          isStandInTeam((l as TeamLink).robotTeam) &&
-          ((l as TeamLink).team === null || isLinkableTeam((l as TeamLink).team)) &&
-          typeof (l as TeamLink).day === 'string',
-      );
-      console.log(`Loaded ${this.links.length} team link(s) from ${this.filePath}`);
-    } catch (err) {
-      console.warn(`Failed to load team links from ${this.filePath}:`, (err as Error).message);
-    }
+    loadStore(
+      this.filePath,
+      {
+        what: 'links between stand-in robots and their teams',
+        lost: "Robots running under a stand-in number aren't shown as their real team's until they are linked again.",
+      },
+      (parsed: { links?: unknown }) => {
+        const links = Array.isArray(parsed.links) ? parsed.links : [];
+        this.links = links.filter(
+          (l): l is TeamLink =>
+            !!l &&
+            typeof l === 'object' &&
+            isStandInTeam((l as TeamLink).robotTeam) &&
+            ((l as TeamLink).team === null || isLinkableTeam((l as TeamLink).team)) &&
+            typeof (l as TeamLink).day === 'string',
+        );
+        console.log(`Loaded ${this.links.length} team link(s) from ${this.filePath}`);
+      },
+    );
   }
 
   private persist(): void {
-    try {
-      writeFileSync(this.filePath, JSON.stringify({ version: 1, links: this.links }, null, 2), 'utf-8');
-    } catch (err) {
-      console.error(`Failed to save team links to ${this.filePath}:`, (err as Error).message);
-    }
+    const data = { version: 1, links: this.links };
+    saveStore(this.filePath, 'links between stand-in robots and their teams', JSON.stringify(data, null, 2));
   }
 }
 

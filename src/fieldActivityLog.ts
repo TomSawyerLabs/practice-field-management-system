@@ -30,12 +30,12 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { saveStore } from './storeFiles.js';
 import type {
   FieldActivityMatch,
   FieldActivitySpan,
@@ -294,16 +294,8 @@ export class FieldActivityLog {
     this.checkpointDirty = false;
     const open = [...this.robots.values(), ...this.enables.values()];
     const file = join(this.dir, OPEN_FILE);
-    try {
-      if (open.length === 0) {
-        rmSync(file, { force: true });
-        return;
-      }
-      writeFileSync(`${file}.tmp`, JSON.stringify(open));
-      renameSync(`${file}.tmp`, file);
-    } catch (err) {
-      console.error(`Field activity log: could not checkpoint: ${(err as Error).message}`);
-    }
+    if (open.length === 0) rmSync(file, { force: true });
+    else saveStore(file, 'field activity log', JSON.stringify(open));
   }
 
   /** Spans the previous process had open end where their evidence ended. */

@@ -1,6 +1,6 @@
 import { randomBytes, createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import type { ExternalAccessState, ExternalAccessTokenSummary } from './types.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const DEFAULT_FILE = 'external-access.json';
 const TOKEN_LENGTH = 32; // 32 bytes = 64 hex chars
@@ -140,11 +140,11 @@ export class ExternalAccessStore {
   }
 
   private load(): void {
-    try {
-      if (!existsSync(this.filePath)) return;
-      const raw = readFileSync(this.filePath, 'utf-8');
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
+    loadStore(
+      this.filePath,
+      { what: 'access links for people off site', lost: 'Links you gave out stop working. Make new ones.' },
+      parsed => {
+        if (!Array.isArray(parsed)) throw new Error('not a list');
         for (const entry of parsed) {
           if (typeof entry?.tokenHash === 'string' && typeof entry?.label === 'string') {
             const id = entry.id ?? entry.tokenHash.slice(0, 12);
@@ -159,18 +159,12 @@ export class ExternalAccessStore {
         if (this.tokens.size > 0) {
           console.log(`Loaded ${this.tokens.size} external access token(s) from ${this.filePath}`);
         }
-      }
-    } catch (err) {
-      console.warn(`Failed to load external access tokens from ${this.filePath}:`, (err as Error).message);
-    }
+      },
+    );
   }
 
   private persist(): void {
-    try {
-      const data = [...this.tokens.entries()].map(([id, t]) => ({ id, ...t }));
-      writeFileSync(this.filePath, JSON.stringify(data, null, 2), 'utf-8');
-    } catch (err) {
-      console.error(`Failed to save external access tokens to ${this.filePath}:`, (err as Error).message);
-    }
+    const data = [...this.tokens.entries()].map(([id, t]) => ({ id, ...t }));
+    saveStore(this.filePath, 'access links for people off site', JSON.stringify(data, null, 2));
   }
 }

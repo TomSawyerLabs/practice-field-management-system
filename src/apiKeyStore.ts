@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import type { ApiKeyEntry, ApiKeySummary, ApiKeyState, PendingDevice } from './types.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const DEFAULT_FILE = 'api-keys.json';
 const KEY_LENGTH = 32; // 32 bytes = 64 hex chars
@@ -240,11 +240,14 @@ export class ApiKeyStore {
   // ── Persistence ─────────────────────────────────────────────────────
 
   private load(): void {
-    try {
-      if (!existsSync(this.filePath)) return;
-      const raw = readFileSync(this.filePath, 'utf-8');
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
+    loadStore(
+      this.filePath,
+      {
+        what: 'API keys',
+        lost: 'Devices that used a key need a new one, and until a key exists any device on the network can change the score.',
+      },
+      parsed => {
+        if (!Array.isArray(parsed)) throw new Error('not a list');
         for (const entry of parsed) {
           if (typeof entry?.id === 'string' && typeof entry?.key === 'string' && typeof entry?.label === 'string') {
             const restored: ApiKeyEntry = {
@@ -264,19 +267,12 @@ export class ApiKeyStore {
           }
         }
         console.log(`Loaded ${this.keysById.size} API key(s) from ${this.filePath}`);
-      }
-    } catch (err) {
-      console.warn(`Failed to load API keys from ${this.filePath}:`, (err as Error).message);
-    }
+      },
+    );
   }
 
   private persist(): void {
-    try {
-      const data = JSON.stringify([...this.keysById.values()], null, 2);
-      writeFileSync(this.filePath, data, 'utf-8');
-    } catch (err) {
-      console.error(`Failed to save API keys to ${this.filePath}:`, (err as Error).message);
-    }
+    saveStore(this.filePath, 'API keys', JSON.stringify([...this.keysById.values()], null, 2));
   }
 
   private pruneOldPendingDevices(): void {

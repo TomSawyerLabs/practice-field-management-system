@@ -10,10 +10,10 @@
  * Kept apart from match history: matches are a field-wide event log, while
  * practice runs are filed per team and referenced by day links.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { mintShareToken } from './matchEngine.js';
 import type { PracticeDayToken, PracticeRunEntry } from './types.js';
 import { DAY_ROLLOVER_HOUR, practiceDayOf } from './utils.js';
+import { loadStore, saveStore } from './storeFiles.js';
 
 const DEFAULT_FILE = 'practice-recordings.json';
 const MAX_RUNS = 500;
@@ -187,26 +187,25 @@ export class PracticeStore {
   }
 
   private load(): void {
-    try {
-      if (!existsSync(this.filePath)) return;
-      const parsed = JSON.parse(readFileSync(this.filePath, 'utf-8')) as Partial<Persisted>;
-      this.optOut = new Set((parsed.optOut ?? []).filter(n => Number.isInteger(n) && n > 0));
-      this.runs = Array.isArray(parsed.runs) ? parsed.runs : [];
-      this.days = Array.isArray(parsed.days) ? parsed.days : [];
-      console.log(
-        `Loaded practice recording state from ${this.filePath}: ${this.optOut.size} team(s) opted out, ${this.runs.length} run(s)`,
-      );
-    } catch (err) {
-      console.warn(`Failed to load practice recording state from ${this.filePath}:`, (err as Error).message);
-    }
+    loadStore(
+      this.filePath,
+      {
+        what: 'practice recording choices',
+        lost: 'Teams that asked not to be recorded are recorded again until they say so again, and the list of practice clips starts empty.',
+      },
+      (parsed: Partial<Persisted>) => {
+        this.optOut = new Set((parsed.optOut ?? []).filter(n => Number.isInteger(n) && n > 0));
+        this.runs = Array.isArray(parsed.runs) ? parsed.runs : [];
+        this.days = Array.isArray(parsed.days) ? parsed.days : [];
+        console.log(
+          `Loaded practice recording state from ${this.filePath}: ${this.optOut.size} team(s) opted out, ${this.runs.length} run(s)`,
+        );
+      },
+    );
   }
 
   private persist(): void {
     const data: Persisted = { version: 2, optOut: this.getOptOut(), runs: this.runs, days: this.days };
-    try {
-      writeFileSync(this.filePath, JSON.stringify(data, null, 2), 'utf-8');
-    } catch (err) {
-      console.error(`Failed to save practice recording state to ${this.filePath}:`, (err as Error).message);
-    }
+    saveStore(this.filePath, 'practice recording choices', JSON.stringify(data, null, 2));
   }
 }
