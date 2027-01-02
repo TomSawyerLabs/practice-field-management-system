@@ -267,19 +267,15 @@ function reconnectNow() {
 // Dead-socket watchdog: the server heartbeats serverInfo every 10 s, so a
 // socket silent for 30+ s is dead even if TCP never noticed (Chromecast
 // receivers whose Wi-Fi naps are the classic case — the display freezes on
-// stale scores). Force a close; the onclose handler reconnects and the
-// server replays fresh state.
+// stale scores). Leave it for a new one, where the server replays fresh state.
+// Until that opens the page says it's disconnected.
 const WS_SILENCE_TIMEOUT_MS = 30_000;
 const WS_CONNECT_TIMEOUT_MS = 5_000;
 setInterval(() => {
   if (!ws || !wsConnected) return;
   if (Date.now() - lastMessageAt > WS_SILENCE_TIMEOUT_MS) {
     console.warn(`WebSocket silent for ${WS_SILENCE_TIMEOUT_MS / 1000}s — forcing reconnect`);
-    try {
-      ws.close();
-    } catch {
-      // already closing
-    }
+    reconnectNow();
   }
 }, 5_000);
 
