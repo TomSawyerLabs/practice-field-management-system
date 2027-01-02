@@ -28,7 +28,7 @@ import {
   StaffRoleState,
   defaultSlotToRadio,
 } from './types.js';
-import { appWarn, appError } from './appLogger.js';
+import { appError, appRefuse, appWarn } from './appLogger.js';
 import { fixedGameProvider, gameOf, hasAutoWinner, type GameProvider, type GameRules } from './game/rules.js';
 import type { GameDefinition } from './game/types.js';
 import type { SavedStops } from './stopStore.js';
@@ -557,7 +557,7 @@ export class MatchEngine {
   /** Create a new match — transitions to 'created' phase where stations can join. */
   createMatch() {
     if (this.phase !== 'idle' && this.phase !== 'postMatch') {
-      appWarn(`Cannot create match in phase ${this.phase}`);
+      appRefuse(`Cannot create match in phase ${this.phase}`);
       return;
     }
     this.cancelPostMatchAutoClear();
@@ -599,7 +599,7 @@ export class MatchEngine {
    *  page to press Apply now. */
   cancelMatch() {
     if (this.phase !== 'created') {
-      appWarn(`Cannot cancel match in phase ${this.phase}`);
+      appRefuse(`Cannot cancel match in phase ${this.phase}`);
       return;
     }
     for (const state of this.stationStates.values()) {
@@ -663,19 +663,19 @@ export class MatchEngine {
   /** Swap a station to the opposite alliance (controller only, pre-match). */
   swapStationAlliance(station: StationName) {
     if (this.phase !== 'created') {
-      appWarn(`Cannot swap station alliance in phase ${this.phase}`);
+      appRefuse(`Cannot swap station alliance in phase ${this.phase}`);
       return;
     }
     const state = this.stationStates.get(station)!;
     if (!state.joined || !state.alliance) {
-      appWarn(`Station ${station} is not joined to an alliance`);
+      appRefuse(`Station ${station} is not joined to an alliance`);
       return;
     }
     const newAlliance: Alliance = state.alliance === 'red' ? 'blue' : 'red';
     // Enforce max 3 per alliance
     const allianceCount = [...this.stationStates.values()].filter(s => s.joined && s.alliance === newAlliance).length;
     if (allianceCount >= 3) {
-      appWarn(`Cannot swap ${station} to ${newAlliance}: alliance already has 3 stations`);
+      appRefuse(`Cannot swap ${station} to ${newAlliance}: alliance already has 3 stations`);
       return;
     }
     state.alliance = newAlliance;
@@ -688,12 +688,12 @@ export class MatchEngine {
   /** Kick a station from the match (controller only, pre-match). */
   kickStation(station: StationName) {
     if (this.phase !== 'created') {
-      appWarn(`Cannot kick station in phase ${this.phase}`);
+      appRefuse(`Cannot kick station in phase ${this.phase}`);
       return;
     }
     const state = this.stationStates.get(station)!;
     if (!state.joined) {
-      appWarn(`Station ${station} is not joined`);
+      appRefuse(`Station ${station} is not joined`);
       return;
     }
     state.joined = false;
@@ -734,7 +734,7 @@ export class MatchEngine {
   /** Add to (or subtract from) an alliance's laps and penalties. */
   challengeAdjust(alliance: Alliance, laps = 0, penalties = 0) {
     if (!this.canTallyChallenge()) {
-      appWarn(`Challenge tally ignored for ${alliance}: the field is not running a challenge`);
+      appRefuse(`Challenge tally ignored for ${alliance}: the field is not running a challenge`);
       return;
     }
     const tally = this.challengeTally[alliance];
@@ -760,19 +760,19 @@ export class MatchEngine {
   private checkCanFinish(alliance: Alliance, what: string): number | undefined {
     const config = this.config;
     if (!config || !isChallengeConfig(config)) {
-      appWarn(`${what} ignored for ${alliance}: the field is not running a challenge`);
+      appRefuse(`${what} ignored for ${alliance}: the field is not running a challenge`);
       return undefined;
     }
     if (!isCountUpTiming(config.challengeTiming)) {
-      appWarn(`${what} ignored for ${alliance}: this run is timed by the window, not a stopwatch`);
+      appRefuse(`${what} ignored for ${alliance}: this run is timed by the window, not a stopwatch`);
       return undefined;
     }
     if (!robotsEnabledPhase(this.phase)) {
-      appWarn(`${what} ignored for ${alliance} in phase ${this.phase}`);
+      appRefuse(`${what} ignored for ${alliance} in phase ${this.phase}`);
       return undefined;
     }
     if (!this.participatingAlliances().includes(alliance)) {
-      appWarn(`${what} ignored for ${alliance}: no robot on the field for that alliance`);
+      appRefuse(`${what} ignored for ${alliance}: no robot on the field for that alliance`);
       return undefined;
     }
     if (this.allianceFinished(alliance)) return undefined;
@@ -784,7 +784,7 @@ export class MatchEngine {
    *  has finished, the run ends rather than waiting out the cap. */
   challengeFinish(alliance: Alliance) {
     if (isFmsHandoff(this.config)) {
-      appWarn(`Challenge finish ignored for ${alliance}: a relay finishes through its last hand-off`);
+      appRefuse(`Challenge finish ignored for ${alliance}: a relay finishes through its last hand-off`);
       return;
     }
     const elapsed = this.checkCanFinish(alliance, 'Challenge finish');
@@ -833,7 +833,7 @@ export class MatchEngine {
    *  line ref's button, or in `ds` hand-off from the runner disabling itself. */
   relayAdvance(alliance: Alliance, source: 'staff' | 'ds' = 'staff') {
     if (!isFmsHandoff(this.config)) {
-      appWarn(`Relay hand-off ignored for ${alliance}: the field is not running a relay with FMS hand-offs`);
+      appRefuse(`Relay hand-off ignored for ${alliance}: the field is not running a relay with FMS hand-offs`);
       return;
     }
     const elapsed = this.checkCanFinish(alliance, 'Relay hand-off');
@@ -929,13 +929,13 @@ export class MatchEngine {
   joinStationAlliance(station: StationName, alliance: Alliance) {
     // Only allow joining during 'created' phase
     if (this.phase !== 'created') {
-      appWarn(`Cannot join station ${station}: no match created (phase=${this.phase})`);
+      appRefuse(`Cannot join station ${station}: no match is set up`);
       return;
     }
     // Enforce max 3 per alliance
     const allianceCount = [...this.stationStates.values()].filter(s => s.joined && s.alliance === alliance).length;
     if (allianceCount >= 3) {
-      appWarn(`Cannot join ${station} to ${alliance}: alliance already has 3 stations`);
+      appRefuse(`Cannot join ${station} to ${alliance}: alliance already has 3 stations`);
       return;
     }
     const state = this.stationStates.get(station)!;
@@ -1052,7 +1052,7 @@ export class MatchEngine {
     if (this.phase === 'countdown' && !ready) {
       const state = this.stationStates.get(station)!;
       if (!state.joined) {
-        appWarn(`Station ${station} is not joined, cannot set ready`);
+        appRefuse(`Station ${station} is not joined, cannot set ready`);
         return;
       }
       this.abortCountdown(station);
@@ -1062,17 +1062,17 @@ export class MatchEngine {
       return;
     }
     if (this.phase !== 'created') {
-      appWarn(`Cannot change ready state for ${station} in phase ${this.phase}`);
+      appRefuse(`Cannot change ready state for ${station} in phase ${this.phase}`);
       return;
     }
     const state = this.stationStates.get(station)!;
     if (!state.joined) {
-      appWarn(`Station ${station} is not joined, cannot set ready`);
+      appRefuse(`Station ${station} is not joined, cannot set ready`);
       return;
     }
     // Teams can't ready up until the host opens the ready check.
     if (ready && !this.readyRequested) {
-      appWarn(`Station ${station} cannot ready: the host has not opened the ready check`);
+      appRefuse(`Station ${station} cannot ready: the host has not opened the ready check`);
       return;
     }
     // A DS the field cannot hear will not obey match control, so readying it
@@ -1087,7 +1087,7 @@ export class MatchEngine {
     // hatch: "Ready anyway" on the match control page (force).
     const attached = this.isDsAttached(station);
     if (ready && !attached && !force) {
-      appWarn(`Cannot ready ${station}: the field is not hearing from its Driver Station`);
+      appRefuse(`Cannot ready ${station}: the field is not hearing from its Driver Station`);
       return;
     }
     if (ready && force && !attached) {
@@ -1124,7 +1124,7 @@ export class MatchEngine {
    *  Durations and the game are the server's. */
   updateMatchConfig(config: MatchConfig) {
     if (this.phase !== 'created') {
-      appWarn(`Cannot update match config in phase ${this.phase}`);
+      appRefuse(`Cannot update match config in phase ${this.phase}`);
       return;
     }
     if (config.format === 'challenge') {
@@ -1165,7 +1165,7 @@ export class MatchEngine {
   /** Host opens (or retracts) the ready check. Only meaningful during setup. */
   setReadyRequested(requested: boolean) {
     if (this.phase !== 'created') {
-      appWarn(`Cannot change ready check in phase ${this.phase}`);
+      appRefuse(`Cannot change ready check in phase ${this.phase}`);
       return;
     }
     if (this.readyRequested === requested) {
@@ -1207,16 +1207,16 @@ export class MatchEngine {
   /** A staff role readies / un-readies. Gated exactly like station ready. */
   setStaffReady(role: StaffRole, ready: boolean) {
     if (this.phase !== 'created') {
-      appWarn(`Cannot change staff ready for ${role} in phase ${this.phase}`);
+      appRefuse(`Cannot change staff ready for ${role} in phase ${this.phase}`);
       return;
     }
     const s = this.staffReady.get(role)!;
     if (ready && !this.readyRequested) {
-      appWarn(`Staff ${role} cannot ready: the host has not opened the ready check`);
+      appRefuse(`Staff ${role} cannot ready: the host has not opened the ready check`);
       return;
     }
     if (ready && s.ignored) {
-      appWarn(`Staff ${role} cannot ready: role is marked not required for this match`);
+      appRefuse(`Staff ${role} cannot ready: role is marked not required for this match`);
       return;
     }
     if (s.ready === ready) return;
@@ -1229,7 +1229,7 @@ export class MatchEngine {
    *  role clears its ready so it drops out of the start gate immediately. */
   setStaffIgnored(role: StaffRole, ignored: boolean) {
     if (this.phase !== 'created') {
-      appWarn(`Cannot change staff requirement for ${role} in phase ${this.phase}`);
+      appRefuse(`Cannot change staff requirement for ${role} in phase ${this.phase}`);
       return;
     }
     const s = this.staffReady.get(role)!;
@@ -1261,33 +1261,33 @@ export class MatchEngine {
 
   startMatch() {
     if (this.phase !== 'created') {
-      appWarn(`Cannot start match in phase ${this.phase}`);
+      appRefuse(`Cannot start match in phase ${this.phase}`);
       return;
     }
     if (this.restartCooldown && Date.now() < this.restartCooldown.until) {
-      appWarn('The countdown was just cancelled — wait a few seconds before starting again');
+      appRefuse('The countdown was just cancelled — wait a few seconds before starting again');
       return;
     }
     if (Date.now() < this.startHoldUntil) {
-      appWarn('Match start is held for a moment while the get-ready announcement finishes');
+      appRefuse('Match start is held for a moment while the get-ready announcement finishes');
       return;
     }
     if (this.fieldEStopSince !== null) {
-      appWarn('Cannot start match: the field E-Stop is latched — clear it first');
+      appRefuse('Cannot start match: the field E-Stop is latched — clear it first');
       return;
     }
 
     if (!this.readyRequested) {
-      appWarn('Cannot start match: the host has not opened the ready check');
+      appRefuse('Cannot start match: the host has not opened the ready check');
       return;
     }
     const joinedStations = StationNameList.filter(s => this.stationStates.get(s)!.joined);
     if (joinedStations.length === 0) {
-      appWarn('No stations have joined, cannot start match');
+      appRefuse('No stations have joined, cannot start match');
       return;
     }
     if (!joinedStations.every(s => this.stationStates.get(s)!.ready)) {
-      appWarn('Not all joined stations are ready, cannot start match');
+      appRefuse('Not all joined stations are ready, cannot start match');
       return;
     }
     const staffBlocking = StaffRoleList.filter(r => {
@@ -1295,7 +1295,7 @@ export class MatchEngine {
       return !s.ignored && !s.ready;
     });
     if (staffBlocking.length > 0) {
-      appWarn(`Cannot start match: staff not ready (${staffBlocking.join(', ')})`);
+      appRefuse(`Cannot start match: staff not ready (${staffBlocking.join(', ')})`);
       return;
     }
 
@@ -1313,7 +1313,7 @@ export class MatchEngine {
         this.pendingConfig.autoWinner !== 'blue' &&
         !this.autoWinnerAlliance
       ) {
-        appWarn('Cannot start match with skipAuto unless auto winner is set to red or blue');
+        appRefuse('Cannot start match with skipAuto unless auto winner is set to red or blue');
         return;
       }
       // Pre-set the auto winner for skip-auto
@@ -1395,7 +1395,7 @@ export class MatchEngine {
    *  page cancelled it. Starts a restart cooldown either way. */
   abortCountdown(cancelledBy: StationName | null = null) {
     if (this.phase !== 'countdown') {
-      appWarn(`Cannot abort countdown in phase ${this.phase}`);
+      appRefuse(`Cannot abort countdown in phase ${this.phase}`);
       return;
     }
     this.restartCooldown = { until: Date.now() + RESTART_COOLDOWN_MS, cancelledBy };
@@ -1445,7 +1445,7 @@ export class MatchEngine {
       return;
     }
     if (this.phase !== 'auto' && this.phase !== 'teleop' && this.phase !== 'endgame') {
-      appWarn(`Cannot pause match in phase ${this.phase}`);
+      appRefuse(`Cannot pause match in phase ${this.phase}`);
       return;
     }
     this.prePausePhase = this.phase;
@@ -1466,7 +1466,7 @@ export class MatchEngine {
    */
   resumeMatch() {
     if (this.phase !== 'paused') {
-      appWarn('Cannot resume: match is not paused');
+      appRefuse('Cannot resume: match is not paused');
       return;
     }
     if (this.resumeAt !== null) return; // already counting down
@@ -1539,7 +1539,7 @@ export class MatchEngine {
     if (this.fieldEStopSince === null) return;
     const waiting = StationNameList.filter(s => this.stopWaits.has(s) && !this.stationStates.get(s)!.eStop);
     if (waiting.length > 0) {
-      appWarn(`Field E-Stop not cleared: waiting for the Driver Station of ${waiting.join(', ')} to stop its robot`);
+      appRefuse(`Field E-Stop not cleared: waiting for the Driver Station of ${waiting.join(', ')} to stop its robot`);
       return;
     }
     this.liftingEStops(() => (this.fieldEStopSince = null));
@@ -1616,7 +1616,7 @@ export class MatchEngine {
   teamStop(station: StationName, stop: boolean) {
     const state = this.stationStates.get(station)!;
     if (state.joined) {
-      appWarn(`Ignoring team ${stop ? 'Stop' : 'Resume'} for ${station}: it is in a match`);
+      appRefuse(`Ignoring team ${stop ? 'Stop' : 'Resume'} for ${station}: it is in a match`);
       return;
     }
     if ((state.teamStopped ?? false) === stop) return;
@@ -1656,12 +1656,12 @@ export class MatchEngine {
    *  this is a backend-only state — the DS just sees disable packets. */
   stationAStop(station: StationName) {
     if (!this.canAStop()) {
-      appWarn(`A-Stop ignored for ${station} in phase ${this.phase} — only available before/during auto`);
+      appRefuse(`A-Stop ignored for ${station} in phase ${this.phase} — only available before/during auto`);
       return;
     }
     const state = this.stationStates.get(station)!;
     if (!state.joined) {
-      appWarn(`A-Stop ignored for ${station} — station has not joined the match`);
+      appRefuse(`A-Stop ignored for ${station} — station has not joined the match`);
       return;
     }
     if (state.aStop) return;
@@ -1677,7 +1677,7 @@ export class MatchEngine {
    *  behavior). */
   stationClearAStop(station: StationName) {
     if (this.phase !== 'created') {
-      appWarn(`Cannot cancel A-Stop for ${station} in phase ${this.phase} — latched once the match starts`);
+      appRefuse(`Cannot cancel A-Stop for ${station} in phase ${this.phase} — latched once the match starts`);
       return;
     }
     const state = this.stationStates.get(station)!;
@@ -1697,7 +1697,7 @@ export class MatchEngine {
     // double click, not a decision; a real one can be repeated.
     const enabledAgo = Date.now() - (this.lastAdminEnable.get(station) ?? -Infinity);
     if (source === 'admin' && enabledAgo < ADMIN_DISABLE_DEBOUNCE_MS) {
-      appWarn(`Ignoring Disable for ${station}: enabled from the admin console ${enabledAgo} ms ago (double click?)`);
+      appRefuse(`Ignoring Disable for ${station}: enabled from the admin console ${enabledAgo} ms ago (double click?)`);
       return;
     }
     const wasEnabled = state.enabled;
@@ -1720,33 +1720,33 @@ export class MatchEngine {
     const state = this.stationStates.get(station)!;
     const blocked = this.enableBlocked?.(station);
     if (blocked) {
-      appWarn(`Cannot enable ${station}: ${blocked}`);
+      appRefuse(`Cannot enable ${station}: ${blocked}`);
       return;
     }
     if (this.phase !== 'auto' && this.phase !== 'teleop' && this.phase !== 'endgame') {
-      appWarn(`Cannot re-enable ${station} in phase ${this.phase} — robots only run during auto/teleop/endgame`);
+      appRefuse(`Cannot re-enable ${station} in phase ${this.phase} — robots only run during auto/teleop/endgame`);
       return;
     }
     if (!state.joined) {
-      appWarn(`Cannot re-enable ${station}: station has not joined the match`);
+      appRefuse(`Cannot re-enable ${station}: station has not joined the match`);
       return;
     }
     if (this.isEStopped(station) || state.aStop) {
-      appWarn(`Cannot re-enable ${station}: ${this.eStopLabel(station) ?? 'a-stop'} is latched`);
+      appRefuse(`Cannot re-enable ${station}: ${this.eStopLabel(station) ?? 'a-stop'} is latched`);
       return;
     }
     if (state.disabledBy === 'admin' && !byAdmin) {
-      appWarn(`Cannot re-enable ${station}: disabled by field staff — clear it from the admin console`);
+      appRefuse(`Cannot re-enable ${station}: disabled by field staff — clear it from the admin console`);
       return;
     }
     // A robot whose clock has stopped stays stopped — even for the admin
     // console, which would otherwise put a finished robot back on the course.
     if (this.allianceFinished(state.alliance)) {
-      appWarn(`Cannot re-enable ${station}: ${state.alliance} has finished its run`);
+      appRefuse(`Cannot re-enable ${station}: ${state.alliance} has finished its run`);
       return;
     }
     if (isFmsHandoff(this.config) && state.alliance && this.relayRunner(state.alliance) !== station) {
-      appWarn(`Cannot re-enable ${station}: it is not ${state.alliance}'s turn in the relay`);
+      appRefuse(`Cannot re-enable ${station}: it is not ${state.alliance}'s turn in the relay`);
       return;
     }
     if (state.enabled) return;
@@ -1881,7 +1881,7 @@ export class MatchEngine {
     const lifted = station ? (this.fieldEStopSince === null ? [station] : []) : StationNameList;
     const waiting = lifted.filter(s => this.stopWaits.has(s));
     if (waiting.length > 0) {
-      appWarn(`E-Stop not cleared: waiting for the Driver Station of ${waiting.join(', ')} to stop its robot`);
+      appRefuse(`E-Stop not cleared: waiting for the Driver Station of ${waiting.join(', ')} to stop its robot`);
       return;
     }
     this.liftingEStops(() => {
@@ -2368,7 +2368,7 @@ export class MatchEngine {
   /** Clear the match — transitions from postMatch → idle. Called manually or by the auto-clear timer. */
   clearMatch() {
     if (this.phase !== 'postMatch') {
-      appWarn(`Cannot clear match in phase ${this.phase}`);
+      appRefuse(`Cannot clear match in phase ${this.phase}`);
       return;
     }
     this.cancelPostMatchAutoClear();
@@ -2426,7 +2426,7 @@ export class MatchEngine {
     if (!state.joined || !this.isMatchActive() || this.warnedNoDs.has(station)) return;
     this.warnedNoDs.add(station);
     const who = state.teamNumber ? `Team ${state.teamNumber} (${station})` : station;
-    appWarn(`${who} has no Driver Station connected to the field, so its robot can't be enabled`);
+    appRefuse(`${who} has no Driver Station connected to the field, so its robot can't be enabled`);
   }
 
   private enableParticipating(mode: 'auto' | 'teleOp') {
