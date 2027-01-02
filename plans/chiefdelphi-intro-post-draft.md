@@ -66,7 +66,6 @@ pFMS is one program file with a setup wizard. Start with the [getting-started gu
 
 ### Limitations
 
-- **It's for practice, not events.** No rankings, alliance selection, or playoffs. For an offseason event, use [Cheesy Arena](https://github.com/Team254/cheesy-arena) or [Freezy Arena](https://github.com/Freezy-Arena/freezy-arena).
 - **Only the VH-113 and VH-109 radios, for now.** Every Wi-Fi change takes all robots offline for about 30 s. pFMS waits until no robot is enabled, but you'll notice it on a busy day.
 - **Neither VH [firmware](https://frc-radio.vivid-hosting.net/access-points/fms-ap-firmware-releases) is a clean fit.** `OFFSEASON` has simpler, more capable routing, but its firewalls stop most teams from uploading code. So we recommend `PRACTICE`, and pFMS uses NAT to work around its built-in DHCP.
 
@@ -75,6 +74,7 @@ pFMS is one program file with a setup wizard. Start with the [getting-started gu
 - **Run a shared field?** Try it and tell us what's missing. We want to make it easy for a second field to adopt.
 - **Want a different field radio supported?** Tell us which one. We'd love to add it.
 - **Want to help?** Bug reports, ideas, and PRs are welcome on [GitHub](https://github.com/TomSawyerLabs/practice-field-management-system/issues). Ask about the network setup or the DS protocol right here.
+- **In the California Bay Area?** I'd love to visit!
 
 Thanks to the [Cheesy Arena](https://github.com/Team254/cheesy-arena) folks and the [FRCture](https://frcture.readthedocs.io/) docs. Both made this a lot easier.
 

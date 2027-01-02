@@ -116,7 +116,9 @@ Nothing has been posted; posting is the user's call.
       clips only for free drive, and optional passwords. Not taken: its
       telegram-style wording, and the custom-game file formats. The long
       version is in `e591a96`.
-- [ ] User reads the short version.
+- [x] User read the short version (2027-01-01) and asked for two changes, both
+      in: the "for practice, not events" limitation is gone (don't add it back), and
+      the closing list invites people in the California Bay Area.
 - [ ] User posts it. Asked 2027-01-01, the answer was no: don't ask again, they
       decide when.
 
