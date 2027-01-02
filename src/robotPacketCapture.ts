@@ -1,3 +1,4 @@
+import { problems } from './problems.js';
 import { spawn, type ChildProcess } from 'node:child_process';
 import type { RobotDropoutTracker } from './robotDropouts.js';
 import type { RobotEStopWatch } from './robotEStopWatch.js';
@@ -76,6 +77,8 @@ export class RobotPacketCapture {
     private readonly onDsControl?: (station: StationName, enabled: boolean | null) => void,
   ) {}
 
+  private restartTimer: ReturnType<typeof setTimeout> | undefined;
+
   /** True while tcpdump is running, so a silent robot is really silent. */
   isRunning(): boolean {
     return this.proc !== null;
@@ -110,36 +113,51 @@ export class RobotPacketCapture {
       this.drain();
     });
 
+    let lastLine = '';
     proc.stderr?.on('data', (data: Buffer) => {
       const line = data.toString().trim();
       // tcpdump prints stats to stderr — ignore those
       if (line && !line.includes('packets captured') && !line.includes('packets received')) {
+        lastLine = line;
         console.warn(`RobotPacketCapture: ${line}`);
       }
     });
 
     proc.on('error', err => {
       console.error(`RobotPacketCapture: failed to start tcpdump: ${err.message}`);
+      if (this.proc !== proc) return;
       this.proc = null;
+      this.lost(err.message);
     });
 
     proc.on('exit', (code, signal) => {
+      if (this.proc !== proc) return; // stopped on purpose
       this.proc = null;
-      if (signal !== 'SIGTERM' && signal !== 'SIGKILL') {
-        console.warn(`RobotPacketCapture: tcpdump exited (code=${code}, signal=${signal})`);
-        // Restart after a delay
-        setTimeout(() => this.start(), 5000);
-      }
+      console.warn(`RobotPacketCapture: tcpdump exited (code=${code}, signal=${signal})`);
+      this.lost(lastLine || `tcpdump exited (${signal ?? `code ${code}`})`);
     });
 
     console.log(`RobotPacketCapture: listening on ${this.interfaceName}`);
   }
 
   stop(): void {
-    if (this.proc) {
-      this.proc.kill();
-      this.proc = null;
-    }
+    clearTimeout(this.restartTimer);
+    problems.clear('packet-capture');
+    const { proc } = this;
+    this.proc = null; // first: the exit that follows is meant
+    proc?.kill();
+  }
+
+  private lost(why: string): void {
+    this.restartTimer = setTimeout(() => this.start(), 5000);
+    problems.raise('packet-capture', {
+      severity: 'warning',
+      after: 30_000,
+      title: "Robots' replies aren't being watched",
+      detail: `pFMS can't see whether a robot is enabled, its battery, or short dropouts. The program it uses for that (tcpdump) keeps stopping: ${why}`,
+      steps: ['pFMS starts it again every few seconds.', 'If this stays, restart pFMS.'],
+      actions: [{ kind: 'restart' }],
+    });
   }
 
   /** Process buffered pcap data. */
@@ -155,6 +173,7 @@ export class RobotPacketCapture {
       }
       this.buf = this.buf.subarray(24);
       this.headerParsed = true;
+      problems.clear('packet-capture');
     }
 
     // Read packet records

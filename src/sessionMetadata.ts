@@ -15,6 +15,7 @@
  * when the match timeline learns something new, and the sidecar is written
  * seconds after the window closes, so it sees the final verdict.
  */
+import { recordWrite } from './storeFiles.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -118,9 +119,11 @@ export class SessionMetadataCollector {
       writeFileSync(join(dir, METADATA_FILE), JSON.stringify(full, null, 2));
       writeFileSync(join(dir, SCORES_CSV), scoresCsv(full));
       writeFileSync(join(dir, TELEMETRY_CSV), telemetryCsv(full));
+      recordWrite('scores and telemetry beside recordings', null);
       return true;
     } catch (err) {
       console.error(`Recording metadata: cannot write sidecars in ${dir}: ${(err as Error).message}`);
+      recordWrite('scores and telemetry beside recordings', err);
       return false;
     }
   }

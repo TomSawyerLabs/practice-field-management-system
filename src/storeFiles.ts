@@ -242,3 +242,28 @@ function saveSteps(code: string | undefined, dir: string): string[] {
       return [`Check the disk that holds ${dir}.`, wait];
   }
 }
+
+/** Records pFMS only adds to and couldn't write last time: what → why. */
+const failedRecords = new Map<string, string>();
+
+/** Say how writing a record (a log, not a store) went: `err` is null when it
+ *  worked. What didn't make it is gone, so unlike a failed save there is
+ *  nothing to try again; the problem goes away when writing works. */
+export function recordWrite(what: string, err: unknown): void {
+  if (err === null ? !failedRecords.delete(what) : failedRecords.get(what) === reason(err)) return;
+  if (err !== null) failedRecords.set(what, reason(err));
+  problems.set(
+    'store:records',
+    failedRecords.size === 0
+      ? null
+      : {
+          severity: 'warning',
+          title: "pFMS can't write some of its records",
+          detail: `Not being kept: ${[...failedRecords].map(([name, why]) => `${name} (${why})`).join('; ')}. The field itself works.`,
+          steps: [
+            'Check that the disk of the pFMS computer has room and can be written to.',
+            'This goes away by itself once writing works again.',
+          ],
+        },
+  );
+}

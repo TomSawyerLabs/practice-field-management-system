@@ -21,6 +21,7 @@
  *  - A retention sweep deletes match directories older than the configured
  *    number of days (default 30) at startup and daily.
  */
+import { cameraFailed, cameraWorks, recordingLost, reviewCameras, reviewRecording } from './recordingProblems.js';
 import { spawn, type ChildProcess } from 'node:child_process';
 import {
   existsSync,
@@ -246,6 +247,8 @@ export function inputArgs(url: string): string[] {
   return [...args, '-i', url];
 }
 
+const matchName = (n: number | undefined) => (n === undefined ? "A match's video" : `The video of match ${n}`);
+
 export class MatchRecorder {
   private readonly directory: string;
   private readonly ffmpeg: string;
@@ -312,29 +315,48 @@ export class MatchRecorder {
   /** Verify ffmpeg, run the first retention sweep, and start listening to matches. */
   async start(matchEngine: MatchEngine, historyStore: MatchHistoryStore): Promise<void> {
     this.historyStore = historyStore;
-    try {
-      await this.run(this.ffmpeg, ['-version'], 5000);
-      this.available = true;
-    } catch (err) {
-      this.available = false;
-      this.unavailableReason = `${this.ffmpeg} not usable: ${(err as Error).message}`;
-      console.warn(`Match recording disabled — ${this.unavailableReason}`);
-    }
+    await this.checkFfmpeg();
 
     this.sweep();
     this.sweepTimer = setInterval(() => this.sweep(), SWEEP_INTERVAL_MS);
     this.diskTimer = setInterval(() => void this.refreshDiskStats(), DISK_CHECK_INTERVAL_MS);
-    if (this.available) {
-      // A minute in, clear of the rest of startup, then every few minutes.
-      setTimeout(() => this.warmThumbnails(), 60_000).unref();
-      this.thumbTimer = setInterval(() => this.warmThumbnails(), THUMB_WARM_INTERVAL_MS);
-    }
     await this.refreshDiskStats();
 
     matchEngine.addStateListener(state => this.onMatchState(state));
     console.log(
       `Match recorder ${this.available ? 'ready' : 'unavailable'}: ${this.getStreams().filter(s => s.enabled).length} stream(s) enabled, files under ${this.directory}`,
     );
+  }
+
+  /** Whether ffmpeg runs. Looked at again until it does: it may be installed
+   *  while pFMS is up. */
+  private async checkFfmpeg(): Promise<void> {
+    try {
+      await this.run(this.ffmpeg, ['-version'], 5000);
+      this.available = true;
+      this.unavailableReason = undefined;
+      // A minute in, clear of the rest of startup, then every few minutes.
+      setTimeout(() => this.warmThumbnails(), 60_000).unref();
+      this.thumbTimer ??= setInterval(() => this.warmThumbnails(), THUMB_WARM_INTERVAL_MS);
+    } catch (err) {
+      const reason = `${this.ffmpeg} not usable: ${(err as Error).message}`;
+      if (reason !== this.unavailableReason) console.warn(`Match recording disabled — ${reason}`);
+      this.available = false;
+      this.unavailableReason = reason;
+    }
+  }
+
+  /** Show what is wrong with recording, or that nothing is any more. Also
+   *  called when the cameras' settings change. */
+  reviewProblems(): void {
+    const streams = this.getStreams();
+    reviewCameras(streams);
+    reviewRecording({
+      cameras: streams.filter(s => s.enabled).length,
+      ffmpegProblem: this.available ? undefined : this.unavailableReason,
+      space: this.space(),
+      freeGb: this.diskFreeBytes === undefined ? undefined : formatGb(this.diskFreeBytes),
+    });
   }
 
   addListener(fn: (state: MatchRecordingState) => void): () => void {
@@ -929,6 +951,7 @@ export class MatchRecorder {
       mkdirSync(dir, { recursive: true });
     } catch (err) {
       console.error(`Match recorder: cannot create ${dir}: ${(err as Error).message}`);
+      recordingLost(matchName(state.matchNumber), `pFMS couldn't create ${dir}: ${(err as Error).message}`);
       return;
     }
     const session: Session = {
@@ -964,7 +987,10 @@ export class MatchRecorder {
         : `Match recording pre-roll started (field is startable) → ${session.jobs.map(j => j.config.name).join(', ')}`,
     );
     for (const job of session.jobs) this.spawnPart(session, job);
-    this.statusTimer = setInterval(() => this.emit(), STATUS_INTERVAL_MS);
+    this.statusTimer = setInterval(() => {
+      for (const job of session.jobs) if (job.proc && this.partBytes(job, -1) > 0) cameraWorks(job.config);
+      this.emit();
+    }, STATUS_INTERVAL_MS);
     this.emit();
   }
 
@@ -973,6 +999,7 @@ export class MatchRecorder {
     if (job.parts.length >= MAX_PARTS) {
       job.error = `Source dropped ${job.parts.length} times; giving up for this match`;
       console.warn(`Match recording ${job.config.name}: ${job.error}`);
+      cameraFailed(job.config, job.error);
       return;
     }
     const part = join(session.dir, `${job.slug}.part${job.parts.length + 1}.mp4`);
@@ -1028,6 +1055,7 @@ export class MatchRecorder {
       job.error = why;
       job.reconnects++;
       console.warn(`Match recording ${job.config.name} dropped (${why}); reconnecting`);
+      cameraFailed(job.config, why);
       job.respawnTimer = setTimeout(() => {
         job.respawnTimer = undefined;
         if (this.session === session && !session.stopping) this.spawnPart(session, job);
@@ -1053,6 +1081,7 @@ export class MatchRecorder {
     setTimeout(() => {
       void this.finishSession(session).catch(err => {
         console.error(`Match recording finalize failed for ${session.matchId}:`, err);
+        recordingLost(matchName(session.matchNumber), (err as Error).message);
       });
     }, extraDelayMs);
   }
@@ -1254,6 +1283,10 @@ export class MatchRecorder {
       writeFileSync(join(session.dir, 'recording.json'), JSON.stringify(manifest, null, 2));
     } catch (err) {
       console.error(`Match recorder: cannot write manifest in ${session.dir}: ${(err as Error).message}`);
+      recordingLost(
+        matchName(session.matchNumber),
+        `The video may be there, but pFMS can't list it. It couldn't write to ${session.dir}: ${(err as Error).message}`,
+      );
     }
   }
 
@@ -1488,11 +1521,14 @@ export class MatchRecorder {
     }
     const s = this.measureStorage();
     this.usedBytes = s.matchBytes + s.clipBytes + s.timelapseBytes + s.otherBytes;
+    if (!this.available) await this.checkFfmpeg();
+    this.reviewProblems();
   }
 
-  private partBytes(job: StreamJob): number {
+  /** `from` -1 counts only the part being written now. */
+  private partBytes(job: StreamJob, from = 0): number {
     let total = 0;
-    for (const p of job.parts) {
+    for (const p of job.parts.slice(from)) {
       try {
         total += statSync(p).size;
       } catch {

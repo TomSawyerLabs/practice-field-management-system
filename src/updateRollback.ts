@@ -31,7 +31,7 @@ export interface SelfUpdateState {
   /** The last update that came up and stayed up. */
   lastUpdate?: { from: string; to: string; at: string };
   /** The last update that was rolled back: `to` is the build that failed. */
-  reverted?: { from: string; to: string; at: string; reason: string };
+  reverted?: { from: string; to: string; at: string; reason: string; seen?: boolean };
   /** Builds that failed here; automatic updates won't try them again. */
   skip?: string[];
 }

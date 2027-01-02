@@ -1,3 +1,4 @@
+import { problems, type ProblemInput } from './problems.js';
 import { skippedInDryRunOnce } from './dryRun.js';
 import net from 'net';
 import dgram, { Socket } from 'dgram';
@@ -699,10 +700,15 @@ export async function startFMSServer({
         console.log(`UDP server listening on ${address}:${udpPort}`);
 
         tcpServer.removeListener('error', error);
-        tcpServer.on('error', err => {
-          console.error('TCP server error:', err);
+        udpServer.removeListener('error', error);
+        const died = (err: Error) => {
+          console.error('FMS server error:', err);
           error(err);
-        });
+          fmsDown(err.message, [{ kind: 'restart' }], ['Restart pFMS. Robots stay connected while it restarts.']);
+        };
+        tcpServer.on('error', died);
+        udpServer.on('error', died);
+        problems.clear('fms-server');
         emitter.close = () =>
           new Promise<void>(done => {
             for (const sockets of socketsByAddr.values()) for (const socket of sockets) socket.destroy();
@@ -722,11 +728,28 @@ export async function startFMSServer({
 export async function runFMS(options: Parameters<typeof startFMSServer>[0] = {}) {
   return startFMSServer(options).catch(err => {
     if ('code' in err && 'address' in err && err.code === 'EADDRNOTAVAIL') {
+      // The field network is down, which is shown as its own problem.
+      problems.clear('fms-server');
       console.log(`Bind to ${err.address} to enable FMS server`);
       return;
     }
     console.log('Failed to start FMS server:');
     console.log(err);
+    fmsDown(err instanceof Error ? err.message : String(err), undefined, [
+      'If it says an address is in use, another field system (an FMS or Cheesy Arena) runs on this computer: stop it.',
+      'pFMS tries again every 30 seconds.',
+    ]);
+  });
+}
+
+function fmsDown(why: string, actions: ProblemInput['actions'], steps: string[]): void {
+  problems.raise('fms-server', {
+    severity: 'critical',
+    title: "Driver Stations can't connect to the field",
+    detail: `Matches can't run, and pFMS can't stop or hold a robot through its Driver Station. The error: ${why}`,
+    steps,
+    actions,
+    teams: "Your Driver Station can't connect to the field right now, so matches can't run. Staff have been told.",
   });
 }
 

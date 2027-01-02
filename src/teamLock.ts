@@ -2,6 +2,7 @@ import type { NetworkBackend } from './node-ip/index.js';
 import type { RobotAccess } from './robotAccess.js';
 import type { TeamAuth } from './teamAuth.js';
 import { StationNameList, type StationName } from './types.js';
+import { problems } from './problems.js';
 import { appInfo, appWarn } from './appLogger.js';
 
 const prefix = process.env.IPTABLES_COMMENT_PREFIX || 'pfms-';
@@ -106,8 +107,24 @@ export class TeamLock {
       this.queued = false;
       try {
         await this.apply();
+        problems.clear('team-lock');
       } catch (err) {
-        appWarn(`Team network lock: could not update the firewall: ${(err as Error).message}`);
+        const { message } = err as Error;
+        appWarn(`Team network lock: could not update the firewall: ${message}`);
+        problems.raise('team-lock', {
+          severity: 'critical',
+          title: "Team logins aren't protecting robots properly",
+          detail: `pFMS couldn't update the firewall, so a locked robot may be open to other laptops, or closed to its own team's. The error: ${message}`,
+          steps: ['pFMS tries again every minute, or try now.', 'If it keeps failing, restart pFMS.'],
+          actions: [{ kind: 'restart' }],
+          resolve: {
+            label: 'Try again now',
+            run: async () => {
+              await this.reconcile();
+              if (problems.has('team-lock')) throw new Error("The firewall still can't be updated");
+            },
+          },
+        });
       }
     });
     return this.running;

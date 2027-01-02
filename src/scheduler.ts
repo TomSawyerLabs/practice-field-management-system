@@ -1,3 +1,4 @@
+import { badSetting } from './configProblems.js';
 import { CronJob } from 'cron';
 import RadioManager from './radioManager.js';
 import type { MatchEngine } from './matchEngine.js';
@@ -46,7 +47,21 @@ export function startConfigurationScheduler(
     );
     console.log(`Next execution: ${cronJob.nextDate()}`);
   } catch (error) {
-    console.error('Failed to start scheduled configuration clearing:', error);
-    console.error(`Please check your cron expression format: ${schedule}`);
+    const why = error instanceof Error ? error.message : String(error);
+    const effect = 'Teams are not cleared off the field on a schedule.';
+    if (timezone && !isTimezone(timezone)) {
+      badSetting('RADIO_CLEAR_TIMEZONE', timezone, "which isn't a time zone like America/Los_Angeles.", effect);
+    } else {
+      badSetting('RADIO_CLEAR_SCHEDULE', schedule, `which isn't a cron schedule like 0 6 * * * (${why}).`, effect);
+    }
+  }
+}
+
+function isTimezone(name: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: name });
+    return true;
+  } catch {
+    return false;
   }
 }

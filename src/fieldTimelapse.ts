@@ -43,6 +43,7 @@
  * pointer move. Chunks from before this existed
  * are finalized in the background, one at a time, never during a match.
  */
+import { cameraFailed, cameraIsFailing, cameraWorks, reviewFrame } from './recordingProblems.js';
 import { skippedInDryRun } from './dryRun.js';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -72,7 +73,7 @@ import {
   type TimelapseSessionEntry,
   type TimelapseState,
 } from './types.js';
-import { loadStore, saveStore } from './storeFiles.js';
+import { recordWrite, loadStore, saveStore } from './storeFiles.js';
 
 /** Schedule and presence are checked on this cadence. */
 const TICK_MS = 15_000;
@@ -81,6 +82,8 @@ const TICK_MS = 15_000;
 const PRESENCE_HOLD_MS = 5 * 60_000;
 /** The encoder is rotated this often, so a crash costs one chunk. */
 const CHUNK_MS = 30 * 60_000;
+/** An encoder that has written video for this long has a working camera. */
+const CAMERA_WORKS_MS = 30_000;
 const SWEEP_INTERVAL_MS = 60 * 60_000;
 /** A scheduled frame missed by more than this (restart, field busy) is given
  *  up on rather than taken at the wrong time of day. */
@@ -466,6 +469,7 @@ export class FieldTimelapse {
     if (this.persisted.frames.length > LOG_KEEP)
       this.persisted.frames.splice(0, this.persisted.frames.length - LOG_KEEP);
     this.persist();
+    reviewFrame(entry);
     this.refreshTotals();
     const size = entry.files.reduce((n, f) => n + f.bytes, 0);
     if (entry.error) console.warn(`Timelapse frame ${day} ${slot} failed: ${entry.error}`);
@@ -792,6 +796,7 @@ export class FieldTimelapse {
       mkdirSync(dir, { recursive: true });
     } catch (err) {
       console.error(`Field timelapse: cannot create ${dir}: ${(err as Error).message}`);
+      recordWrite('the timelapse', err);
       return null;
     }
     const slug = slugify(config.name);
@@ -857,6 +862,7 @@ export class FieldTimelapse {
       // start another rather than losing the rest of the session.
       job.error = job.stderr.at(-1) ?? `exit ${code ?? signal}`;
       console.warn(`Field timelapse ${job.config.name} dropped (${job.error}); reconnecting`);
+      cameraFailed(job.config, job.error);
       this.closeChunk(job);
       job.respawnTimer = setTimeout(() => {
         job.respawnTimer = undefined;
@@ -872,6 +878,9 @@ export class FieldTimelapse {
   private rotateIfDue(): void {
     const now = this.now();
     for (const job of this.jobs ?? []) {
+      if (job.proc && cameraIsFailing(job.config) && now - job.startedAt >= CAMERA_WORKS_MS && bytesIn(job.file) > 0) {
+        cameraWorks(job.config);
+      }
       if (job.proc && now - job.startedAt >= CHUNK_MS) {
         void this.rotate(job);
       }
@@ -1185,7 +1194,9 @@ export class FieldTimelapse {
       writeFileSync(`${file}.tmp`, JSON.stringify(meta, null, 2));
       renameSync(`${file}.tmp`, file);
       this.metaCache.delete(file);
+      recordWrite('the timelapse', null);
     } catch (err) {
+      recordWrite('the timelapse', err);
       console.error(`Field timelapse: could not write ${file}: ${errText(err)}`);
     }
   }
@@ -2031,3 +2042,5 @@ function quit(proc: ChildProcess): Promise<void> {
     }
   });
 }
+
+const bytesIn = (file: string) => statSync(file, { throwIfNoEntry: false })?.size ?? 0;

@@ -33,6 +33,7 @@
  * while the recordings volume is short of space. A run in progress when a
  * pause begins is closed there and kept; nothing new starts until it lifts.
  */
+import { cameraFailed, cameraIsFailing, cameraWorks, recordingLost } from './recordingProblems.js';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -286,6 +287,7 @@ export class PracticeRecorder {
       () => {
         void this.finalize(run).catch(err => {
           console.error('Practice recording finalize failed:', err);
+          recordingLost(`Team ${run.teamNumber}'s practice clip`, (err as Error).message);
           this.finalizing.delete(run);
         });
       },
@@ -348,6 +350,9 @@ export class PracticeRecorder {
     else if (!shouldBuffer && this.jobs && this.runs.size === 0) void this.stopBuffer();
 
     this.pruneBuffer(now);
+    for (const job of this.jobs ?? []) {
+      if (job.proc && cameraIsFailing(job.config) && now - this.lastSegmentTime(job) < 5000) cameraWorks(job.config);
+    }
   }
 
   private presentOptedInStations(now: number): StationName[] {
@@ -389,6 +394,7 @@ export class PracticeRecorder {
         mkdirSync(dir, { recursive: true });
       } catch (err) {
         console.error(`Practice recorder: cannot create ${dir}: ${(err as Error).message}`);
+        recordingLost('Practice video', `pFMS couldn't create ${dir}: ${(err as Error).message}`);
         return;
       }
       jobs.push({ config, slug, dir, proc: null, nextSegment: 0, failures: 0, stderr: [] });
@@ -451,6 +457,7 @@ export class PracticeRecorder {
       job.failures = quick ? 0 : job.failures + 1;
       const delay = job.failures >= 3 ? RESPAWN_BACKOFF_MS : RESPAWN_DELAY_MS;
       console.warn(`Practice buffer ${job.config.name} dropped (${why}); reconnecting in ${delay / 1000}s`);
+      cameraFailed(job.config, why);
       job.respawnTimer = setTimeout(() => {
         job.respawnTimer = undefined;
         this.spawn(job);
@@ -575,6 +582,10 @@ export class PracticeRecorder {
       writeFileSync(join(dir, 'recording.json'), JSON.stringify(manifest, null, 2));
     } catch (err) {
       console.error(`Practice recorder: cannot write manifest in ${dir}: ${(err as Error).message}`);
+      recordingLost(
+        `Team ${run.teamNumber}'s practice clip`,
+        `pFMS couldn't write to ${dir}: ${(err as Error).message}`,
+      );
     }
     const hasMetadata = this.opts.metadata.writeSidecars(dir, {
       kind: 'practice',

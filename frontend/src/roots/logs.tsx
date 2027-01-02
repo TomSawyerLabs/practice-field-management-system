@@ -3,8 +3,14 @@ import { StrictMode } from 'react';
 import { createTheme, CssBaseline, ThemeProvider } from '@mui/material';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { LogsPage } from '../components/LogsPage';
+import { useProblemsView } from '../components/Problems';
 
 const theme = createTheme({ colorSchemes: { dark: true } });
+
+/** The page has no status bar, so only the list that opens by itself. */
+function ProblemsModal() {
+  return useProblemsView('staff').modal;
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -12,6 +18,7 @@ createRoot(document.getElementById('root')!).render(
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <LogsPage />
+        <ProblemsModal />
       </ThemeProvider>
     </ErrorBoundary>
   </StrictMode>,

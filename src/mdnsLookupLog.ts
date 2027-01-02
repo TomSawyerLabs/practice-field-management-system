@@ -15,6 +15,7 @@
  * Nothing here may throw into the reflector: a file that can't be written is
  * logged once and the in-memory copy carries on.
  */
+import { recordWrite } from './storeFiles.js';
 import { appendFile, readFileSync, renameSync, statSync } from 'node:fs';
 import type { MdnsLookupEvent } from './types.js';
 
@@ -123,10 +124,12 @@ export class MdnsLookupLog {
     appendFile(file, chunk, err => {
       this.writing = false;
       if (err) this.writeFailed(err);
+      else recordWrite('name lookups', null);
     });
   }
 
   private writeFailed(err: unknown): void {
+    recordWrite('name lookups', err);
     if (this.writeErrorLogged) return;
     this.writeErrorLogged = true;
     console.error(`mDNS lookup log: can't write ${this.opts.file}, keeping lookups in memory only:`, err);

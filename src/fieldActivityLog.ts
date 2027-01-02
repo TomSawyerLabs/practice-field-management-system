@@ -35,7 +35,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { saveStore } from './storeFiles.js';
+import { recordWrite, saveStore } from './storeFiles.js';
 import type {
   FieldActivityMatch,
   FieldActivitySpan,
@@ -280,8 +280,10 @@ export class FieldActivityLog {
     try {
       mkdirSync(this.dir, { recursive: true });
       appendFileSync(join(this.dir, `${localDay(at)}.jsonl`), text + '\n');
+      recordWrite('who used the field when', null);
     } catch (err) {
       console.error(`Field activity log: could not write: ${(err as Error).message}`);
+      recordWrite('who used the field when', err);
     }
   }
 

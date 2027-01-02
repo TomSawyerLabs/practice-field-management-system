@@ -165,6 +165,9 @@ import {
   isHostToolsInstallState,
   type HostToolsInstallState,
   isSystemdServiceInstallResult,
+  isProblemsState,
+  type ProblemsState,
+  type ResolveProblem,
   type SystemdServiceInstallResult,
   isChallengeLeaderboardState,
   type ChallengeLeaderboardOnTv,
@@ -945,6 +948,7 @@ let currentOperatorAuth: OperatorAuthResult | null = null;
 let currentOperatorDevices: OperatorDevicesState | null = null;
 let currentOperatorPairing: OperatorPairing | null = null;
 let currentSetupProbeState: SetupProbeState | null = null;
+let currentProblems: ProblemsState | null = null;
 let currentSetupConfigState: SetupConfigState | null = null;
 let currentGameCatalog: GameCatalogState | null = null;
 
@@ -1340,6 +1344,12 @@ function receiveMessage(detail: Message) {
   if (isRobotEStopsState(detail)) {
     currentRobotEStops = detail;
     events.dispatchEvent(new CustomEvent('robotEStops', { detail }));
+    return;
+  }
+
+  if (isProblemsState(detail)) {
+    currentProblems = detail;
+    events.dispatchEvent(new CustomEvent('problemsState', { detail }));
     return;
   }
 
@@ -3149,6 +3159,25 @@ export function useSetupProbe(): SetupProbeState | null {
   }, []);
 
   return state;
+}
+
+/** What is wrong with the field right now, as far as this client may know. */
+export function useProblems(): ProblemsState | null {
+  const [state, setState] = useState<ProblemsState | null>(currentProblems);
+
+  useEffect(() => {
+    setState(currentProblems);
+    const handler = (e: Event) => setState((e as CustomEvent<ProblemsState>).detail);
+    events.addEventListener('problemsState', handler);
+    return () => events.removeEventListener('problemsState', handler);
+  }, []);
+
+  return state;
+}
+
+/** Press the button a problem offers (admin). */
+export function sendResolveProblem(id: string) {
+  ws?.send(JSON.stringify({ type: 'resolveProblem', id } satisfies ResolveProblem));
 }
 
 /** Persisted wizard progress and settings. */

@@ -12,6 +12,7 @@
  * is listed with its errors rather than dropped silently, so the admin page
  * can say why a game isn't there.
  */
+import { problems } from '../problems.js';
 import {
   copyFileSync,
   existsSync,
@@ -121,6 +122,8 @@ export function pluginRules(game: GameDefinition, plugin: GamePlugin, warn = app
   };
 }
 
+const OPEN_ADMIN = { kind: 'open', href: '/admin', label: 'Open the admin page' } as const;
+
 export class GameRegistry implements GameProvider {
   private games = new Map<string, LoadedGame>();
   private broken: GameCatalogEntry[] = [];
@@ -210,6 +213,19 @@ export class GameRegistry implements GameProvider {
     this.games = found;
     this.broken = broken;
     for (const b of broken) appWarn(`Game file ${b.file}: ${b.errors?.join(' ')}`);
+    problems.set(
+      'games:broken',
+      broken.length === 0
+        ? null
+        : {
+            severity: 'warning',
+            title: broken.length === 1 ? "A custom game can't be used" : `${broken.length} custom games can't be used`,
+            detail: broken.map(b => `${b.file}: ${b.errors?.join(' ')}`).join(' '),
+            steps: ['On the admin page, under Game, fix the file and load it again, or delete it.'],
+            actions: [OPEN_ADMIN],
+          },
+    );
+    this.checkSelected();
     console.log(`Games: ${[...found.keys()].join(', ')}${broken.length ? ` (${broken.length} broken)` : ''}`);
     this.notify();
   }
@@ -275,7 +291,24 @@ export class GameRegistry implements GameProvider {
     if (id === this.selectedId) return;
     this.selectedId = id;
     if (id && !this.games.has(id)) appWarn(`Selected game "${id}" isn't loaded; running ${DEFAULT_GAME.name}`);
+    this.checkSelected();
     this.notify();
+  }
+
+  private checkSelected(): void {
+    const id = this.selectedId;
+    problems.set(
+      'games:selected',
+      !id || this.games.has(id) || this.loads === 0
+        ? null
+        : {
+            severity: 'critical',
+            title: `Matches are running the wrong game: ${DEFAULT_GAME.name}`,
+            detail: `The field is set to the game "${id}", and no file for it can be loaded.`,
+            steps: ['On the admin page, under Game, add the file again, or pick another game.'],
+            actions: [OPEN_ADMIN],
+          },
+    );
   }
 
   /** The id staff selected, even when that game isn't loadable. */

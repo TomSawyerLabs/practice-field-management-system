@@ -1,3 +1,4 @@
+import { problems } from './problems.js';
 import { skippedInDryRunUnlessLocal } from './dryRun.js';
 import { existsSync } from 'node:fs';
 import { loadStore, saveStore } from './storeFiles.js';
@@ -440,6 +441,7 @@ class RadioManager {
       }
       this.mismatchSince = null;
       this.reconcileAttempts = 0;
+      problems.clear('radio:config');
       return;
     }
     if (this.mismatchSince === null) {
@@ -463,6 +465,19 @@ class RadioManager {
       `Radio station config out of sync with active config (${mismatched.join(', ')}) — re-applying` +
         ` (attempt ${this.reconcileAttempts}; next no sooner than ${Math.round(this.reconcileWaitMs() / 1000)}s): ${detail}`,
     );
+    if (this.reconcileAttempts >= 3) {
+      problems.raise('radio:config', {
+        severity: 'critical',
+        staff: true,
+        title: "The field radio isn't keeping its teams",
+        detail: `pFMS sent the radio its teams ${this.reconcileAttempts - 1} times, and it still has something else, so some robots can't connect. ${detail}`,
+        steps: [
+          'Unplug the field radio, wait ten seconds, and plug it back in. It takes about two minutes to start.',
+          'Check that nothing else sets up this radio: another pFMS, or a web page left open on the radio itself.',
+        ],
+        teams: 'The field radio has the wrong teams on it, so your robot may not connect until staff fix it.',
+      });
+    }
     this.commitConfiguration().catch(err => {
       appError(
         'Error re-applying configuration after radio config mismatch: ' +

@@ -1,3 +1,4 @@
+import { recordWrite } from './storeFiles.js';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, rmSync, statSync, type WriteStream } from 'node:fs';
 import { join } from 'node:path';
 
@@ -95,8 +96,10 @@ export class RawPacketLog {
       this.bytes = exists ? statSync(file).size : 0;
       const stream = createWriteStream(file, { flags: 'a' });
       this.stream = stream;
+      stream.once('open', () => recordWrite('robot packets', null));
       stream.on('error', err => {
         console.error(`RawPacketLog: writing ${file} failed: ${err.message}`);
+        recordWrite('robot packets', err);
         // Yesterday's file failing late must not stop today's.
         if (this.stream === stream) this.stream = null;
       });
@@ -107,6 +110,7 @@ export class RawPacketLog {
       }
     } catch (err) {
       console.error(`RawPacketLog: can't open ${this.fileFor(day)}: ${(err as Error).message}`);
+      recordWrite('robot packets', err);
       this.stream = null;
     }
   }

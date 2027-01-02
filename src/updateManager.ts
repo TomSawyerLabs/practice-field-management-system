@@ -15,9 +15,10 @@
  * Only the packaged binary installs anything; a checkout reports what's
  * available and points at update.sh.
  */
+import { problems } from './problems.js';
 import { buildInfo, isPackagedBinary } from './buildInfo.js';
 import { assetNameFor, fetchUpdate, installBuild, type AvailableBuild } from './selfUpdate.js';
-import { readUpdateState } from './updateRollback.js';
+import { readUpdateState, writeUpdateState } from './updateRollback.js';
 import type { AutoUpdatePolicy, SelfUpdateStatus } from './types.js';
 
 const CHECK_EVERY_MS = 60 * 60_000;
@@ -88,11 +89,33 @@ export class UpdateManager {
   }
 
   start(): void {
+    this.showReverted();
     const first = setTimeout(() => void this.check().catch(() => {}), FIRST_CHECK_AFTER_MS);
     this.timers.push(
       first as unknown as ReturnType<typeof setInterval>,
       setInterval(() => void this.tick(), TICK_MS),
     );
+  }
+
+  /** An update that was rolled back is shown until someone has seen it. */
+  private showReverted(): void {
+    const { reverted } = readUpdateState();
+    if (!reverted || reverted.seen) return;
+    problems.raise('update:reverted', {
+      severity: 'warning',
+      title: 'The last update of pFMS was undone',
+      detail: `Version ${reverted.to} didn't work here: ${reverted.reason}. pFMS went back to ${reverted.from}, and automatic updates skip the one that failed.`,
+      steps: ['There is nothing to fix here. A later version may work, and the admin page shows when there is one.'],
+      actions: [{ kind: 'open', href: '/admin', label: 'Open the admin page' }],
+      resolve: {
+        label: 'Got it',
+        run: () => {
+          const state = readUpdateState();
+          if (state.reverted) writeUpdateState({ ...state, reverted: { ...state.reverted, seen: true } });
+          problems.clear('update:reverted');
+        },
+      },
+    });
   }
 
   stop(): void {
@@ -222,6 +245,14 @@ export class UpdateManager {
       const message = err instanceof Error ? err.message : String(err);
       console.error(`Update to ${build.version} failed: ${message}`);
       this.lastError = { at: new Date().toISOString(), message };
+      problems.raise('update:failed', {
+        severity: 'warning',
+        title: "pFMS couldn't update itself",
+        detail: `Version ${build.version} wasn't installed, and the old one keeps running. The error: ${message}`,
+        steps: ['Check that this computer has internet and free disk space, then press Update on the admin page.'],
+        actions: [{ kind: 'open', href: '/admin', label: 'Open the admin page' }],
+        resolve: { label: 'Skip it for now', run: () => problems.clear('update:failed') },
+      });
       this.activity = { stage: 'idle' };
       this.publish();
       throw err;
@@ -232,6 +263,7 @@ export class UpdateManager {
     }
     this.activity = { stage: 'restarting' };
     this.publish();
+    problems.clear('update:failed');
     console.log(`Restarting into pFMS ${build.version}`);
     this.waitThenRestart(exe);
   }

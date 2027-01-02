@@ -11,6 +11,7 @@ import {
   isAdminStopMatch,
   isAdminClearAllStations,
   isAdminRestart,
+  isResolveProblem,
   isSelfUpdateApply,
   isMainDisplayCameraSet,
   isSelfUpdateCheck,
@@ -220,7 +221,12 @@ import { installSystemdService } from './systemdService.js';
 import { isIPv6 } from 'node:net';
 import { handleVideoProxy } from './videoProxy.js';
 import CIDRMatcher from 'cidr-matcher';
-import { appError, appWarn } from './appLogger.js';
+import { appError, appWarn, tellAsker, whileAnswering } from './appLogger.js';
+import { howToChange } from './configProblems.js';
+import { isDryRun } from './dryRun.js';
+import { FieldHold, problemsFor } from './problemAccess.js';
+import { problems } from './problems.js';
+import { readableRefusal } from './refusals.js';
 import { healthReport, MatchEngine } from './matchEngine.js';
 import type { SavedTeamStore } from './savedTeamStore.js';
 import type { TeamLinkStore } from './teamLinkStore.js';
@@ -382,6 +388,8 @@ export interface SetupWebSocketOptions {
     /** "Restart pFMS" on the admin page: exit gracefully (network rules
      *  kept) and let systemd bring the service back. */
     restart?: () => void;
+    /** A robot is enabled, in a match or practicing. */
+    robotEnabled?: () => boolean;
     /** The match queue and "Set up next match" (src/matchSetup.ts). */
     queue?: {
       store: MatchQueue;
@@ -476,6 +484,12 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
   // What devices on the field network get when they open LAN_URL — see
   // src/siteHealth.ts. Unset means /health/site only proves the backend is up.
   const siteHealth = new SiteHealthChecker(process.env.LAN_URL);
+  if (process.env.LAN_URL && !isDryRun()) {
+    setTimeout(() => {
+      void checkLanUrl(siteHealth);
+      setInterval(() => void checkLanUrl(siteHealth), LAN_CHECK_MS).unref();
+    }, 60_000).unref();
+  }
 
   // Looks beside the executable first, then in the repo/deploy layout, so a
   // checkout, a container image and an unzipped binary all behave the same.
@@ -904,6 +918,30 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
     };
   }
 
+  /** The problems each connection last heard, to send only changes. */
+  const problemsSent = new Map<WebSocket, string>();
+  const fieldHold = new FieldHold();
+
+  /** What is wrong right now, to one connection or to all that may know. TVs
+   *  aren't among them, and someone outside gets nothing. */
+  function sendProblems(connections: Iterable<WebSocket> = wsToIp.keys()) {
+    const hold = fieldHold.check(matchEngine.getState().phase !== 'idle' || !!setup?.robotEnabled?.());
+    const list = problems.list();
+    const some = JSON.stringify(problemsFor(list, false, hold));
+    const all = JSON.stringify(problemsFor(list, true, hold));
+    for (const ws of connections) {
+      if (ws.readyState !== WebSocket.OPEN || isStranger(ws)) continue;
+      const json = setupWritesAllowed(ws) ? all : some;
+      if (problemsSent.get(ws) === json) continue;
+      problemsSent.set(ws, json);
+      ws.send(json);
+    }
+  }
+  problems.onChange(() => sendProblems());
+  // Logins, matches, robots being enabled, and the hold running out change it
+  // too. The hold has to be there before anyone looks for a button, so soon.
+  setInterval(() => sendProblems(), 250).unref();
+
   function sendOperatorState(ws: WebSocket) {
     if (isStranger(ws)) return;
     const json = JSON.stringify(operatorResult(ws));
@@ -1177,7 +1215,9 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
     try {
       const probe = await setup.runProbe();
       broadcast(probe);
-      // A step that passes is done — the operator doesn't have to say so.
+      // A step that passes is done — the operator doesn't have to say so, as
+      // long as they have the wizard open.
+      if (setupWatchers.size === 0) return;
       // (The store's own listener broadcasts the new progress.)
       setup.configStore.markPassingStepsDone(probe.steps);
     } catch (err) {
@@ -1304,6 +1344,9 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
 
     // Whether this page needs an operator login
     sendOperatorState(ws);
+
+    // What is wrong with the field right now
+    sendProblems([ws]);
 
     // Which teams have a password, and which have locked their network
     if (teamAuth) ws.send(JSON.stringify(teamAuthStatusMessage()));
@@ -1532,6 +1575,7 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
       operatorConnections.delete(ws);
       teamConnections.delete(ws);
       operatorStateSent.delete(ws);
+      problemsSent.delete(ws);
       dsNoticeDismissed.delete(ws);
       dsClientStateSent.delete(ws);
       topicSubs.drop(ws);
@@ -1548,6 +1592,16 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
     });
 
     ws.on('message', (message: string) => {
+      whileAnswering(
+        reason => {
+          const error = readableRefusal(reason, s => radioManager.getTeamForStation(s));
+          if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ error }));
+        },
+        () => handleMessage(message),
+      );
+    });
+
+    const handleMessage = (message: string) => {
       let data: unknown;
       try {
         data = JSON.parse(message);
@@ -1704,9 +1758,7 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
               sendRouteState(ws, clientIp);
               onDriveAction?.(clientIp, null);
             })
-            .catch(err => {
-              appError('Error stopping drive: ' + err.message);
-            });
+            .catch(tellAsker("Driving didn't stop"));
         } else {
           const team = radioManager.getTeamForStation(data.station);
           if (team === null) {
@@ -1735,9 +1787,7 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
         } else if (data.station === null) {
           clearRoutePreference(clientIp)
             .then(() => sendRouteState(ws, clientIp))
-            .catch(err => {
-              appError('Error clearing route preference: ' + err.message);
-            });
+            .catch(tellAsker('Could not clear the route preference'));
         } else {
           const team = radioManager.getTeamForStation(data.station);
           if (team === null) {
@@ -1819,6 +1869,18 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
           console.log(`Admin requested a pFMS restart (${clientIp})`);
           setup.restart();
         }
+      } else if (isResolveProblem(data)) {
+        console.log(`Problem "${data.id}": fix asked for by ${whoIs(clientIp)}`);
+        const reply = (msg: object) => {
+          if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+        };
+        problems
+          .resolve(data.id)
+          .then(
+            () => reply({ info: 'Done' }),
+            (err: Error) => reply({ error: err.message }),
+          )
+          .finally(() => void runAndBroadcastProbe());
       } else if (isSelfUpdateCheck(data)) {
         setup?.selfUpdate?.check().catch(err => {
           ws.send(JSON.stringify({ error: 'Could not check for updates', details: (err as Error).message }));
@@ -1944,9 +2006,9 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
         // so the team can re-add the robot without it appearing "already active".
         for (const station of StationNameList) {
           if (radioManager.getStationConfig(station)?.ssid === data.ssid) {
-            radioManager.configure(station, { ssid: '', wpaKey: '' }).catch(err => {
-              appError(`Error releasing station ${station} after removing saved team ${data.ssid}: ${err.message}`);
-            });
+            radioManager
+              .configure(station, { ssid: '', wpaKey: '' })
+              .catch(tellAsker(`${data.ssid} is removed from the list, but is still on station ${station.slice(4)}`));
             break; // SSIDs are unique across stations
           }
         }
@@ -2343,9 +2405,8 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
                 if (other.readyState === WebSocket.OPEN) other.send(JSON.stringify(ended));
               }
               reviewOutsiders();
-            })().catch((err: unknown) => {
-              appError('Failed to set the admin passphrase: ' + String(err));
-            });
+              void runAndBroadcastProbe();
+            })().catch(tellAsker("The passphrase wasn't changed"));
           } else {
             ws.send(JSON.stringify({ error: 'Not authorized to change passphrase' }));
           }
@@ -2747,7 +2808,7 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
       } else {
         appWarn('Unknown message type from client: ' + JSON.stringify(redactForLog(data)));
       }
-    });
+    };
   });
 
   function teamAuthStatusMessage(): TeamAuthStatusMessage {
@@ -2835,4 +2896,27 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
     publicConnections,
     onFieldClient: listener => fieldClientListeners.push(listener),
   };
+}
+
+/** How often the address laptops use is tried, the way a laptop would. */
+const LAN_CHECK_MS = 5 * 60_000;
+
+async function checkLanUrl(siteHealth: SiteHealthChecker): Promise<void> {
+  const { ok, lan } = await siteHealth.check();
+  problems.set(
+    'lan-url',
+    ok || !lan
+      ? null
+      : {
+          severity: 'warning',
+          // Two looks in a row: a proxy restarting isn't worth a mention.
+          after: LAN_CHECK_MS + 60_000,
+          title: "Some devices can't open pFMS at its usual address",
+          detail: `LAN_URL is ${lan.url}. What a device gets there: ${lan.summary}.`,
+          steps: [
+            'Check the DNS name and the reverse proxy. Every address the name has must give devices on the field network the internal page (see docs/troubleshooting.md).',
+            `Is the address itself wrong? ${howToChange('LAN_URL').steps?.join(' ')}`,
+          ],
+        },
+  );
 }

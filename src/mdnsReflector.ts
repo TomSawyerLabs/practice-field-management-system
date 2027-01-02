@@ -38,6 +38,8 @@
  * can't open or join yet (a host booting before its network is ready: no
  * default route means ENODEV, 2026-10-30) is logged and retried until it can.
  */
+import { problems } from './problems.js';
+import { badSetting, howToChange } from './configProblems.js';
 import dgram from 'node:dgram';
 import { mdnsSocketUnavailable, openInterfaceSocket, type InterfaceSocket } from './mdnsSocket.js';
 import type { MdnsLookupLog } from './mdnsLookupLog.js';
@@ -197,6 +199,14 @@ function splitMdnsName(name: string): { hostname: string; service?: string } {
 
 type IpMatcher = (ip: number) => boolean;
 
+/** What every mDNS problem has in common. */
+const ROBOT_NAMES = {
+  severity: 'warning',
+  after: 60_000,
+  title: "Robots can't be found by name",
+} as const;
+const NO_ROBOT_NAMES = "Names like roborio-1234-frc.local don't work from laptops on the field network.";
+
 /**
  * Parse a comma-separated list of IP exclusions into matchers.
  * Supported formats:
@@ -206,13 +216,14 @@ type IpMatcher = (ip: number) => boolean;
  */
 function parseExcludeList(raw: string): IpMatcher[] {
   const matchers: IpMatcher[] = [];
+  const bad: string[] = [];
   for (const entry of raw.split(/[,\s]+/).filter(Boolean)) {
     // CIDR: "10.20.0.0/24"
     const cidrMatch = entry.match(/^(\d+\.\d+\.\d+\.\d+)\/(\d+)$/);
     if (cidrMatch) {
       const prefix = parseInt(cidrMatch[2], 10);
       if (prefix < 0 || prefix > 32) {
-        console.error(`mDNS: ignoring invalid CIDR prefix in "${entry}"`);
+        bad.push(entry);
         continue;
       }
       const mask = prefix === 0 ? 0 : (~0 << (32 - prefix)) >>> 0;
@@ -228,7 +239,7 @@ function parseExcludeList(raw: string): IpMatcher[] {
       const lo = parseInt(rangeMatch[2], 10);
       const hi = parseInt(rangeMatch[3], 10);
       if (lo > hi || lo > 255 || hi > 255) {
-        console.error(`mDNS: ignoring invalid range in "${entry}"`);
+        bad.push(entry);
         continue;
       }
       const start = (base | lo) >>> 0;
@@ -244,7 +255,15 @@ function parseExcludeList(raw: string): IpMatcher[] {
       continue;
     }
 
-    console.error(`mDNS: ignoring unrecognized exclude entry "${entry}"`);
+    bad.push(entry);
+  }
+  if (bad.length > 0) {
+    badSetting(
+      'MDNS_EXCLUDE_REQUESTERS',
+      raw,
+      `but this part isn't an address, a network like 10.20.0.0/24, or a range like 10.20.0.1-50: ${bad.join(', ')}.`,
+      'Those devices are not left out.',
+    );
   }
   return matchers;
 }
@@ -558,6 +577,14 @@ export class MdnsReflector {
       this.socket = null;
       this.unjoined.clear();
       if (!quiet) console.warn(`mDNS: can't open port ${MDNS_PORT} (${(err as Error).message}) — retrying`);
+      problems.raise('mdns:port', {
+        ...ROBOT_NAMES,
+        detail: `${NO_ROBOT_NAMES} pFMS can't use UDP port ${MDNS_PORT}: ${(err as Error).message}`,
+        steps: [
+          'Stop the other program that uses the port on the pFMS computer, often avahi-daemon.',
+          'pFMS keeps trying.',
+        ],
+      });
     };
 
     try {
@@ -588,6 +615,8 @@ export class MdnsReflector {
           return;
         }
 
+        problems.clear('mdns:port');
+
         // The default interface (main network), and any others (e.g. guest
         // WiFi VLAN) so we receive mDNS queries from laptops on those networks.
         this.unjoined = new Set([undefined, ...this.listenInterfaces]);
@@ -617,6 +646,23 @@ export class MdnsReflector {
         else if (!quiet) console.warn(`mDNS: can't join multicast on ${where} (${(err as Error).message}) — retrying`);
       }
     }
+    const listed = [...this.unjoined].filter(ip => ip !== undefined);
+    problems.set(
+      'mdns:join',
+      this.unjoined.size === 0
+        ? null
+        : {
+            ...ROBOT_NAMES,
+            detail:
+              `${NO_ROBOT_NAMES} ` +
+              (listed.length > 0
+                ? `MDNS_LISTEN_INTERFACES lists ${listed.join(', ')}, and this computer can't listen there.`
+                : "This computer can't listen on its main network."),
+            ...(listed.length > 0
+              ? howToChange('MDNS_LISTEN_INTERFACES')
+              : { steps: ["Check that the pFMS computer is connected to the laptops' network. pFMS keeps trying."] }),
+          },
+    );
   }
 
   /** Whatever didn't work at startup may work now the network has come up. */
@@ -655,6 +701,13 @@ export class MdnsReflector {
         // No addon: no robot-side mDNS at all. Say so once, loudly.
         if (!this.unavailableLogged) console.error(`mDNS: robot networks unreachable — ${msg}`);
         this.unavailableLogged = true;
+        problems.raise('mdns:addon', {
+          ...ROBOT_NAMES,
+          detail: `${NO_ROBOT_NAMES} A part of pFMS is missing: ${msg}`,
+          steps: ['Run the command below in the pFMS folder.', 'Restart pFMS.'],
+          command: 'bun run fetch-native',
+          actions: [{ kind: 'restart' }],
+        });
       } else if (!quiet) {
         // The bridge isn't up yet (cold start), most likely: retried.
         console.warn(`mDNS: can't open a socket on ${ifname} for ${station} (${msg}) — retrying`);

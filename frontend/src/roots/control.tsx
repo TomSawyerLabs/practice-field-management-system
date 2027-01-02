@@ -29,7 +29,7 @@ if (!raw) {
   }
 
   createRoot(document.getElementById('root')!).render(
-    <WrapAll reconfigBanner>
+    <WrapAll reconfigBanner problems="team">
       <ControlPage teamNumber={teamNumber} selectedSsid={raw} />
     </WrapAll>,
   );

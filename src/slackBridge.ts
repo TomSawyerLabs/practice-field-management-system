@@ -1,3 +1,4 @@
+import { problems } from './problems.js';
 import { skippedInDryRun } from './dryRun.js';
 import { WebClient } from '@slack/web-api';
 import { SocketModeClient } from '@slack/socket-mode';
@@ -19,6 +20,8 @@ interface StoredSlackConfig {
  * Each chat session becomes a single Slack thread.
  * Issues are posted as formatted messages.
  */
+const OPEN_ADMIN = { kind: 'open', href: '/admin', label: 'Open the admin page' } as const;
+
 export class SlackBridge {
   private web: WebClient | null = null;
   private socketMode: SocketModeClient | null = null;
@@ -58,6 +61,8 @@ export class SlackBridge {
     }
   }
 
+  private retryTimer: ReturnType<typeof setTimeout> | undefined;
+
   /** Whether Slack is configured (has tokens). */
   isConfigured(): boolean {
     return this.config !== null;
@@ -86,9 +91,22 @@ export class SlackBridge {
     this.persistConfig();
 
     // Reconnect with new config
+    problems.clear('slack:connect');
+    problems.clear('slack:post');
     await this.disconnect();
     await this.connect();
 
+    this.notifyListeners();
+  }
+
+  /** Disconnect for good, and forget the tokens. */
+  async forget(): Promise<void> {
+    this.config = null;
+    this.lastError = undefined;
+    saveStore(this.configFilePath, 'Slack settings', '{}');
+    await this.disconnect();
+    problems.clear('slack:connect');
+    problems.clear('slack:post');
     this.notifyListeners();
   }
 
@@ -140,6 +158,7 @@ export class SlackBridge {
         console.log('Slack Socket Mode connected');
         this.connected = true;
         this.lastError = undefined;
+        problems.clear('slack:connect');
         this.notifyListeners();
         // Fetch/refresh custom emoji on every (re)connect
         this.fetchCustomEmoji();
@@ -148,22 +167,70 @@ export class SlackBridge {
       this.socketMode.on('disconnected', () => {
         console.log('Slack Socket Mode disconnected');
         this.connected = false;
+        // It reconnects by itself, usually within seconds.
+        if (this.config) this.showConnectProblem('The connection was lost.', 5 * 60_000);
         this.notifyListeners();
       });
 
       await this.socketMode.start();
 
       // Refresh custom emoji periodically (every 30 minutes)
+      clearInterval(this.emojiRefreshTimer ?? undefined);
       this.emojiRefreshTimer = setInterval(() => this.fetchCustomEmoji(), 30 * 60 * 1000);
     } catch (err) {
       this.lastError = (err as Error).message;
       this.connected = false;
       console.error('Failed to connect Slack:', this.lastError);
+      this.showConnectProblem(this.lastError, 60_000);
+      // Nothing else would: the client only reconnects once it was connected.
+      this.retryTimer = setTimeout(() => {
+        void this.disconnect().then(() => this.connect());
+      }, 60_000);
+      this.retryTimer.unref?.();
       this.notifyListeners();
     }
   }
 
+  private showConnectProblem(why: string, after: number): void {
+    const refused = /invalid_auth|not_authed|account_inactive|token_revoked|token_expired|not_allowed_token_type/.test(
+      why,
+    );
+    problems.raise('slack:connect', {
+      severity: 'warning',
+      after,
+      title: "Slack isn't connected",
+      detail: `Help requests and messages from the field don't reach Slack. ${refused ? 'Slack turned down the tokens' : 'The error'}: ${why}`,
+      steps: refused
+        ? ['On the admin page, under Slack, enter new tokens.']
+        : ['Check that the pFMS computer has internet. pFMS keeps trying.'],
+      actions: [OPEN_ADMIN],
+      resolve: { label: 'Stop using Slack', run: () => this.forget() },
+    });
+  }
+
+  /** A message Slack turned down, which every later one will be too. Anything
+   *  else (no internet) is the connection's problem. */
+  private postFailed(what: string, err: unknown): void {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(`Slack ${what} failed:`, message);
+    const code = (err as { data?: { error?: string } }).data?.error;
+    if (!code || code === 'ratelimited') return;
+    problems.raise('slack:post', {
+      severity: 'warning',
+      title: 'Slack is turning down messages from the field',
+      detail: `The error: ${message}`,
+      steps: [
+        /channel|archived/.test(code)
+          ? 'Check that the support channel still exists, and invite the pFMS app to it.'
+          : 'Check what the pFMS app is allowed to do in Slack, and connect it again on the admin page.',
+      ],
+      actions: [OPEN_ADMIN],
+      resolve: { label: 'Stop using Slack', run: () => this.forget() },
+    });
+  }
+
   private async disconnect(): Promise<void> {
+    clearTimeout(this.retryTimer);
     if (this.emojiRefreshTimer) {
       clearInterval(this.emojiRefreshTimer);
       this.emojiRefreshTimer = null;
@@ -251,9 +318,10 @@ export class SlackBridge {
     if (!this.web || !this.config) return false;
     try {
       await this.web.chat.postMessage({ channel: this.config.channelId, text, unfurl_links: false });
+      problems.clear('slack:post');
       return true;
     } catch (err) {
-      console.warn('Slack postToChannel failed:', (err as Error).message);
+      this.postFailed('postToChannel', err);
       return false;
     }
   }
@@ -269,7 +337,7 @@ export class SlackBridge {
       await this.web.chat.postMessage({ channel: this.config.channelId, thread_ts: threadTs, text });
       return true;
     } catch (err) {
-      console.warn('Slack replyInThread failed:', (err as Error).message);
+      this.postFailed('replyInThread', err);
       return false;
     }
   }
@@ -294,7 +362,7 @@ export class SlackBridge {
       });
       return true;
     } catch (err) {
-      console.warn('Slack image upload failed:', (err as Error).message);
+      this.postFailed('image upload', err);
       return false;
     }
   }
@@ -418,7 +486,7 @@ export class SlackBridge {
 
       return threadTs ?? null;
     } catch (err) {
-      console.error('Failed to post issue to Slack:', (err as Error).message);
+      this.postFailed('help request', err);
       return null;
     }
   }
@@ -441,7 +509,7 @@ export class SlackBridge {
 
       return result.ts ?? null;
     } catch (err) {
-      console.error('Failed to start Slack chat thread:', (err as Error).message);
+      this.postFailed('chat thread', err);
       return null;
     }
   }
@@ -463,7 +531,7 @@ export class SlackBridge {
         await this.uploadScreenshot(screenshotDataUrl, threadTs, `Screenshot from ${senderName}`);
       }
     } catch (err) {
-      console.error('Failed to post chat message to Slack:', (err as Error).message);
+      this.postFailed('chat message', err);
     }
   }
 
@@ -480,7 +548,7 @@ export class SlackBridge {
         text: '🔚 Support chat session ended.',
       });
     } catch (err) {
-      console.error('Failed to post chat-ended to Slack:', (err as Error).message);
+      this.postFailed('chat end', err);
     }
   }
 
@@ -556,7 +624,7 @@ export class SlackBridge {
         title,
       });
     } catch (err) {
-      console.error('Failed to upload screenshot to Slack:', (err as Error).message);
+      this.postFailed('screenshot upload', err);
     }
   }
 

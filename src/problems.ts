@@ -75,6 +75,10 @@ export class ProblemRegistry {
     for (const [id, input] of group) this.raise(id, input);
   }
 
+  has(id: string): boolean {
+    return this.raised.has(id);
+  }
+
   /** Everything shown now: serious ones first, then oldest first. */
   list(): Problem[] {
     return [...this.raised]

@@ -285,21 +285,23 @@ export class PortBridgeManager {
  * Format: "101:Port A,102:Port B,103:Port C"
  * Returns empty array if not set or invalid.
  */
-export function parseFieldPorts(envValue: string | undefined): PortConfig[] {
+export function parseFieldPorts(envValue: string | undefined, onBad?: (entries: string[]) => void): PortConfig[] {
   if (!envValue?.trim()) return [];
 
   const ports: PortConfig[] = [];
+  const bad: string[] = [];
   for (const entry of envValue.split(',')) {
     const [vlanStr, ...nameParts] = entry.trim().split(':');
     const vlanId = Number(vlanStr);
     const name = nameParts.join(':').trim();
     if (isNaN(vlanId) || vlanId < 1 || !name) {
-      console.warn(`Invalid FIELD_PORTS entry: "${entry.trim()}" — skipping`);
+      bad.push(entry.trim());
       continue;
     }
     // Check interface name length: physicalInterface.pVVV
     // Longest realistic: eno1.p9999 = 10 chars (well under 15)
     ports.push({ vlanId, name });
   }
+  if (bad.length > 0) onBad?.(bad);
   return ports;
 }

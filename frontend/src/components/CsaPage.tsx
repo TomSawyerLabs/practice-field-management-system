@@ -57,6 +57,7 @@ import {
   useTelemetryCallback,
   useWsConnected,
   useOperatorLocked,
+  useProblems,
 } from '../hooks/useBackend';
 import {
   detectFieldIssues,
@@ -75,6 +76,8 @@ import {
   type IssueRow,
   type IssueSeverity,
 } from '../utils/fieldIssues';
+import { problemsBesides, worstOf } from '../utils/problems';
+import { ProblemList } from './Problems';
 import LinearProgress from '@mui/material/LinearProgress';
 import { ESTIMATED_RECONFIGURATION_SECONDS, useReconfigProgress } from '../hooks/useReconfigProgress';
 import { DsClientNotice } from './DsClientGuard';
@@ -1069,7 +1072,18 @@ export function CsaPage() {
   const issues = useMemo(() => detectFieldIssues(input), [input]);
   const problems = issues.filter(i => i.severity !== 'info');
   const notes = issues.filter(i => i.severity === 'info');
-  const worst = worstSeverity(problems);
+  const known = useProblems();
+  const ownProblems = useMemo(
+    () =>
+      problemsBesides(
+        known?.problems ?? [],
+        issues.map(i => i.id),
+      ),
+    [known, issues],
+  );
+  const problemCount = problems.length + ownProblems.length;
+  const worst =
+    worstSeverity(problems) === 'critical' || ownProblems.length === 0 ? worstSeverity(problems) : worstOf(ownProblems);
   const radioStatus = latest?.radioUpdate?.status;
   const radioBusy = radioStatus === 'CONFIGURING' || radioStatus === 'BOOTING';
 
@@ -1110,7 +1124,7 @@ export function CsaPage() {
           }
           label={
             worst
-              ? `${problems.length} problem${problems.length === 1 ? '' : 's'}`
+              ? `${problemCount} problem${problemCount === 1 ? '' : 's'}`
               : !wsConnected
                 ? 'Offline'
                 : radioBusy
@@ -1142,7 +1156,8 @@ export function CsaPage() {
       <RadioReconfigBanner />
 
       {/* Problems, or the all-clear */}
-      {problems.length > 0 ? (
+      {ownProblems.length > 0 && <ProblemList problems={ownProblems} full={known?.full ?? false} />}
+      {problemCount > 0 ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
           <IssueRows rows={groupIssues(problems)} names={names} onStation={setSelected} />
         </Box>

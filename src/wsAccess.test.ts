@@ -175,6 +175,11 @@ describe('pages with no login', () => {
     'updateMatchConfig', // MatchTimeline's editor: these pages pass `progress` or `readOnly`
     'applyConfig', // PendingRadioChangesPanel: these pages use only that file's text helpers
     'cancelPendingChange', // the same panel
+    // The list of problems: with `problems="team"` the page gets only its text for teams
+    'resolveProblem',
+    'adminRestart',
+    'installHostTools',
+    'installSystemdService',
   ]);
   const gated = (root: string) => [
     ...new Set(sends(root).filter(t => !OPEN_TIERS.has(accessOf(t)) && !importedNotRendered.has(t))),
@@ -378,9 +383,9 @@ describe('the WebSocket gate', () => {
         return;
       }
       if (parsed.type) heard.push(parsed.type);
-      // The heartbeat keeps its own time, so it is never an answer: on a slow
-      // machine it can land inside any `send`.
-      if (parsed.type !== 'serverInfo') replies.push(parsed);
+      // The heartbeat and the list of problems keep their own time, so they are
+      // never an answer: they can land inside any `send`.
+      if (parsed.type !== 'serverInfo' && parsed.type !== 'problemsState') replies.push(parsed);
     });
     await new Promise((res, rej) => {
       ws.once('open', res);
@@ -1056,6 +1061,7 @@ describe('the WebSocket gate', () => {
         'matchState',
         'hostnames',
         'operatorAuthResult',
+        'problemsState',
         'teamAuthStatus',
         'routePreferenceState',
         'dsClientState',

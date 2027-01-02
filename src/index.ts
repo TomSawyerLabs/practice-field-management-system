@@ -28,6 +28,7 @@ import {
   vlanMap,
   bridgeName,
   setStopCut,
+  failedStationNetworks,
   duplicateDsBlock,
   migrateAllBridgeNat,
   networkBackend,
@@ -52,7 +53,7 @@ import {
   getPreference,
 } from './routePreferenceManager.js';
 import { buildNetworkStats } from './networkStats.js';
-import { setBroadcast, appInfo, appWarn, appError } from './appLogger.js';
+import { setBroadcast, appInfo, appWarn, appError, tellAsker } from './appLogger.js';
 import { TelemetryManager } from './telemetryManager.js';
 import { createTelemetryCoalescer } from './telemetryThrottle.js';
 import { MatchAudio } from './matchAudio.js';
@@ -97,6 +98,9 @@ import { SixGhzWatch, type FieldRadio } from './sixGhzWatch.js';
 import { WifiCardPool } from './wifiCard.js';
 import { WifiCards } from './wifiCards.js';
 import { ApiKeyStore } from './apiKeyStore.js';
+import { badSetting, checkSwitchSettings, howToChange, numberSetting } from './configProblems.js';
+import { StopCuts } from './stopCuts.js';
+import { problems } from './problems.js';
 import { PortBridgeManager, parseFieldPorts } from './portBridgeManager.js';
 import { StationTestManager } from './stationTestManager.js';
 import { SupportStore } from './supportStore.js';
@@ -151,6 +155,7 @@ import {
   robotLabel,
   type TelemetryUpdate,
   type RadioHoldReason,
+  type SetupProbeState,
 } from './types.js';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { maybeRunCli } from './cli.js';
@@ -158,6 +163,9 @@ import { SetupConfigStore } from './setupConfigStore.js';
 import { scoringRequiresKey } from './httpApiUtils.js';
 import { setVideoProxyTargetResolver } from './videoProxy.js';
 import { runSetupProbe } from './setupProbe.js';
+import { problemsFromProbe } from './setupProblems.js';
+import { allMissingTools } from './hostTools.js';
+import { isDryRun } from './dryRun.js';
 import { StationChecksTracker } from './stationChecks.js';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { KEEP_NETWORK_FLAG, isSupervised, restartSelf } from './restart.js';
@@ -195,17 +203,27 @@ installDryRunFetchGuard();
 const setupConfigStore = new SetupConfigStore();
 
 /** `name=url,name=url` → recording stream list (all enabled). Bad entries are
- *  logged and skipped rather than taking the whole list down. */
+ *  shown and skipped rather than taking the whole list down. */
 function parseRecordingStreamsEnv(raw: string | undefined): RecordingStreamConfig[] {
   if (!raw?.trim()) return [];
   const streams: RecordingStreamConfig[] = [];
+  const bad: string[] = [];
   for (const entry of raw.split(',')) {
     const eq = entry.indexOf('=');
     const name = eq > 0 ? entry.slice(0, eq).trim() : '';
     const url = eq > 0 ? entry.slice(eq + 1).trim() : entry.trim();
     const candidate = { name: name || `stream-${streams.length + 1}`, url, enabled: true };
     if (isRecordingStreamConfig(candidate)) streams.push(candidate);
-    else console.warn(`MATCH_RECORDING_STREAMS: ignoring "${entry.trim()}" (expected name=rtsp://host/path)`);
+    else bad.push(entry.trim());
+  }
+  // Streams saved on the admin page replace these, so then it doesn't matter.
+  if (bad.length > 0 && !setupConfigStore.get().settings.recordingStreams) {
+    badSetting(
+      'MATCH_RECORDING_STREAMS',
+      raw,
+      `but this part isn't name=rtsp://host/path: ${bad.join(', ')}.`,
+      'That camera is not recorded.',
+    );
   }
   return streams;
 }
@@ -229,11 +247,19 @@ const FmsTcpReplyStations = process.env.FMS_TCP_REPLY_STATIONS ?? '';
 const StartSyslog = process.env.SYSLOG_ENDPOINT === 'true';
 const StartMdnsReflector = process.env.MDNS_REFLECTOR === 'true';
 const TestInterface = process.env.TEST_INTERFACE;
-const VlanHostOctet = Number(process.env.VLAN_HOST_OCTET) || 254;
-const WebSocketPort = Number(process.env.WEBSOCKET_PORT) || 3000;
+const VlanHostOctet = numberSetting('VLAN_HOST_OCTET', { min: 220, max: 254, fallback: '254' }) ?? 254;
+const WebSocketPort = numberSetting('WEBSOCKET_PORT', { min: 1, max: 65535, fallback: 'port 3000' }) ?? 3000;
 
 // Physical port bridging configuration
-const FieldPorts = parseFieldPorts(process.env.FIELD_PORTS);
+const FieldPorts = parseFieldPorts(process.env.FIELD_PORTS, bad =>
+  badSetting(
+    'FIELD_PORTS',
+    process.env.FIELD_PORTS!,
+    `but this part isn't a VLAN number and a name, like 201:Port A: ${bad.join(', ')}.`,
+    "That wall port doesn't work.",
+  ),
+);
+checkSwitchSettings();
 
 // Trusted proxy configuration. A proxy on this host is always believed: without
 // that, everyone behind it would look like loopback, and so like they're on site.
@@ -323,6 +349,31 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
     );
   }
 
+  // Stations whose network couldn't be set up. Listeners run after every pass.
+  radioManager.addNetworkReadyListener(() => {
+    const failed = [...failedStationNetworks()];
+    const who = failed.map(([s]) => radioManager.getTeamForStation(s) ?? s).join(', ');
+    problems.set(
+      'station-networks',
+      failed.length === 0
+        ? null
+        : {
+            severity: 'critical',
+            title: `The network didn't come up for ${who}`,
+            detail: `That robot can't be reached. ${failed.map(([s, err]) => `${s}: ${err}`).join('; ')}`,
+            steps: ['Try again. If it keeps failing, restart pFMS.'],
+            actions: [{ kind: 'restart' }],
+            resolve: {
+              label: 'Try again',
+              run: async () => {
+                if (matchEngine.isMatchActive()) throw new Error('Wait until the match is over');
+                await radioManager.commitConfiguration();
+              },
+            },
+          },
+    );
+  });
+
   // Connect to the radio in the background — don't block startup.
   // After a full restart (iptables were flushed), re-apply the restored activeConfig
   // once firmware mode is known, so configureNetwork knows whether to start dnsmasq.
@@ -401,33 +452,17 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
   // loop's field control takes over from (MatchEngine.reviewStopWaits). Applied
   // in order per station.
   // Starts with the cuts bringUpTrunk kept, so one no longer wanted is lifted.
-  const stopCuts = new Map<StationName, boolean>(startupCuts.map(s => [s, true]));
-  let stopCutChain: Promise<void> = Promise.resolve();
-  matchEngine.addStateListener(state => {
-    for (const station of StationNameList) {
-      const want = stopCut(state.stationStates[station]);
-      if (want === (stopCuts.get(station) ?? false)) continue;
-      stopCuts.set(station, want);
-      if (!vlanInterface || process.env.DRY_RUN) continue;
-      stopCutChain = stopCutChain
-        .then(() => setStopCut(station, want))
-        .then(
-          () =>
-            appInfo(`${station}: ${want ? 'cut DS→robot control traffic (stop)' : 'stop cleared, traffic restored'}`),
-          err => console.error(`${station}: failed to ${want ? 'apply' : 'lift'} the stop cut:`, err),
-        );
-    }
-  });
+  const stopCuts = new StopCuts(
+    {
+      setCut: setStopCut,
+      available: () => !!vlanInterface && !process.env.DRY_RUN,
+      robotOn: s => String(radioManager.getTeamForStation(s) ?? s),
+    },
+    startupCuts,
+  );
+  matchEngine.addStateListener(state => stopCuts.update(s => stopCut(state.stationStates[s])));
   // A trunk rebuild flushed the cuts; a station still stopped needs its back.
-  afterTrunkRebuild.push(() => {
-    if (!vlanInterface || process.env.DRY_RUN) return;
-    for (const [station, want] of stopCuts) {
-      if (!want) continue;
-      stopCutChain = stopCutChain
-        .then(() => setStopCut(station, true))
-        .catch(err => console.error(`${station}: failed to re-apply the stop cut:`, err));
-    }
-  });
+  afterTrunkRebuild.push(() => stopCuts.flushed());
 
   // Before the FMS server exists: a Driver Station reconnecting after the
   // restart has to find its station already held.
@@ -568,9 +603,9 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
           appError(`Error connecting robots to the field: ${err.message}`);
           for (const name of names) robotWifiActivity.add(name, `Couldn't add it to the field: ${err.message}`, 'bad');
         })
-        .finally(() => broadcastRobotWifi(robotWifiState()));
+        .finally(() => showRobotWifi());
     },
-    onChange: () => broadcastRobotWifi(robotWifiState()),
+    onChange: () => showRobotWifi(),
   });
   const robotWifiState = (): RobotWifiScanState => ({
     ...(robotWifi?.getState() ?? { type: 'robotWifiScan', status: 'off', interfaces: [], broadcasts: [], stalls: [] }),
@@ -578,6 +613,32 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
     ...(autoConnectBatch.upcoming() && { upcoming: autoConnectBatch.upcoming() }),
     activity: robotWifiActivity.list(),
   });
+  // The card faults, for the people who can pick another card. Same ids as
+  // the CSA page gives them (frontend/src/utils/robotWifi.ts, sixGhzWatch.ts).
+  const showCardFault = (id: string, title: string, detail: string | undefined, step: string) =>
+    problems.set(
+      id,
+      detail === undefined
+        ? null
+        : {
+            severity: 'warning',
+            after: 60_000,
+            title,
+            detail,
+            steps: [step, 'Not using it any more? Set it to off there.'],
+            actions: [{ kind: 'open', href: '/admin', label: 'Open the admin page' }],
+          },
+    );
+  const showRobotWifi = () => {
+    const state = robotWifiState();
+    broadcastRobotWifi(state);
+    showCardFault(
+      'robotWifi-scan-error',
+      'The robot Wi-Fi scan has stopped',
+      state.status === 'error' ? (state.error ?? 'It gave no reason.') : state.problem,
+      'On the admin page, check which Wi-Fi card the robot scan uses, and pick it again to restart it.',
+    );
+  };
   // What the field is trying to connect, for spotting a robot that is taking
   // too long to join: every configured station, whether its robot is linked,
   // and since when it has been trying. Nothing while the radio isn't ACTIVE —
@@ -670,13 +731,13 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
         enableRobot: enableHeardRobot,
         note: (robot, text, tone) => robotWifiActivity.add(robot, text, tone),
         onChange: () => {
-          broadcastRobotWifi(robotWifiState());
+          showRobotWifi();
           wifiCards.refresh();
         },
       });
       void robotWifi.start();
     }
-    broadcastRobotWifi(robotWifiState());
+    showRobotWifi();
     wifiCards.refresh();
   };
   applyRobotWifiSetting();
@@ -684,7 +745,7 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
   // A robot saved or changed: re-match what is on the air, and try a new
   // passphrase on it now rather than after the next scan.
   savedTeamStore.addListener(() => {
-    broadcastRobotWifi(robotWifiState());
+    showRobotWifi();
     void robotWifi?.checkNextKey();
   });
   process.on('exit', () => robotWifi?.stop());
@@ -733,6 +794,22 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
   };
   const sixGhzWatchState = (): SixGhzWatchState =>
     sixGhzWatch?.getState() ?? { type: 'sixGhzWatch', status: 'off', channels: 0, networks: [], clashes: [] };
+  const showSixGhzWatch = () => {
+    const state = sixGhzWatchState();
+    broadcastSixGhzWatch(state);
+    showCardFault(
+      'sixGhzWatch-error',
+      'The 6 GHz watch has stopped',
+      state.status === 'error' ? (state.error ?? 'It gave no reason.') : undefined,
+      'On the admin page, check which Wi-Fi card the 6 GHz watch uses, and pick it again to restart it.',
+    );
+    showCardFault(
+      'sixGhzWatch-problem',
+      "The 6 GHz watch can't hear 6 GHz",
+      state.status === 'error' ? undefined : state.problem,
+      'On the admin page, pick a Wi-Fi card that has 6 GHz, and check the country there.',
+    );
+  };
   const applySixGhzWatchSetting = () => {
     const iface = setupConfigStore.resolveSetting('sixGhzWatchInterface', 'SIX_GHZ_WATCH_INTERFACE').value || undefined;
     if ((sixGhzWatch?.iface ?? undefined) === iface) return;
@@ -747,19 +824,19 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
         field: fieldRadio,
         savedSsids: () => savedTeamStore.getTeams().map(t => t.ssid),
         onChange: () => {
-          broadcastSixGhzWatch(sixGhzWatchState());
+          showSixGhzWatch();
           wifiCards.refresh();
         },
       });
       void sixGhzWatch.start();
     }
-    broadcastSixGhzWatch(sixGhzWatchState());
+    showSixGhzWatch();
     wifiCards.refresh();
   };
   applySixGhzWatchSetting();
   setupConfigStore.addListener(applySixGhzWatchSetting);
   // A robot saved or changed: re-sort what is on the air.
-  savedTeamStore.addListener(() => broadcastSixGhzWatch(sixGhzWatchState()));
+  savedTeamStore.addListener(() => showSixGhzWatch());
   process.on('exit', () => sixGhzWatch?.stop());
 
   // A stream server saved in the setup UI wins over the environment, and is
@@ -771,7 +848,8 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
   setControllerPolicyResolver(() => setupConfigStore.get().settings.controllerPolicy);
 
   // Initialize scoring engine and API key store
-  const ScoringAutoRegisterLimit = Number(process.env.SCORING_AUTO_REGISTER_LIMIT) || 1;
+  const ScoringAutoRegisterLimit =
+    numberSetting('SCORING_AUTO_REGISTER_LIMIT', { min: 1, max: 1000, fallback: '1' }) ?? 1;
   const scoringEngine = new ScoringEngine();
   const apiKeyStore = new ApiKeyStore();
   scoringEngine.setAutoRegisterLimit(ScoringAutoRegisterLimit);
@@ -857,14 +935,15 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
   // environment seed (`MATCH_RECORDING_STREAMS="all-field=rtsp://…,…"`),
   // read per match so a change applies to the next match without a restart.
   const envRecordingStreams = parseRecordingStreamsEnv(process.env.MATCH_RECORDING_STREAMS);
+  const envRetentionDays = numberSetting('MATCH_RECORDING_RETENTION_DAYS', { min: 1, max: 3650, fallback: '30 days' });
   const matchRecorder = new MatchRecorder({
     getStreams: () => setupConfigStore.get().settings.recordingStreams ?? envRecordingStreams,
-    getRetentionDays: () =>
-      setupConfigStore.get().settings.recordingRetentionDays ??
-      (Number(process.env.MATCH_RECORDING_RETENTION_DAYS) || undefined),
+    getRetentionDays: () => setupConfigStore.get().settings.recordingRetentionDays ?? envRetentionDays,
     getPracticeRetentionDays: () => setupConfigStore.get().settings.practiceRetentionDays,
     getMinFreeGb: () => setupConfigStore.get().settings.recordingMinFreeGb,
   });
+
+  setupConfigStore.addListener(() => matchRecorder.reviewProblems());
 
   // Initialize field usage tracker (tracks robot connection hours per team)
   const usageTracker = new UsageTracker();
@@ -985,6 +1064,7 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
   // once the FMS server exists, since that is what owns the telemetry
   // manager; before then nothing can be enabled anyway.
   let anyRobotEnabled = (): boolean => false;
+  let anyRobotHeardEnabled = (): boolean => false;
   // What was on the field and when — robots, enables, matches — for the
   // timelapse viewer's timeline. Always on: it is a few kB a day.
   const fieldActivity = new FieldActivityLog({
@@ -1054,7 +1134,7 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
   const teamRequests = new TeamAccessRequests();
   // As long as the router holds a quiet laptop's address for it: the lease.
   const leaseIdleMs = () => (setupConfigStore.get().settings.guestLeaseHours ?? 24) * 3600_000;
-  const portalPort = Number(process.env.TEAM_PORTAL_PORT) || 8180;
+  const portalPort = numberSetting('TEAM_PORTAL_PORT', { min: 1, max: 65535, fallback: 'port 8180' }) ?? 8180;
   // Or the field requires it of every team (/admin → Access → Team Logins).
   const teamLoginRequired = () => setupConfigStore.get().settings.teamLoginRequired ?? false;
   const robotAccess = new RobotAccess({
@@ -1113,8 +1193,28 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
         `http://${req.socket.localAddress?.replace(/^::ffff:/, '')}:${WebSocketPort}`,
       ownerOf: team => robotAccess.ownerOf(team),
     });
-    portal.on('error', err => appWarn(`Team login portal on port ${portalPort}: ${err.message}`));
-    portal.listen(portalPort, () => console.log(`Team login portal listening on port ${portalPort}`));
+    const listen = () =>
+      portal.listen(portalPort, () => {
+        problems.clear('team-portal');
+        console.log(`Team login portal listening on port ${portalPort}`);
+      });
+    portal.on('error', err => {
+      if (portal.listening) {
+        appWarn(`Team login portal on port ${portalPort}: ${err.message}`);
+        return;
+      }
+      setTimeout(listen, 30_000).unref();
+      problems.raise('team-portal', {
+        severity: 'warning',
+        title: "Teams aren't sent to the login page",
+        detail: `A laptop that opens a locked robot's page gets an error instead of the team login, because pFMS can't use port ${portalPort}: ${err.message}. Logging in on the pFMS page still works.`,
+        steps: [
+          `Stop the other program that uses port ${portalPort}, or set TEAM_PORTAL_PORT to a free port and restart pFMS.`,
+          'pFMS tries again every 30 seconds.',
+        ],
+      });
+    });
+    listen();
   };
   if (vlanInterface) startLockPortal();
   afterTrunkRebuild.push(startLockPortal);
@@ -1143,6 +1243,63 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
         },
         request,
       ),
+  });
+
+  // The setup checks: what the wizard shows while it's open, and what is
+  // wrong with the field's setup the rest of the time. Settings saved in the
+  // wizard win over the env vars this process started with, so the checks
+  // reflect what the operator just chose rather than the command line.
+  const probeSetup = async (): Promise<SetupProbeState> => {
+    const { settings, steps } = setupConfigStore.get();
+    const unclaimed = !adminAuth.isConfigured();
+    const probe = await runSetupProbe({
+      vlanInterface: trunkSetting(),
+      fieldControlInterface: fieldControlSetting(),
+      trunk: { active: vlanInterface, problem: trunkProblem },
+      radioUrl: radioUrl(),
+      dryRun: isDryRun(),
+      videoProxyTarget: settings.videoProxyTarget ?? process.env.VIDEO_PROXY_TARGET,
+      audioVerified: settings.audioVerified,
+      castVerified: settings.castVerified,
+      deploymentMode: settings.deploymentMode,
+      scoringOpen: !apiKeyStore.hasAnyActiveKeys() && !scoringRequiresKey(),
+      adminConfigured: !unclaimed,
+    });
+    const found = problemsFromProbe(probe, {
+      unclaimed,
+      missingTools: await allMissingTools(),
+      testerInUse: !!TestInterface,
+      audioUnused: steps.audio?.status === 'skipped',
+      skipAudio: () => void setupConfigStore.markStep('audio', 'skipped'),
+    });
+    problems.setGroup('setup:', found);
+    problems.set(
+      'config:TEST_INTERFACE',
+      TestInterface && !isDryRun() && process.platform === 'linux' && !existsSync(`/sys/class/net/${TestInterface}`)
+        ? {
+            severity: 'warning',
+            after: 60_000,
+            title: "The robot tester's network port is gone",
+            detail: `TEST_INTERFACE is set to ${TestInterface}, and this computer has no such port. The robot tester can't see any robot.`,
+            steps: [
+              'If it is a plug-in adapter, plug it back in, then restart pFMS.',
+              ...(howToChange('TEST_INTERFACE').steps ?? []),
+            ],
+            actions: howToChange('TEST_INTERFACE').actions,
+          }
+        : null,
+    );
+    return probe;
+  };
+  const checkSetup = () =>
+    void probeSetup().catch(err => console.warn(`Setup checks failed: ${(err as Error).message}`));
+  setTimeout(checkSetup, 5_000).unref();
+  setInterval(checkSetup, 30_000).unref();
+  // A setting that fixes something takes its problem away at once.
+  let recheck: ReturnType<typeof setTimeout> | undefined;
+  setupConfigStore.addListener(() => {
+    clearTimeout(recheck);
+    recheck = setTimeout(checkSetup, 1_000);
   });
 
   // Initialize WebSocket server (callbacks are set below after subsystems are created)
@@ -1257,15 +1414,15 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
         (team
           ? (radioManager.getWpaKeyForTeam(team) ?? savedTeamStore.getWpaKeyForTeam(team) ?? undefined)
           : undefined);
-      robotTestMonitor.startFirmwareUpdate(resolvedKey, wpaKey24, skipReconfigure).catch(err => {
-        console.error('Firmware update failed:', err.message);
-      });
+      robotTestMonitor
+        .startFirmwareUpdate(resolvedKey, wpaKey24, skipReconfigure)
+        .catch(tellAsker("The radio's firmware wasn't updated"));
     },
     onRadioConfigure: (teamNumber, wpaKey6, wpaKey24, ssidSuffix) => {
       if (!robotTestMonitor) return;
-      robotTestMonitor.configureTeamRadio(teamNumber, wpaKey6, wpaKey24, ssidSuffix).catch(err => {
-        console.error('Radio configuration failed:', err.message);
-      });
+      robotTestMonitor
+        .configureTeamRadio(teamNumber, wpaKey6, wpaKey24, ssidSuffix)
+        .catch(tellAsker("The robot's radio wasn't configured"));
     },
     savedTeamStore,
     apiKeyStore,
@@ -1285,24 +1442,22 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
     externalAccessStore,
     // Station test port mode callbacks
     onStationTestMode: (station, portVlanId) => {
-      stationTestManager?.startTestMode(station, portVlanId).catch(err => {
-        console.error(`Station test mode start failed for ${station}:`, err.message);
-      });
+      stationTestManager
+        ?.startTestMode(station, portVlanId)
+        .catch(tellAsker(`Testing on station ${station.slice(4)} didn't start`));
     },
     onStationTestModeStop: station => {
-      stationTestManager?.stopTestMode(station).catch(err => {
-        console.error(`Station test mode stop failed for ${station}:`, err.message);
-      });
+      stationTestManager?.stopTestMode(station).catch(tellAsker(`Testing on station ${station.slice(4)} didn't stop`));
     },
     onStationRadioConfigure: (station, teamNumber, wpaKey6, wpaKey24, ssidSuffix) => {
-      stationTestManager?.configureRadio(station, teamNumber, wpaKey6, wpaKey24, ssidSuffix).catch(err => {
-        console.error(`Station radio configure failed for ${station}:`, err.message);
-      });
+      stationTestManager
+        ?.configureRadio(station, teamNumber, wpaKey6, wpaKey24, ssidSuffix)
+        .catch(tellAsker("The robot's radio wasn't configured"));
     },
     onStationFirmwareUpdate: (station, wpaKey, wpaKey24, skipReconfigure) => {
-      stationTestManager?.startFirmwareUpdate(station, wpaKey, wpaKey24, skipReconfigure).catch(err => {
-        console.error(`Station firmware update failed for ${station}:`, err.message);
-      });
+      stationTestManager
+        ?.startFirmwareUpdate(station, wpaKey, wpaKey24, skipReconfigure)
+        .catch(tellAsker("The radio's firmware wasn't updated"));
     },
     matchAudio,
     matchHistoryStore,
@@ -1319,6 +1474,7 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
       // the service back. A full stop/start is the path that raced the VLAN
       // bridges and crashed on 2026-09-27.
       restart: () => restartSelf(),
+      robotEnabled: () => anyRobotHeardEnabled(),
       // Where this field is reachable from the internet, for the post-match
       // QR link. Setup UI value wins over PUBLIC_URL; both optional.
       publicUrl,
@@ -1350,25 +1506,7 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
         store: practiceStore,
         countItems: (team, day) => countPracticeDayItems(practiceApi, team, day),
       },
-      // Settings saved in the wizard win over the env vars this process
-      // started with, so the probe reflects what the operator just chose
-      // rather than what was on the command line.
-      runProbe: () => {
-        const settings = setupConfigStore.get().settings;
-        return runSetupProbe({
-          vlanInterface: trunkSetting(),
-          fieldControlInterface: fieldControlSetting(),
-          trunk: { active: vlanInterface, problem: trunkProblem },
-          radioUrl: radioUrl(),
-          dryRun: process.env.DRY_RUN !== undefined,
-          videoProxyTarget: settings.videoProxyTarget ?? process.env.VIDEO_PROXY_TARGET,
-          audioVerified: settings.audioVerified,
-          castVerified: settings.castVerified,
-          deploymentMode: settings.deploymentMode,
-          scoringOpen: !apiKeyStore.hasAnyActiveKeys() && !scoringRequiresKey(),
-          adminConfigured: adminAuth.isConfigured(),
-        });
-      },
+      runProbe: probeSetup,
     },
   });
   broadcastMainDisplay = broadcast;
@@ -1392,6 +1530,13 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
     },
     err => {
       console.error('Match recorder failed to start:', err);
+      problems.raise('recording:start', {
+        severity: 'warning',
+        title: "Recording didn't start",
+        detail: `No match or practice is recorded. The error: ${err instanceof Error ? err.message : String(err)}`,
+        steps: ['Check that the disk with the recordings is there and has room, then restart pFMS.'],
+        actions: [{ kind: 'restart' }],
+      });
     },
   );
   practiceRecorder.start();
@@ -1792,8 +1937,12 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
   }
 
   if (StartSyslog) {
-    runSyslogServer(FIELD_CONTROL_ADDRESS).then(syslogServer => {
-      if (!syslogServer) return;
+    void (async () => {
+      let syslogServer = await runSyslogServer(FIELD_CONTROL_ADDRESS);
+      while (!syslogServer) {
+        await new Promise(done => setTimeout(done, 30_000).unref());
+        syslogServer = await runSyslogServer(FIELD_CONTROL_ADDRESS);
+      }
 
       syslogServer.on('message', msg => {
         broadcast(msg);
@@ -1802,7 +1951,7 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
       radioManager.setSyslogIP(FIELD_CONTROL_ADDRESS).catch(err => {
         console.error('Failed to set Syslog IP:', err);
       });
-    });
+    })();
   }
 
   // The FMS server (DS handshakes on TCP 1750, status and control on UDP
@@ -1838,6 +1987,7 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
     noteRobotStatus = (station, enabled) => telemetryManager.noteRobotStatus(station, enabled);
     // The timelapse asks much the same before it touches the lights.
     anyRobotEnabled = () => telemetryManager.anyRobotEnabled();
+    anyRobotHeardEnabled = () => telemetryManager.anyRobotHeardEnabled();
 
     // Also retry deferred commits when match state changes (e.g., match ends)
     matchEngine.addStateListener(() => {
@@ -2116,6 +2266,9 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
       const server = await runFMS(fmsOptions);
       if (!server || fmsServer) {
         void server?.close();
+        // No field control yet is normal (the trunk starts it again); anything
+        // else is a port someone else holds, which may come free.
+        if (!server && problems.has('fms-server')) setTimeout(() => void startFms(), 30_000).unref();
         return;
       }
       fmsServer = server;

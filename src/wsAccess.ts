@@ -158,6 +158,7 @@ const MESSAGE_ACCESS: Record<string, MessageAccess> = {
   castReceiverChecks: 'admin',
   adminClearAllStations: 'admin',
   adminRestart: 'admin',
+  resolveProblem: 'admin',
   selfUpdateCheck: 'admin',
   selfUpdateApply: 'admin',
   wifiTestJoin: 'admin',

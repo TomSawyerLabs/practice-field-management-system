@@ -5,6 +5,7 @@ const execFileAsync = promisify(execFile);
 import { StationName, StationNameList } from './types.js';
 import { appError, appInfo, appWarn } from './appLogger.js';
 import { skippedInDryRun } from './dryRun.js';
+import { problems } from './problems.js';
 import { createBackend, createDryRunBackend } from './node-ip/index.js';
 import type { NetworkBackend } from './node-ip/index.js';
 import { lockCommentPrefix } from './teamLock.js';
@@ -60,10 +61,40 @@ const dhcpServerProcesses = new Map<StationName, ChildProcess>();
 function stopDHCPServer(station: StationName) {
   const proc = dhcpServerProcesses.get(station);
   if (proc) {
+    dhcpServerProcesses.delete(station); // first: the exit that follows is meant
     proc.kill();
-    dhcpServerProcesses.delete(station);
     console.log(`DHCP server stopped for ${station}`);
   }
+  clearTimeout(dhcpRetries.get(station));
+  dhcpRetries.delete(station);
+}
+
+/** Stations whose DHCP server died and is about to be started again. */
+const dhcpRetries = new Map<StationName, ReturnType<typeof setTimeout>>();
+const DHCP_RETRY_MS = 5_000;
+/** A server that lasts this long is working. */
+const DHCP_SETTLED_MS = 10_000;
+
+/** A DHCP server went away by itself: start it again, and say so if it
+ *  doesn't stay up. */
+function dhcpServerLost(station: StationName, team: number, interfaceName: string, why: string) {
+  dhcpServerProcesses.delete(station);
+  console.error(`DHCP server for ${station} stopped: ${why}. Starting it again in ${DHCP_RETRY_MS / 1000} s`);
+  problems.raise(`dhcp:${station}`, {
+    severity: 'critical',
+    after: DHCP_SETTLED_MS + DHCP_RETRY_MS * 2,
+    title: `${team} can't get a network address`,
+    detail: `The program that gives the robot and its laptops their addresses (dnsmasq) keeps stopping: ${why}`,
+    steps: [
+      'pFMS starts it again every few seconds. If it says an address is already in use, another DHCP server runs on this computer: stop that one.',
+      'If this stays, restart pFMS.',
+    ],
+    actions: [{ kind: 'restart' }],
+  });
+  dhcpRetries.set(
+    station,
+    setTimeout(() => void startDHCPServer(station, team, interfaceName), DHCP_RETRY_MS),
+  );
 }
 
 export async function startDHCPServer(station: StationName, team: number | undefined, interfaceName: string) {
@@ -84,6 +115,7 @@ export async function startDHCPServer(station: StationName, team: number | undef
   }
 
   if (team === undefined) {
+    problems.clear(`dhcp:${station}`);
     console.log(`No team for ${station}, skipping DHCP server`);
     return;
   }
@@ -124,20 +156,25 @@ export async function startDHCPServer(station: StationName, team: number | undef
     }
   });
 
+  let lastLine = '';
   proc.stderr!.on('data', (data: Buffer) => {
     for (const line of data.toString().trim().split('\n')) {
+      lastLine = line;
       console.log(`[dhcp:${station}] ${line}`);
     }
   });
 
-  proc.on('exit', (code, signal) => {
-    dhcpServerProcesses.delete(station);
-    if (signal) {
-      console.log(`DHCP server for ${station} killed by ${signal}`);
-    } else if (code !== 0) {
-      console.error(`DHCP server for ${station} exited with code ${code}`);
-    }
-  });
+  const lost = (why: string) => {
+    clearTimeout(settled);
+    // Stopped or replaced on purpose: nothing was lost.
+    if (dhcpServerProcesses.get(station) === proc) dhcpServerLost(station, team, interfaceName, why);
+  };
+  proc.on('error', err => lost(err.message));
+  proc.on('exit', (code, signal) => lost(lastLine || (signal ? `killed by ${signal}` : `exit code ${code}`)));
+  const settled = setTimeout(() => {
+    if (dhcpServerProcesses.get(station) === proc) problems.clear(`dhcp:${station}`);
+  }, DHCP_SETTLED_MS);
+  settled.unref();
 
   dhcpServerProcesses.set(station, proc);
   console.log(`DHCP server started for ${station} (team ${team}) on ${brName}`);
@@ -147,7 +184,7 @@ export async function startDHCPServer(station: StationName, team: number | undef
 
 /** Stop all running DHCP servers (for cleanup on shutdown) */
 export function stopAllDHCP() {
-  for (const station of dhcpServerProcesses.keys()) {
+  for (const station of StationNameList) {
     stopDHCPServer(station);
   }
 }
@@ -234,10 +271,14 @@ export async function restoreStationsFromBridges(
   return differ;
 }
 
-/** Stations whose last pass failed part-way. They are torn down and set up
- *  again on the next pass even if their team hasn't changed — their kernel
- *  state is unknown. */
-const failedStations = new Set<StationName>();
+/** Stations whose last pass failed part-way, and why. They are torn down and
+ *  set up again on the next pass even if their team hasn't changed — their
+ *  kernel state is unknown. */
+const failedStations = new Map<StationName, string>();
+
+export function failedStationNetworks(): ReadonlyMap<StationName, string> {
+  return failedStations;
+}
 
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -263,7 +304,7 @@ async function updateNetworkConfig(stations: Stations, physical_interface: strin
       // when clearing the station, the one being removed) — the next
       // pass's teardown starts from that.
       previousStations[station] = team ?? prevTeam;
-      failedStations.add(station);
+      failedStations.set(station, errorText(err));
       const who = team ? `team ${team}` : prevTeam ? `clearing team ${prevTeam}` : 'no team';
       appError(`Network setup for ${station} (${who}) failed: ${errorText(err)}`);
       failures.push(`${station}: ${errorText(err)}`);

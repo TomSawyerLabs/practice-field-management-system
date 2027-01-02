@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import Badge from '@mui/material/Badge';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
@@ -237,8 +237,11 @@ function PendingChangeList() {
 }
 
 export function StatusBar({
+  problems,
   reconfigure,
 }: {
+  /** The chip that says how many problems there are. */
+  problems?: ReactNode;
   /** A radio reconfigure to show as a progress fill across the bar. `onShow`
    *  is set when there is a hidden banner to bring back. */
   reconfigure?: { progress: ReconfigProgress; onShow?: () => void };
@@ -277,6 +280,7 @@ export function StatusBar({
       >
         <StatusDot color={internet.color} label="Internet" tooltip={internet.tooltip} />
         <StatusDot color={pfms.color} label="PFMS" tooltip={pfms.tooltip} />
+        {problems}
         {serverStartTime != null && <UptimeDisplay serverStartTime={serverStartTime} />}
         {pending.pending && (
           <Tooltip title={<PendingChangeList />} arrow enterTouchDelay={0} leaveTouchDelay={4000}>

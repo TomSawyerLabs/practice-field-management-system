@@ -1,6 +1,8 @@
 // Fetches and caches team avatars from the FIRST Events API.
 
 import FRC from 'first-events-api';
+import { howToChange } from './configProblems.js';
+import { problems } from './problems.js';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -46,9 +48,22 @@ async function fetchAvatarFromAPI(team: number): Promise<Buffer | undefined> {
 
   await rateLimit();
 
-  const r = await frc.season.getTeamAvatarListings('', team).catch(() => undefined);
+  const r = await frc.season.getTeamAvatarListings('', team).catch((err: { response?: { status?: number } }) => {
+    // A team without a picture is a 404, and no internet no status at all.
+    const status = err.response?.status;
+    if (status === 401 || status === 403) {
+      problems.raise('first-api', {
+        severity: 'warning',
+        title: "Team pictures can't be loaded",
+        detail: `FIRST's server turned down the login in FIRST_API_USERNAME and FIRST_API_AUTH_TOKEN (HTTP ${status}).`,
+        ...howToChange('FIRST_API_AUTH_TOKEN'),
+      });
+    }
+    return undefined;
+  });
 
   if (r?.statusCode !== 200) return undefined;
+  problems.clear('first-api');
 
   if (r.data.teamCountTotal > 1) {
     console.log(new Error(`Expected 1 avatar for team ${team}, got ${r.data.teamCountTotal}`));

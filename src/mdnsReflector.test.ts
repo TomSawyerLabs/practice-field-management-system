@@ -11,6 +11,7 @@ import {
   withoutUnicastResponse,
 } from './mdnsReflector.js';
 import type { InterfaceSocket } from './mdnsSocket.js';
+import { problems } from './problems.js';
 import type { MdnsLookupEvent, StationName } from './types.js';
 
 /**
@@ -471,6 +472,8 @@ describe('an optional feature must not take the field down', () => {
 
   test('a bad MDNS_EXCLUDE_REQUESTERS entry is skipped, not fatal', () => {
     expect(() => setup({ excludes: '10.55.0.20, not-an-ip, 10.0.0.0/99, 10.0.0.9-1' })).not.toThrow();
-    expect(console.error).toHaveBeenCalledTimes(3);
+    const problem = problems.list().find(p => p.id === 'config:MDNS_EXCLUDE_REQUESTERS')!;
+    expect(problem.detail).toContain('not-an-ip, 10.0.0.0/99, 10.0.0.9-1.');
+    problems.clear(problem.id);
   });
 });

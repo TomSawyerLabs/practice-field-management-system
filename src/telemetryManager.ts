@@ -60,6 +60,14 @@ export class TelemetryManager {
     return false;
   }
 
+  /** Returns true if any robot was heard to be enabled lately, in a match or
+   *  practicing, whether its DS or the robot itself said so. */
+  anyRobotHeardEnabled(): boolean {
+    if (this.anyRobotEnabled()) return true;
+    const now = this.now();
+    return [...this.robotStatus.values()].some(r => r.enabled && now - r.at <= ENABLED_REPORT_STALE_MS);
+  }
+
   /** A robot's own status, from its replies to its Driver Station: the only
    *  word on a robot whose DS isn't assigned a station, which sends the field
    *  no status at all. */

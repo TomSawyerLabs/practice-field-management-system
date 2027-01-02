@@ -23,6 +23,7 @@ import { bundledPath } from './assetRoot.js';
 import { SOUND_NAMES } from './matchAudio.js';
 import { FIELD_CONTROL_ADDRESS, isValidRawRadioUpdate, translateRadioUpdate } from './types.js';
 import { detectFirmwareMode } from './startupChecks.js';
+import { detectContainer } from './configProblems.js';
 import { createBackend, createDryRunBackend, type NetworkBackend } from './node-ip/index.js';
 import type { SetupCheck, SetupProbeState, SetupStepId, SetupStep, DeploymentMode } from './types.js';
 
@@ -472,21 +473,6 @@ async function probeScoreboard(
   }
 
   return checks;
-}
-
-/** Are we inside a container right now? */
-function detectContainer(): string | null {
-  if (existsSync('/.dockerenv')) return 'Docker';
-  if (process.env.container) return process.env.container;
-  try {
-    const cgroup = readFileSync('/proc/1/cgroup', 'utf8');
-    if (cgroup.includes('docker')) return 'Docker';
-    if (cgroup.includes('containerd')) return 'containerd';
-    if (cgroup.includes('lxc')) return 'LXC';
-  } catch {
-    // No /proc (or not readable) — not a container we can identify
-  }
-  return null;
 }
 
 /**
