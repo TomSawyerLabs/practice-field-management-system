@@ -7,21 +7,20 @@ export const HOLD_LINGER_MS = 30_000;
 
 /**
  * The list as one client may see it. `full` is an admin, or anyone on site
- * while the field has no passphrase. Others on site get everything about what
- * anyone at the field can fix, and for the rest that it is wrong, without the
- * details of this host. Clients from outside get no list at all.
+ * while the field has no passphrase. Others on site get what anyone at the
+ * field can fix, and the title of what teams are told about, without the
+ * details of this host. Of the rest they only get how many there are, for
+ * someone who can log in. Clients from outside get no list at all.
  */
 export function problemsFor(list: Problem[], full: boolean, hold: boolean): ProblemsState {
-  return {
-    type: 'problemsState',
-    full,
-    hold,
-    problems: full ? list : list.map(p => (p.staff ? withoutButtons(p) : titleOnly(p))),
-  };
+  if (full) return { type: 'problemsState', full, hold, problems: list };
+  const problems = list.filter(p => p.staff || p.teams).map(p => (p.staff ? forAnyone(p) : titleOnly(p)));
+  const others = list.length - problems.length;
+  return { type: 'problemsState', full, hold, problems, ...(others > 0 && { others }) };
 }
 
 /** The buttons and the pages they lead to need an admin login. */
-function withoutButtons({ resolve: _, command: __, actions: ___, ...rest }: Problem): Problem {
+function forAnyone({ resolve: _, command: __, actions: ___, adminDetail: ____, ...rest }: Problem): Problem {
   return rest;
 }
 

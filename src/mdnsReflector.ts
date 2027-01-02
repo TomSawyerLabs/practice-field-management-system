@@ -39,7 +39,7 @@
  * default route means ENODEV, 2026-10-30) is logged and retried until it can.
  */
 import { problems } from './problems.js';
-import { badSetting, howToChange } from './configProblems.js';
+import { badSetting, freeThePort, howToChange } from './configProblems.js';
 import dgram from 'node:dgram';
 import { mdnsSocketUnavailable, openInterfaceSocket, type InterfaceSocket } from './mdnsSocket.js';
 import type { MdnsLookupLog } from './mdnsLookupLog.js';
@@ -580,10 +580,8 @@ export class MdnsReflector {
       problems.raise('mdns:port', {
         ...ROBOT_NAMES,
         detail: `${NO_ROBOT_NAMES} pFMS can't use UDP port ${MDNS_PORT}: ${(err as Error).message}`,
-        steps: [
-          'Stop the other program that uses the port on the pFMS computer, often avahi-daemon.',
-          'pFMS keeps trying.',
-        ],
+        ...freeThePort(err, 'UDP', MDNS_PORT, 'avahi-daemon'),
+        note: 'pFMS keeps trying.',
       });
     };
 
@@ -660,7 +658,10 @@ export class MdnsReflector {
                 : "This computer can't listen on its main network."),
             ...(listed.length > 0
               ? howToChange('MDNS_LISTEN_INTERFACES')
-              : { steps: ["Check that the pFMS computer is connected to the laptops' network. pFMS keeps trying."] }),
+              : {
+                  steps: ["Check that the pFMS computer is connected to the laptops' network."],
+                  note: 'pFMS keeps trying.',
+                }),
           },
     );
   }
@@ -704,7 +705,7 @@ export class MdnsReflector {
         problems.raise('mdns:addon', {
           ...ROBOT_NAMES,
           detail: `${NO_ROBOT_NAMES} A part of pFMS is missing: ${msg}`,
-          steps: ['Run the command below in the pFMS folder.', 'Restart pFMS.'],
+          steps: [`Run the command below on the pFMS computer, in ${process.cwd()}.`, 'Restart pFMS.'],
           command: 'bun run fetch-native',
           actions: [{ kind: 'restart' }],
         });

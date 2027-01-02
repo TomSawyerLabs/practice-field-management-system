@@ -1032,8 +1032,12 @@ export interface Problem {
   title: string;
   /** What is wrong and what it breaks. Only for who can fix it. */
   detail?: string;
+  /** The rest of `detail` for admins: the error as it came, paths, addresses. */
+  adminDetail?: string;
   /** What to do, in order. */
   steps?: string[];
+  /** What happens without anyone doing anything: "pFMS tries again …". */
+  note?: string;
   /** A shell command for the pFMS host, when that's the fix. */
   command?: string;
   actions?: ProblemAction[];
@@ -1041,7 +1045,8 @@ export interface Problem {
   resolve?: string;
   /** What a team should know about it. Shown on station pages. */
   teams?: string;
-  /** Anyone at the field can fix it, so everyone on site gets all of it. */
+  /** Anyone at the field can fix it, so everyone on site gets all of it but
+   *  `adminDetail`. */
   staff?: true;
   /** Epoch ms it started. */
   since: number;
@@ -1049,10 +1054,13 @@ export interface Problem {
 
 /** What is wrong right now, for this client. Sent on connect and whenever it
  *  changes. An admin gets everything (and so does everyone on site while no
- *  passphrase is set); others get titles and the `staff` ones. */
+ *  passphrase is set); others get the `staff` ones, and the titles of those
+ *  with something to tell teams. */
 export interface ProblemsState {
   type: 'problemsState';
   problems: Problem[];
+  /** How many more there are that only an admin gets to see. */
+  others?: number;
   /** This client may fix them: the page opens the list by itself. */
   full: boolean;
   /** A match is set up, running or just over, or a robot may be enabled:

@@ -22,6 +22,28 @@ export function detectContainer(): string | null {
   return null;
 }
 
+/**
+ * What to do about a port pFMS couldn't listen on. `usual`: the program that
+ * most often has it.
+ */
+export function freeThePort(
+  err: unknown,
+  kind: 'TCP' | 'UDP',
+  port: number,
+  usual: string,
+): Pick<Problem, 'steps' | 'command' | 'actions'> {
+  if ((err as NodeJS.ErrnoException)?.code !== 'EADDRINUSE') {
+    return { steps: ['If this stays, restart pFMS.'], actions: [{ kind: 'restart' }] };
+  }
+  return {
+    steps: [
+      `Another program on the pFMS computer uses ${kind} port ${port}, often ${usual}. The command below shows which one.`,
+      'Stop that program.',
+    ],
+    command: `sudo ss -${kind === 'TCP' ? 't' : 'u'}lpn 'sport = :${port}'`,
+  };
+}
+
 /** How to change an environment setting, for the way pFMS is run here. */
 export function howToChange(name: string): Pick<Problem, 'steps' | 'actions'> {
   if (isSupervised()) {
@@ -64,14 +86,20 @@ export function numberSetting(
   return undefined;
 }
 
-/** Settings that are on only when they say `true`: anything else that isn't
- *  plainly "off" is someone who meant to turn it on. */
-const SWITCHES = ['KEEP_NETWORK', 'MDNS_REFLECTOR', 'SYSLOG_ENDPOINT', 'SCORING_REQUIRE_KEY'];
+/** Settings that are on only when they say `true`, and what it means that
+ *  they aren't. Anything else that isn't plainly "off" is someone who meant to
+ *  turn it on. */
+const SWITCHES = {
+  KEEP_NETWORK: 'Robots may lose their connection when pFMS restarts.',
+  MDNS_REFLECTOR: "Laptops can't find their robot by name (roboRIO-TEAM-FRC.local).",
+  SYSLOG_ENDPOINT: "The radio's log isn't received.",
+  SCORING_REQUIRE_KEY: 'Until there is an API key, anyone on the field network can send scores.',
+};
 
 export function checkSwitchSettings(env: NodeJS.ProcessEnv = process.env): void {
-  for (const name of SWITCHES) {
+  for (const [name, effect] of Object.entries(SWITCHES)) {
     const raw = env[name]?.trim();
     if (!raw || ['true', 'false', '0', 'no', 'off'].includes(raw)) continue;
-    badSetting(name, raw, 'but only the word true, in lower case, turns it on.', 'It is off.');
+    badSetting(name, raw, 'but only the word true, in lowercase, turns it on.', effect);
   }
 }

@@ -1,3 +1,4 @@
+import { freeThePort, howToChange } from './configProblems.js';
 import { problems } from './problems.js';
 import SyslogServer from 'syslog-server';
 
@@ -27,14 +28,14 @@ export async function runSyslogServer(address?: string) {
     }
     console.log('Failed to start Syslog server:');
     console.log(err);
+    const fix = freeThePort(err, 'UDP', 514, 'rsyslog');
     problems.raise('syslog', {
       severity: 'warning',
       title: "The radio's log isn't being received",
       detail: `SYSLOG_ENDPOINT is on, but pFMS can't listen for it on UDP port 514: ${err instanceof Error ? err.message : err}`,
-      steps: [
-        "Stop the other program that uses the port (often rsyslog), or remove SYSLOG_ENDPOINT from the pFMS settings if you don't need the log.",
-        'pFMS tries again every 30 seconds.',
-      ],
+      ...fix,
+      steps: [...(fix.steps ?? []), `Don't need that log? ${howToChange('SYSLOG_ENDPOINT').steps?.join(' ')}`],
+      note: 'pFMS tries again every 30 seconds.',
     });
   });
 }

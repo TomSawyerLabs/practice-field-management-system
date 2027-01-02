@@ -56,7 +56,7 @@ async function fetchAvatarFromAPI(team: number): Promise<Buffer | undefined> {
         severity: 'warning',
         title: "Team pictures can't be loaded",
         detail: `FIRST's server turned down the login in FIRST_API_USERNAME and FIRST_API_AUTH_TOKEN (HTTP ${status}).`,
-        ...howToChange('FIRST_API_AUTH_TOKEN'),
+        ...howToChange('FIRST_API_USERNAME or FIRST_API_AUTH_TOKEN'),
       });
     }
     return undefined;

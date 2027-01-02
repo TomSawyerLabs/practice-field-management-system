@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { checkSwitchSettings, numberSetting } from './configProblems.js';
+import { checkSwitchSettings, numberSetting, freeThePort } from './configProblems.js';
 import { problems } from './problems.js';
 
 const NAME = 'PFMS_TEST_NUMBER';
@@ -39,4 +39,10 @@ test('a switch that says neither on nor off is shown', () => {
   checkSwitchSettings({ KEEP_NETWORK: 'TRUE', SCORING_REQUIRE_KEY: '1' });
   const ids = problems.list().map(p => p.id);
   expect(ids.sort()).toEqual(['config:KEEP_NETWORK', 'config:SCORING_REQUIRE_KEY']);
+});
+
+test('a port in use says how to find the program that has it, any other failure does not', () => {
+  const taken = Object.assign(new Error('bind EADDRINUSE'), { code: 'EADDRINUSE' });
+  expect(freeThePort(taken, 'UDP', 514, 'rsyslog').command).toBe("sudo ss -ulpn 'sport = :514'");
+  expect(freeThePort(new Error('no permission'), 'UDP', 514, 'rsyslog')).not.toHaveProperty('command');
 });

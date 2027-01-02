@@ -470,7 +470,8 @@ class RadioManager {
         severity: 'critical',
         staff: true,
         title: "The field radio isn't keeping its teams",
-        detail: `pFMS sent the radio its teams ${this.reconcileAttempts - 1} times, and it still has something else, so some robots can't connect. ${detail}`,
+        detail: `pFMS sent the radio its teams ${this.reconcileAttempts - 1} times, and it still has something else, so some robots can't connect.`,
+        adminDetail: detail,
         steps: [
           'Unplug the field radio, wait ten seconds, and plug it back in. It takes about two minutes to start.',
           'Check that nothing else sets up this radio: another pFMS, or a web page left open on the radio itself.',

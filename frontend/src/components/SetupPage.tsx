@@ -572,12 +572,12 @@ export function SetupPage() {
         </Typography>
       </Box>
 
-      {known && problems.length > 0 && (
+      {known && problems.length + (known.others ?? 0) > 0 && (
         <Box sx={{ my: 2 }}>
           <Typography variant="h6" gutterBottom>
             Also needs fixing
           </Typography>
-          <ProblemList problems={problems} full={known.full} />
+          <ProblemList problems={problems} others={known.others} full={known.full} />
         </Box>
       )}
 

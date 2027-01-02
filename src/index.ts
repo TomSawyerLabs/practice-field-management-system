@@ -98,7 +98,7 @@ import { SixGhzWatch, type FieldRadio } from './sixGhzWatch.js';
 import { WifiCardPool } from './wifiCard.js';
 import { WifiCards } from './wifiCards.js';
 import { ApiKeyStore } from './apiKeyStore.js';
-import { badSetting, checkSwitchSettings, howToChange, numberSetting } from './configProblems.js';
+import { badSetting, checkSwitchSettings, freeThePort, howToChange, numberSetting } from './configProblems.js';
 import { StopCuts } from './stopCuts.js';
 import { problems } from './problems.js';
 import { PortBridgeManager, parseFieldPorts } from './portBridgeManager.js';
@@ -615,18 +615,29 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
   });
   // The card faults, for the people who can pick another card. Same ids as
   // the CSA page gives them (frontend/src/utils/robotWifi.ts, sixGhzWatch.ts).
-  const showCardFault = (id: string, title: string, detail: string | undefined, step: string) =>
+  const showCardFault = (
+    id: string,
+    title: string,
+    breaks: string,
+    why: string | undefined,
+    section: 'Robot Wi-Fi scan' | '6 GHz watch',
+    fix = 'Set Wireless card to Off, then pick the card again. That restarts it.',
+  ) =>
     problems.set(
       id,
-      detail === undefined
+      why === undefined
         ? null
         : {
             severity: 'warning',
             after: 60_000,
             title,
-            detail,
-            steps: [step, 'Not using it any more? Set it to off there.'],
-            actions: [{ kind: 'open', href: '/admin', label: 'Open the admin page' }],
+            detail: `${breaks} ${why}`,
+            steps: [
+              `On the admin page, under Wi-Fi, find ${section}.`,
+              fix,
+              'Not using it anymore? Leave it set to Off.',
+            ],
+            actions: [{ kind: 'open', href: '/admin#wifi', label: 'Open Wi-Fi settings' }],
           },
     );
   const showRobotWifi = () => {
@@ -635,8 +646,9 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
     showCardFault(
       'robotWifi-scan-error',
       'The robot Wi-Fi scan has stopped',
+      "pFMS can't spot a robot with the wrong network name or passphrase.",
       state.status === 'error' ? (state.error ?? 'It gave no reason.') : state.problem,
-      'On the admin page, check which Wi-Fi card the robot scan uses, and pick it again to restart it.',
+      'Robot Wi-Fi scan',
     );
   };
   // What the field is trying to connect, for spotting a robot that is taking
@@ -800,14 +812,17 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
     showCardFault(
       'sixGhzWatch-error',
       'The 6 GHz watch has stopped',
+      "pFMS can't warn about other access points that use a team's network name.",
       state.status === 'error' ? (state.error ?? 'It gave no reason.') : undefined,
-      'On the admin page, check which Wi-Fi card the 6 GHz watch uses, and pick it again to restart it.',
+      '6 GHz watch',
     );
     showCardFault(
       'sixGhzWatch-problem',
       "The 6 GHz watch can't hear 6 GHz",
+      "pFMS can't warn about other access points that use a team's network name.",
       state.status === 'error' ? undefined : state.problem,
-      'On the admin page, pick a Wi-Fi card that has 6 GHz, and check the country there.',
+      '6 GHz watch',
+      'Pick a wireless card that has 6 GHz, and check Wi-Fi country.',
     );
   };
   const applySixGhzWatchSetting = () => {
@@ -1204,14 +1219,17 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
         return;
       }
       setTimeout(listen, 30_000).unref();
+      const fix = freeThePort(err, 'TCP', portalPort, 'a web server');
       problems.raise('team-portal', {
         severity: 'warning',
         title: "Teams aren't sent to the login page",
         detail: `A laptop that opens a locked robot's page gets an error instead of the team login, because pFMS can't use port ${portalPort}: ${err.message}. Logging in on the pFMS page still works.`,
+        ...fix,
         steps: [
-          `Stop the other program that uses port ${portalPort}, or set TEAM_PORTAL_PORT to a free port and restart pFMS.`,
-          'pFMS tries again every 30 seconds.',
+          ...(fix.steps ?? []),
+          `Or have pFMS use a port that is free. ${howToChange('TEAM_PORTAL_PORT').steps?.join(' ')}`,
         ],
+        note: 'pFMS tries again every 30 seconds.',
       });
     });
     listen();
@@ -1283,12 +1301,12 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
             severity: 'warning',
             after: 60_000,
             title: "The robot tester's network port is gone",
-            detail: `TEST_INTERFACE is set to ${TestInterface}, and this computer has no such port. The robot tester can't see any robot.`,
+            ...howToChange('TEST_INTERFACE'),
+            detail: `The robot tester can't see any robot: TEST_INTERFACE is set to ${TestInterface}, and the pFMS computer has no such port.`,
             steps: [
-              'If it is a plug-in adapter, plug it back in, then restart pFMS.',
-              ...(howToChange('TEST_INTERFACE').steps ?? []),
+              'If it is a plug-in adapter, plug it back in and restart pFMS.',
+              `Otherwise: ${howToChange('TEST_INTERFACE').steps?.join(' ')}`,
             ],
-            actions: howToChange('TEST_INTERFACE').actions,
           }
         : null,
     );

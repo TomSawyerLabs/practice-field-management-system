@@ -4,12 +4,12 @@
  *
  * For whoever can fix things it opens by itself, as a modal. It never does
  * while the field is in use (`hold`, decided by the server), and closes when
- * that starts: a stop button must never be under it. Where the page has the
- * field E-Stop, the window has it too. The chip in the status
+ * that starts: a stop button must never be under it. The chip in the status
  * bar is always there, and during a hold it opens the list in the page's own
- * flow, so it takes room but covers nothing.
+ * flow, so it takes room but covers nothing. Where the page has the field
+ * E-Stop, both have it too: neither hides it nor pushes it away.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -22,6 +22,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import ErrorIcon from '@mui/icons-material/Error';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import WarningIcon from '@mui/icons-material/Warning';
@@ -40,10 +41,11 @@ import { FieldEStopControl } from './FieldEStop';
 import { InstallServiceAction, InstallToolsAction } from './HostActions';
 
 /** Where the list goes on a page. `staff`: a chip, and it opens by itself.
- *  `staffWithStop`: the same, on a page with the field E-Stop, which is then in
- *  the window too. `team`: no list, only what a team should know. `inline`: the page shows the
- *  list itself. */
-export type ProblemsPlace = 'staff' | 'staffWithStop' | 'team' | 'inline';
+ *  `staffWithStop`: the same, on a page with the field E-Stop. `team`: no list,
+ *  only what a team should know. `shared`: a page for teams and staff alike,
+ *  so `staff` for an admin and `team` for anyone else. `inline`: the page
+ *  shows the list itself. */
+export type ProblemsPlace = 'staff' | 'staffWithStop' | 'team' | 'shared' | 'inline';
 
 const NOT_NOW_KEY = 'problems-not-now';
 /** A pause this long in a form isn't someone thinking about the next word. */
@@ -121,7 +123,7 @@ function ResolveButton({ id, label }: { id: string; label: string }) {
   );
 }
 
-function ActionButton({ action }: { action: ProblemAction }) {
+function ActionButton({ action, onGo }: { action: ProblemAction; onGo?: () => void }) {
   switch (action.kind) {
     case 'installTools':
       return <InstallToolsAction missing />;
@@ -130,23 +132,57 @@ function ActionButton({ action }: { action: ProblemAction }) {
     case 'restart':
       return <RestartButton />;
     case 'open':
-      // Already there: the button would only reload the page.
+      // Already there: the button would only reload the page. Another part of
+      // this page (`/admin#wifi`) doesn't load anything, so get out of its way.
       if (window.location.pathname === action.href) return null;
       return (
-        <Button variant="contained" href={action.href}>
+        <Button
+          variant="contained"
+          href={action.href}
+          onClick={action.href.startsWith(`${window.location.pathname}#`) ? onGo : undefined}
+        >
           {action.label}
         </Button>
       );
   }
 }
 
-function ProblemBody({ problem }: { problem: Problem }) {
-  const { detail, steps = [], command, actions = [], resolve } = problem;
+/** A command to run on the pFMS computer. A click copies it. */
+function Command({ text }: { text: string }) {
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, pl: 4.25, pr: 1.5, pb: 1.5 }}>
-      {detail && (
+    <CopyToClipboard text={text} copiedText="Copied">
+      <ButtonBase
+        aria-label={`Copy the command ${text}`}
+        sx={{
+          width: '100%',
+          justifyContent: 'space-between',
+          gap: 1,
+          px: 1,
+          py: 0.75,
+          borderRadius: 1,
+          bgcolor: 'action.hover',
+          fontFamily: 'monospace',
+          fontSize: '0.8rem',
+          textAlign: 'left',
+        }}
+      >
+        <Box component="span" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          {text}
+        </Box>
+        <ContentCopyIcon aria-hidden sx={{ fontSize: 16, color: 'text.secondary', flexShrink: 0 }} />
+      </ButtonBase>
+    </CopyToClipboard>
+  );
+}
+
+function ProblemBody({ problem, onGo }: { problem: Problem; onGo?: () => void }) {
+  const { detail, adminDetail, steps = [], note, command, actions = [], resolve } = problem;
+  const what = [detail, adminDetail].filter(Boolean).join(' ');
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, pl: { xs: 1.5, sm: 5.25 }, pr: 1.5, pb: 1.5 }}>
+      {what && (
         <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-          {detail}
+          {what}
         </Typography>
       )}
       {steps.length === 1 && <Typography variant="body2">{steps[0]}</Typography>}
@@ -157,43 +193,38 @@ function ProblemBody({ problem }: { problem: Problem }) {
           ))}
         </Box>
       )}
-      {command && (
-        <CopyToClipboard text={command}>
-          <Box
-            component="pre"
-            sx={{
-              m: 0,
-              px: 1,
-              py: 0.75,
-              borderRadius: 1,
-              bgcolor: 'action.hover',
-              fontSize: '0.8rem',
-              whiteSpace: 'pre-wrap',
-              overflowWrap: 'anywhere',
-            }}
-          >
-            {command}
-          </Box>
-        </CopyToClipboard>
-      )}
       {(actions.length > 0 || resolve) && (
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'flex-start' }}>
           {actions.map(action => (
-            <ActionButton key={action.kind + ('href' in action ? action.href : '')} action={action} />
+            <ActionButton key={action.kind + ('href' in action ? action.href : '')} action={action} onGo={onGo} />
           ))}
           {resolve && <ResolveButton id={problem.id} label={resolve} />}
         </Box>
       )}
+      {command && <Command text={command} />}
       <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-        {sinceText(problem.since)}
+        {note && `${note} `}
+        {sinceText(problem.since)}.
       </Typography>
     </Box>
   );
 }
 
-function ProblemCard({ problem, startOpen }: { problem: Problem; startOpen: boolean }) {
+function ProblemCard({
+  problem,
+  startOpen,
+  only,
+  onGo,
+}: {
+  problem: Problem;
+  startOpen: boolean;
+  /** There is nothing else to make room for, so it doesn't fold. */
+  only: boolean;
+  onGo?: () => void;
+}) {
   const [open, setOpen] = useState(startOpen);
   const more = !!(problem.detail || problem.steps?.length);
+  const body = <ProblemBody problem={problem} onGo={onGo} />;
   const heading = (
     <>
       <SeverityIcon severity={problem.severity} />
@@ -205,7 +236,7 @@ function ProblemCard({ problem, startOpen }: { problem: Problem; startOpen: bool
   const row = { display: 'flex', alignItems: 'center', gap: 1.25, width: '100%', px: 1, py: 1, minHeight: 44 };
   return (
     <Paper variant="outlined" sx={{ borderLeft: 4, borderLeftColor: `${color(problem.severity)}.main` }}>
-      {more ? (
+      {more && !only ? (
         <>
           <ButtonBase aria-expanded={open} onClick={() => setOpen(o => !o)} sx={row}>
             {heading}
@@ -215,31 +246,59 @@ function ProblemCard({ problem, startOpen }: { problem: Problem; startOpen: bool
             />
           </ButtonBase>
           <Collapse in={open} unmountOnExit>
-            <ProblemBody problem={problem} />
+            {body}
           </Collapse>
         </>
       ) : (
-        <Box sx={row}>{heading}</Box>
+        <>
+          <Box sx={row}>{heading}</Box>
+          {more && body}
+        </>
       )}
     </Paper>
   );
 }
 
+/** What someone who isn't an admin finds out by logging in. */
+function loginFor(problems: Problem[], others: number): string | null {
+  const unexplained = problems.filter(p => !p.steps).length;
+  if (others === 0) {
+    if (unexplained === 0) return null;
+    return `to see how to fix ${problems.length === 1 ? 'it' : unexplained < problems.length ? 'the rest' : 'them'}.`;
+  }
+  const more = `${others}${problems.length > 0 ? ' more' : ''} problem${others === 1 ? '' : 's'}`;
+  return unexplained > 0
+    ? `to see ${more}, and how to fix everything.`
+    : `to see ${more}, and how to fix ${others === 1 ? 'it' : 'them'}.`;
+}
+
 /** The problems, worst first, with what to do about each. Someone who isn't
- *  an admin sees how to fix only what anyone at the field can. */
-export function ProblemList({ problems, full }: { problems: Problem[]; full: boolean }) {
+ *  an admin sees only what anyone at the field can fix or has to know, and
+ *  that there are `others`. `onGo`: a button leads to another part of the
+ *  page. */
+export function ProblemList({
+  problems,
+  others = 0,
+  full,
+  onGo,
+}: {
+  problems: Problem[];
+  others?: number;
+  full: boolean;
+  onGo?: () => void;
+}) {
+  const login = full ? null : loginFor(problems, others);
   // One or two are read at a glance; of more, the worst is open and the rest
   // are a tap away.
   const openFirst = problems.length <= 2 ? problems.length : 1;
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       {problems.map((p, i) => (
-        <ProblemCard key={p.id} problem={p} startOpen={i < openFirst} />
+        <ProblemCard key={p.id} problem={p} startOpen={i < openFirst} only={problems.length === 1} onGo={onGo} />
       ))}
-      {!full && problems.some(p => !p.steps) && (
+      {login && (
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          <Link href="/admin">Log in as an admin</Link> to see how to fix{' '}
-          {problems.length === 1 ? 'it' : problems.some(p => p.steps) ? 'the rest' : 'them'}.
+          <Link href="/admin">Log in as an admin</Link> {login}
         </Typography>
       )}
     </Box>
@@ -247,13 +306,22 @@ export function ProblemList({ problems, full }: { problems: Problem[]; full: boo
 }
 
 /** The chip in the status bar. */
-export function ProblemsChip({ problems, onClick }: { problems: Problem[]; onClick: () => void }) {
-  if (problems.length === 0) return null;
+export function ProblemsChip({
+  problems,
+  others,
+  onClick,
+}: {
+  problems: Problem[];
+  others: number;
+  onClick: () => void;
+}) {
+  const total = problems.length + others;
+  if (total === 0) return null;
   const severity = worstOf(problems);
   return (
     <ButtonBase
       onClick={onClick}
-      aria-label={`${count(problems.length)} with the field. Show them`}
+      aria-label={`${count(total)} with the field. Show them`}
       sx={{
         mx: 1,
         px: 0.75,
@@ -273,7 +341,7 @@ export function ProblemsChip({ problems, onClick }: { problems: Problem[]; onCli
       ) : (
         <WarningIcon aria-hidden sx={{ fontSize: 14 }} />
       )}
-      {count(problems.length)}
+      {count(total)}
     </ButtonBase>
   );
 }
@@ -307,7 +375,7 @@ function useView(state: ProblemsState | null, place: ProblemsPlace) {
 
   useEffect(() => {
     if (!state) return;
-    if (state.problems.length === 0) setView('closed');
+    if (state.problems.length + (state.others ?? 0) === 0) setView('closed');
     else if (state.hold) setView(v => (v === 'modal' ? 'closed' : v));
   }, [state]);
 
@@ -348,42 +416,63 @@ function useView(state: ProblemsState | null, place: ProblemsPlace) {
   };
 }
 
-/** Everything a page needs: put `chip` in its status bar, `panel` below
- *  that, and `team` and `modal` at the end. */
-export function useProblemsView(on: ProblemsPlace) {
-  const place = on === 'staffWithStop' ? 'staff' : on;
+/** Everything a page needs: put `chip` in its status bar, `team` and `panel`
+ *  below that, and `modal` at the end. Without a status bar, leave out `chip`
+ *  and say so. */
+export function useProblemsView(
+  on: ProblemsPlace,
+  { hasChip = true } = {},
+): Record<'chip' | 'team' | 'panel' | 'modal', ReactNode> {
   const connected = useWsConnected();
   const latest = useProblems();
   // What an unreachable pFMS last said may no longer be so.
   const state = connected ? latest : null;
+  const full = state?.full ?? false;
+  const withStop = on === 'staffWithStop';
+  const place = withStop || (on === 'shared' && full) ? 'staff' : on === 'shared' ? 'team' : on;
   const { view, toggle, close } = useView(state, place);
   const problems = state?.problems ?? [];
-  const full = state?.full ?? false;
-  const list = <ProblemList problems={problems} full={full} />;
-  const title = problems.length === 1 ? 'Something needs fixing' : `${problems.length} things need fixing`;
+  const others = state?.others ?? 0;
+  const total = problems.length + others;
+  const list = <ProblemList problems={problems} others={others} full={full} onGo={close} />;
+  const title = total === 1 ? 'Something needs fixing' : `${total} things need fixing`;
   const forTeams = place === 'team' ? problems.filter(p => p.teams) : [];
 
   return {
-    chip: place === 'staff' && <ProblemsChip problems={problems} onClick={toggle} />,
-    panel: view === 'panel' && (
-      <Box
+    chip: place === 'staff' && <ProblemsChip problems={problems} others={others} onClick={toggle} />,
+    panel: place === 'staff' && view === 'panel' && (
+      <Paper
         role="region"
         aria-label={title}
-        sx={{ maxHeight: '45dvh', overflowY: 'auto', flexShrink: 0, p: 1.5, borderBottom: 1, borderColor: 'divider' }}
+        square
+        elevation={4}
+        sx={{ flexShrink: 0, borderBottom: 1, borderColor: 'divider' }}
       >
-        <Box sx={{ maxWidth: 800, mx: 'auto' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-            <Typography variant="h6" sx={{ flex: 1 }}>
-              {title}
-            </Typography>
-            <Button onClick={close}>Close</Button>
+        {withStop && (
+          <Box sx={{ maxWidth: 800, mx: 'auto', px: 1.5, pt: 1.5 }}>
+            <FieldEStopControl />
           </Box>
-          {list}
+        )}
+        <Box sx={{ maxHeight: '40dvh', overflowY: 'auto', p: 1.5 }}>
+          <Box sx={{ maxWidth: 800, mx: 'auto' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
+              <Typography variant="h6" sx={{ flex: 1 }}>
+                {title}
+              </Typography>
+              <Button onClick={close}>Close</Button>
+            </Box>
+            {list}
+          </Box>
         </Box>
-      </Box>
+      </Paper>
     ),
     team: forTeams.length > 0 && (
-      <Alert severity={color(worstOf(forTeams))} square sx={{ flexShrink: 0, borderRadius: 0 }}>
+      <Alert
+        severity={color(worstOf(forTeams))}
+        variant="filled"
+        square
+        sx={{ flexShrink: 0, borderRadius: 0, justifyContent: 'center' }}
+      >
         {forTeams.map(p => (
           <div key={p.id}>{p.teams}</div>
         ))}
@@ -391,7 +480,7 @@ export function useProblemsView(on: ProblemsPlace) {
     ),
     modal: place === 'staff' && (
       <Dialog
-        open={view === 'modal' && problems.length > 0}
+        open={view === 'modal' && total > 0}
         onClose={close}
         maxWidth="sm"
         fullWidth
@@ -401,7 +490,7 @@ export function useProblemsView(on: ProblemsPlace) {
       >
         {/* The window closes when pFMS hears a robot is enabled. What is wrong
             may be what keeps it from hearing that. */}
-        {on === 'staffWithStop' && (
+        {withStop && (
           <Box sx={{ px: 3, pt: 3 }}>
             <FieldEStopControl />
           </Box>
@@ -410,7 +499,7 @@ export function useProblemsView(on: ProblemsPlace) {
         <DialogContent>{list}</DialogContent>
         <DialogActions>
           <Typography variant="caption" sx={{ flex: 1, pl: 2, color: 'text.secondary' }}>
-            {full && 'The problem count at the top of the page opens this again.'}
+            {full && hasChip && 'The problem count at the top of the page opens this again.'}
           </Typography>
           <Button onClick={close}>{full ? 'Not now' : 'Close'}</Button>
         </DialogActions>

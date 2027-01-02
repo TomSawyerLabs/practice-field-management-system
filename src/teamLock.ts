@@ -115,7 +115,8 @@ export class TeamLock {
           severity: 'critical',
           title: "Team logins aren't protecting robots properly",
           detail: `pFMS couldn't update the firewall, so a locked robot may be open to other laptops, or closed to its own team's. The error: ${message}`,
-          steps: ['pFMS tries again every minute, or try now.', 'If it keeps failing, restart pFMS.'],
+          steps: ['Try again now.', 'If it keeps failing, restart pFMS.'],
+          note: 'pFMS tries again every minute.',
           actions: [{ kind: 'restart' }],
           resolve: {
             label: 'Try again now',

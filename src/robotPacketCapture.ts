@@ -153,9 +153,10 @@ export class RobotPacketCapture {
     problems.raise('packet-capture', {
       severity: 'warning',
       after: 30_000,
-      title: "Robots' replies aren't being watched",
+      title: "Robots' battery and status aren't updating",
       detail: `pFMS can't see whether a robot is enabled, its battery, or short dropouts. The program it uses for that (tcpdump) keeps stopping: ${why}`,
-      steps: ['pFMS starts it again every few seconds.', 'If this stays, restart pFMS.'],
+      steps: ['If this is still here after a minute, restart pFMS.'],
+      note: 'pFMS starts it again every few seconds.',
       actions: [{ kind: 'restart' }],
     });
   }

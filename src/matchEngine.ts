@@ -1313,7 +1313,7 @@ export class MatchEngine {
         this.pendingConfig.autoWinner !== 'blue' &&
         !this.autoWinnerAlliance
       ) {
-        appRefuse('Cannot start match with skipAuto unless auto winner is set to red or blue');
+        appRefuse('Cannot start a match without auto until the auto winner is set to red or blue');
         return;
       }
       // Pre-set the auto winner for skip-auto

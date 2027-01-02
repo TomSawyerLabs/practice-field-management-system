@@ -495,7 +495,7 @@ export class MatchQueue {
   private load(): void {
     loadStore(
       this.filePath,
-      { what: 'match queue', lost: 'The queue, the line and their settings start empty.' },
+      { what: 'match queue', lost: 'The queue, the line, and their settings start empty.' },
       raw => {
         if (Array.isArray(raw.entries)) this.entries = raw.entries.filter(isEntry);
         if (Array.isArray(raw.line)) this.line = raw.line.filter(isLineEntry);

@@ -119,9 +119,8 @@ test('a page opened later still hears of a problem, and hears when it is over', 
 test('without an admin login there are no details, and from outside there is nothing', async () => {
   raise();
   const tablet = await page(FIELD_IP);
-  await tablet.until(() => tablet.last()?.problems.length === 1);
-  expect(tablet.last()).toMatchObject({ full: false });
-  expect(JSON.stringify(tablet.last())).not.toContain('eth9');
+  await tablet.until(() => tablet.last()?.others === 1);
+  expect(tablet.last()).toMatchObject({ full: false, problems: [] });
 
   const visitor = await page(OUTSIDE);
   await visitor.settled();
@@ -149,7 +148,7 @@ test('whoever asks for something that is refused hears why, and nobody else', as
   const [one, other] = [await page(FIELD_IP), await page(FIELD_IP)];
   await one.login();
   one.send({ type: 'stationStartMatch' });
-  await one.until(() => one.heard.some(m => m.error?.startsWith("Can't ready 1234 after the match has ended")));
+  await one.until(() => one.heard.some(m => m.error?.startsWith("Can't ready team 1234 after the match has ended")));
   await other.settled();
   expect(other.heard.filter(m => m.error && m.error !== 'Invalid JSON')).toEqual([]);
 });

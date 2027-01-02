@@ -55,9 +55,9 @@ export function WrapAll({
                 }
               />
               {showBanner && <ReconfigureBanner progress={reconfig} onHide={() => setBannerHidden(true)} />}
+              {problems.team}
               {problems.panel}
               <Box sx={{ flex: 1, overflowY: 'auto' }}>{children}</Box>
-              {problems.team}
             </Box>
             {problems.modal}
           </SupportWidgetProvider>

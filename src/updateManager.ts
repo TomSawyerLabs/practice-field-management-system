@@ -106,7 +106,7 @@ export class UpdateManager {
       title: 'The last update of pFMS was undone',
       detail: `Version ${reverted.to} didn't work here: ${reverted.reason}. pFMS went back to ${reverted.from}, and automatic updates skip the one that failed.`,
       steps: ['There is nothing to fix here. A later version may work, and the admin page shows when there is one.'],
-      actions: [{ kind: 'open', href: '/admin', label: 'Open the admin page' }],
+      actions: [{ kind: 'open', href: '/admin#software', label: 'Open Software' }],
       resolve: {
         label: 'Got it',
         run: () => {
@@ -249,8 +249,11 @@ export class UpdateManager {
         severity: 'warning',
         title: "pFMS couldn't update itself",
         detail: `Version ${build.version} wasn't installed, and the old one keeps running. The error: ${message}`,
-        steps: ['Check that this computer has internet and free disk space, then press Update on the admin page.'],
-        actions: [{ kind: 'open', href: '/admin', label: 'Open the admin page' }],
+        steps: [
+          'Check that the pFMS computer has internet and free disk space.',
+          'On the admin page, under Software, press Update.',
+        ],
+        actions: [{ kind: 'open', href: '/admin#software', label: 'Open Software' }],
         resolve: { label: 'Skip it for now', run: () => problems.clear('update:failed') },
       });
       this.activity = { stage: 'idle' };

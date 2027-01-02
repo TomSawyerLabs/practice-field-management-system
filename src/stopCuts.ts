@@ -101,11 +101,13 @@ export class StopCuts {
             severity: 'critical',
             staff: true,
             title: `A stop didn't fully work: ${names(on)}`,
-            detail: `pFMS couldn't block the Driver Station from the robot, so it may still drive. It tries again every second. The error: ${this.failed.get(on[0])}`,
+            detail: "pFMS couldn't block the Driver Station from the robot, so the robot may still drive.",
+            adminDetail: `The error: ${this.failed.get(on[0])}`,
             steps: [
-              'Disable the robot at its Driver Station, or switch it off.',
-              'If this stays, restart pFMS once every robot is safe.',
+              "Disable the robot at its Driver Station, or open the robot's main breaker.",
+              'Once every robot is safe, if this is still here, have an admin restart pFMS.',
             ],
+            note: 'pFMS tries again every second.',
             actions: [{ kind: 'restart' }],
           }
         : null,
@@ -117,9 +119,11 @@ export class StopCuts {
         ? {
             severity: 'warning',
             staff: true,
-            title: `Still blocked after its stop was cleared: ${names(off)}`,
-            detail: `pFMS couldn't let the Driver Station reach the robot again. It tries again every second. The error: ${this.failed.get(off[0])}`,
-            steps: ['If this stays, restart pFMS.'],
+            title: `A robot is still blocked after its stop was cleared: ${names(off)}`,
+            detail: "pFMS couldn't let the Driver Station reach the robot again.",
+            adminDetail: `The error: ${this.failed.get(off[0])}`,
+            steps: ['If this is still here after a minute, have an admin restart pFMS.'],
+            note: 'pFMS tries again every second.',
             actions: [{ kind: 'restart' }],
           }
         : null,

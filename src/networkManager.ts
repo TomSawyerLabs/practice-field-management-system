@@ -85,11 +85,16 @@ function dhcpServerLost(station: StationName, team: number, interfaceName: strin
     after: DHCP_SETTLED_MS + DHCP_RETRY_MS * 2,
     title: `${team} can't get a network address`,
     detail: `The program that gives the robot and its laptops their addresses (dnsmasq) keeps stopping: ${why}`,
-    steps: [
-      'pFMS starts it again every few seconds. If it says an address is already in use, another DHCP server runs on this computer: stop that one.',
-      'If this stays, restart pFMS.',
-    ],
-    actions: [{ kind: 'restart' }],
+    ...(/in use/i.test(why)
+      ? {
+          steps: [
+            'Another DHCP server runs on the pFMS computer, often a dnsmasq of its own. The command below shows which one.',
+            'Stop that program.',
+          ],
+          command: "sudo ss -ulpn 'sport = :67'",
+        }
+      : { steps: ['If this is still here after a minute, restart pFMS.'], actions: [{ kind: 'restart' } as const] }),
+    note: 'pFMS starts it again every few seconds.',
   });
   dhcpRetries.set(
     station,

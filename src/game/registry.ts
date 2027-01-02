@@ -220,8 +220,17 @@ export class GameRegistry implements GameProvider {
         : {
             severity: 'warning',
             title: broken.length === 1 ? "A custom game can't be used" : `${broken.length} custom games can't be used`,
-            detail: broken.map(b => `${b.file}: ${b.errors?.join(' ')}`).join(' '),
-            steps: ['On the admin page, under Game, fix the file and load it again, or delete it.'],
+            detail: `No match can use ${broken.length === 1 ? 'it' : 'them'} until this is fixed. ${broken.map(b => `${b.file}: ${b.errors?.join(' ')}`).join(' ')}`,
+            steps: [
+              ...(broken.some(b => b.file?.endsWith('.json'))
+                ? ['Fix the .json file and upload it again on the admin page, under Game, or delete it there.']
+                : []),
+              ...(broken.some(b => !b.file?.endsWith('.json'))
+                ? [
+                    `Fix or remove the plugin in ${resolve(this.dir)} on the pFMS computer, then press Reload games there.`,
+                  ]
+                : []),
+            ],
             actions: [OPEN_ADMIN],
           },
     );

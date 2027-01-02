@@ -20,6 +20,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { userInfo } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
 import { problems, type ProblemInput } from './problems.js';
 
@@ -31,7 +32,7 @@ export interface StoreText {
   /** What pFMS does without it. One sentence. */
   lost: string;
   severity?: 'critical' | 'warning';
-  /** Everyone on site should know, not only admins. */
+  /** Everyone on site should know `lost`, not only admins. */
   staff?: true;
 }
 
@@ -86,11 +87,14 @@ export function loadStore(
     severity,
     staff,
     title,
-    detail: `${detail} ${lost}`,
-    steps: [
-      `To get them back: stop pFMS, put a good copy at ${resolve(file)}, delete ${basename(aside)}, and start pFMS again.`,
-      'If there is nothing worth keeping, carry on without it. The damaged file stays on the disk under another name.',
-    ],
+    detail: lost,
+    adminDetail: detail,
+    steps: staff
+      ? undefined
+      : [
+          `To get them back: stop pFMS, put a good copy at ${resolve(file)}, delete ${basename(aside)}, and start pFMS again.`,
+          'If there is nothing worth keeping, carry on without it. The damaged file stays on the disk under another name.',
+        ],
     resolve: {
       label: 'Carry on without it',
       run: () => {
@@ -119,8 +123,9 @@ export function loadStore(
       severity,
       staff,
       title,
-      detail: `pFMS couldn't open ${resolve(file)} (${reason(err)}), and won't write over it. ${lost}`,
-      steps: ['Check that the disk is healthy and that pFMS is allowed to read the file.', 'Restart pFMS.'],
+      detail: lost,
+      adminDetail: `pFMS couldn't open ${resolve(file)} (${reason(err)}), and won't write over it.`,
+      steps: ['On the pFMS computer, check that the disk is healthy and that pFMS may read the file.', 'Restart pFMS.'],
       actions: [{ kind: 'restart' }],
     });
     return false;
@@ -143,6 +148,11 @@ export function loadStore(
         ...damaged(
           `${resolve(file)} is damaged (${reason(err)}). pFMS couldn't move it out of the way (${reason(renameErr)}), and won't write over it.`,
         ),
+        steps: [
+          `On the pFMS computer, check that the disk is healthy and that pFMS may write in ${dirname(resolve(file))}.`,
+          'Restart pFMS.',
+        ],
+        actions: [{ kind: 'restart' }],
         resolve: undefined,
       });
     }
@@ -210,7 +220,8 @@ function showFailedSaves(): void {
     severity: 'critical',
     title: "pFMS can't save its changes",
     detail: `${what}: if pFMS restarts now, changes made since this began are lost. The error: ${reason(error)}`,
-    steps: saveSteps((error as NodeJS.ErrnoException).code, dirname(resolve(file))),
+    ...saveFix((error as NodeJS.ErrnoException).code, dirname(resolve(file))),
+    note: "pFMS tries again every 30 seconds. Don't restart it until this is gone.",
     resolve: {
       label: 'Try again now',
       run: () => {
@@ -222,24 +233,35 @@ function showFailedSaves(): void {
   });
 }
 
-function saveSteps(code: string | undefined, dir: string): string[] {
-  const wait = "pFMS tries again every 30 seconds. Don't restart it until this is gone.";
+function saveFix(code: string | undefined, dir: string): Pick<ProblemInput, 'steps' | 'command' | 'actions'> {
   switch (code) {
     case 'ENOSPC':
     case 'EDQUOT':
-      return ['The disk is full. Free some space: old match recordings are usually the largest thing on it.', wait];
+      return {
+        steps: ['The disk is full. Free some space: old recordings are usually the largest thing on it.'],
+        actions: [{ kind: 'open', href: '/recordings', label: 'Open recordings' }],
+      };
     case 'EROFS':
-      return [
-        'The disk has gone read-only, which usually means it is failing. Run dmesg on the pFMS computer, and replace the disk if it lists disk errors.',
-        wait,
-      ];
+      return {
+        steps: [
+          'The disk has gone read-only, which usually means it is failing. Run the command below on the pFMS computer.',
+          'If it lists disk errors, copy the pFMS folder somewhere safe and replace the disk.',
+        ],
+        command: 'sudo dmesg | tail -50',
+      };
     case 'EACCES':
     case 'EPERM':
-      return [`pFMS isn't allowed to write in ${dir}. Give that folder to the user pFMS runs as (usually root).`, wait];
+      return {
+        steps: ["pFMS isn't allowed to write in its own folder. The command below, on the pFMS computer, allows it."],
+        command: `sudo chown ${userInfo().username} '${dir}'`,
+      };
     case 'ENOENT':
-      return [`The folder ${dir} is gone. Create it again.`, wait];
+      return {
+        steps: ['The folder is gone. Create it again with the command below, on the pFMS computer.'],
+        command: `sudo mkdir -p '${dir}'`,
+      };
     default:
-      return [`Check the disk that holds ${dir}.`, wait];
+      return { steps: [`Check the disk of the pFMS computer that holds ${dir}.`] };
   }
 }
 
@@ -260,10 +282,8 @@ export function recordWrite(what: string, err: unknown): void {
           severity: 'warning',
           title: "pFMS can't write some of its records",
           detail: `Not being kept: ${[...failedRecords].map(([name, why]) => `${name} (${why})`).join('; ')}. The field itself works.`,
-          steps: [
-            'Check that the disk of the pFMS computer has room and can be written to.',
-            'This goes away by itself once writing works again.',
-          ],
+          steps: ['Check that the disk of the pFMS computer has room and can be written to.'],
+          note: 'This goes away by itself once writing works again.',
         },
   );
 }

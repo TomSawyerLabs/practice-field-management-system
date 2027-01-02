@@ -1,6 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import type { Problem, ProblemsState } from '../../../src/types';
-import { NOT_NOW_MS, problemsBesides, readNotNow, sayNotNow, SETTLED_MS, shouldOpen, tidyNotNow } from './problems';
+import {
+  issuesBesides,
+  NOT_NOW_MS,
+  problemsBesides,
+  readNotNow,
+  sayNotNow,
+  SETTLED_MS,
+  shouldOpen,
+  tidyNotNow,
+} from './problems';
 
 const serious: Problem = { id: 'setup:tools', severity: 'critical', title: 'Tools', since: 0 };
 const minor: Problem = { id: 'slack:connect', severity: 'warning', title: 'Slack', since: 0 };
@@ -64,8 +73,11 @@ describe('not now', () => {
   });
 });
 
-test('the CSA page does not say the same thing twice', () => {
+test('the CSA page says each thing once', () => {
   const radio: Problem = { ...serious, id: 'setup:radio' };
   const wifi: Problem = { ...minor, id: 'robotWifi-scan-error' };
-  expect(problemsBesides([radio, wifi, minor], ['radio-unreachable', 'robotWifi-scan-error'])).toEqual([minor]);
+  expect(problemsBesides([radio, wifi, minor], ['radio-unreachable', 'robotWifi-scan-error'])).toEqual([radio, minor]);
+  const issues = [{ id: 'radio-unreachable' }, { id: 'robotWifi-scan-error' }];
+  expect(issuesBesides(issues, [radio, wifi])).toEqual([{ id: 'robotWifi-scan-error' }]);
+  expect(issuesBesides(issues, [minor])).toEqual(issues);
 });

@@ -2913,9 +2913,10 @@ async function checkLanUrl(siteHealth: SiteHealthChecker): Promise<void> {
           after: LAN_CHECK_MS + 60_000,
           title: "Some devices can't open pFMS at its usual address",
           detail: `LAN_URL is ${lan.url}. What a device gets there: ${lan.summary}.`,
+          ...howToChange('LAN_URL'),
           steps: [
-            'Check the DNS name and the reverse proxy. Every address the name has must give devices on the field network the internal page (see docs/troubleshooting.md).',
-            `Is the address itself wrong? ${howToChange('LAN_URL').steps?.join(' ')}`,
+            'Look up every address the name has in DNS, IPv4 and IPv6. Each one has to lead devices on the field network to pFMS: remove any that leads around the reverse proxy.',
+            `Is the name itself wrong? ${howToChange('LAN_URL').steps?.join(' ')}`,
           ],
         },
   );

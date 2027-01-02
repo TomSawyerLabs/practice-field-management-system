@@ -58,8 +58,8 @@ export class StopStore {
     loadStore(
       this.filePath,
       {
-        what: 'saved e-stops',
-        lost: 'An e-stop from before pFMS restarted may have been lifted. Check every robot before anyone enables.',
+        what: 'saved E-Stops',
+        lost: 'An E-Stop from before pFMS restarted may have been lifted. Check every robot before anyone enables.',
         severity: 'critical',
         staff: true,
       },

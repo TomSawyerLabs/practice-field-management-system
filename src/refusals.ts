@@ -22,8 +22,9 @@ export function readableRefusal(reason: string, robotOn: (station: StationName) 
     .replace(/\bin phase (\w+)/g, (all, phase) => PHASES[phase as MatchPhase] ?? all)
     .replace(/\b(?:[Ss]tation )?(slot[1-6])\b/g, (_, station: StationName) => {
       const team = robotOn(station);
-      return team === null ? `station ${station.slice(4)}` : String(team);
+      return team === null ? `station ${station.slice(4)}` : `team ${team}`;
     })
+    .replace(/\be-stop/g, 'E-Stop')
     .replace(/\b([Cc])annot\b/g, "$1an't")
     .replace(/ — /g, ': ');
   return text[0].toUpperCase() + text.slice(1);

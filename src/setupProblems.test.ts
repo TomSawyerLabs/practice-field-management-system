@@ -69,6 +69,15 @@ describe('problemsFromProbe', () => {
     });
   });
 
+  test('a service that is not installed comes with the button, one that is only switched off with the command', () => {
+    const fix = 'sudo systemctl enable practice-field-management-system';
+    const service = (status: SetupCheckStatus) =>
+      problemsFromProbe(probe([['deployment', 'unit', status, fix]]), settled).get('setup:service');
+    expect(service('fail')).toMatchObject({ actions: [{ kind: 'installService' }] });
+    expect(service('warn')).toMatchObject({ command: fix });
+    expect(service('warn')).not.toHaveProperty('actions');
+  });
+
   test('a network still starting up is not a problem, one that failed is', () => {
     expect(ids(probe([['interfaces', 'running', 'warn']]))).toEqual([]);
     expect(ids(probe([['interfaces', 'running', 'fail']]))).toEqual(['setup:network']);

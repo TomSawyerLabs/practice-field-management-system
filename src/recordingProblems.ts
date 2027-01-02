@@ -10,7 +10,7 @@ import type { RecordingStreamConfig, TimelapseFrameEntry } from './types.js';
 /** A camera that drops and comes straight back isn't worth a mention. */
 const CAMERA_AFTER_MS = 60_000;
 
-const OPEN_ADMIN = { kind: 'open', href: '/admin', label: 'Open the admin page' } as const;
+const OPEN_VIDEO = { kind: 'open', href: '/admin#video', label: 'Open Video settings' } as const;
 
 /** Address of each camera that failed, by name. */
 const failing = new Map<string, string>();
@@ -29,10 +29,10 @@ export function cameraFailed(stream: RecordingStreamConfig, why: string): void {
     detail: `pFMS can't get video from ${withoutLogin(stream.url)}: ${withoutLogin(why)}`,
     steps: [
       'Check that the camera has power and is on the network.',
-      'Check its address on the admin page, under Match Video Recording, or turn it off there if you no longer use it.',
-      'This goes away the next time the camera records.',
+      'Check its address on the admin page, under Video, or turn it off there if you no longer use it. Then press Save.',
     ],
-    actions: [OPEN_ADMIN],
+    note: 'This goes away the next time the camera records.',
+    actions: [OPEN_VIDEO],
   });
 }
 
@@ -70,7 +70,8 @@ export function reviewRecording({ cameras, ffmpegProblem, space, freeGb }: Recor
           severity: 'warning',
           title: 'Nothing is being recorded: a program is missing',
           detail: `Cameras are set up, but pFMS can't run ffmpeg, which records them: ${ffmpegProblem}`,
-          steps: ['Run the command below on the pFMS computer. Recording starts by itself within a few minutes.'],
+          steps: ['Run the command below on the pFMS computer.'],
+          note: 'After that, recording starts by itself within a few minutes.',
           command: 'sudo apt install ffmpeg',
         }
       : null,
@@ -89,11 +90,8 @@ export function reviewRecording({ cameras, ffmpegProblem, space, freeGb }: Recor
             space === 'critical'
               ? `${free} Matches and practice aren't recorded until there is room.`
               : `${free} Matches are still recorded. Practice clips start again when there is room.`,
-          steps: [
-            'Delete recordings nobody needs.',
-            'Or keep them for fewer days: on the admin page, under Match Video Recording.',
-          ],
-          actions: [{ kind: 'open', href: '/recordings', label: 'Open recordings' }, OPEN_ADMIN],
+          steps: ['Delete recordings nobody needs.', 'Or keep them for fewer days: on the admin page, under Video.'],
+          actions: [{ kind: 'open', href: '/recordings', label: 'Open recordings' }, OPEN_VIDEO],
         }
       : null,
   );
@@ -125,7 +123,7 @@ export function reviewFrame({
       input && {
         severity: 'warning',
         ...input,
-        actions: [OPEN_ADMIN],
+        actions: [OPEN_VIDEO],
         resolve: { label: 'Got it', run: () => problems.clear(id) },
       },
     );
@@ -135,7 +133,10 @@ export function reviewFrame({
       ? {
           title: 'The last timelapse photo failed',
           detail: withoutLogin(error),
-          steps: ['Check that the camera works, then press Capture now on the admin page, under Field Timelapse.'],
+          steps: [
+            'Check that the camera has power and is on the network.',
+            'On the admin page, under Video, find Field Timelapse and press Capture now.',
+          ],
         }
       : null,
   );
@@ -147,7 +148,7 @@ export function reviewFrame({
           detail: `They may still be as it left them. The error: ${withoutLogin(lightsError ?? 'none given')}`,
           steps: [
             'Look at the lights, and set them by hand if they are wrong.',
-            'Check the lights settings on the admin page, under Field Timelapse, then press Capture now (with lights).',
+            'On the admin page, under Video, check the lights in Field Timelapse, then press Capture now (with lights).',
           ],
         }
       : null,

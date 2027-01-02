@@ -52,13 +52,18 @@ export function shouldOpen(
   return state.problems.some(p => !(notNow[p.id] > page.now));
 }
 
-/** The /csa page works some of these out itself, with more to say about them:
- *  its issue id → the problem it covers. Equal ids are the same thing. */
-const SAME: Record<string, string> = { 'radio-unreachable': 'setup:radio' };
-
+/** The /csa page works some of these out itself, under the same id. There it
+ *  has more to say about them. */
 export function problemsBesides(problems: Problem[], issueIds: string[]): Problem[] {
-  const covered = new Set(issueIds.flatMap(id => [id, SAME[id] ?? id]));
-  return problems.filter(p => !covered.has(p.id));
+  return problems.filter(p => !issueIds.includes(p.id));
+}
+
+/** The /csa page's issue → the problem that takes its place once pFMS is sure:
+ *  that one knows more, and has the button. */
+const REPLACED_BY: Record<string, string> = { 'radio-unreachable': 'setup:radio' };
+
+export function issuesBesides<T extends { id: string }>(issues: T[], problems: Problem[]): T[] {
+  return issues.filter(i => !problems.some(p => p.id === REPLACED_BY[i.id]));
 }
 
 export function worstOf(problems: Problem[]): ProblemSeverity {

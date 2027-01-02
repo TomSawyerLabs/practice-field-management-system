@@ -1,3 +1,4 @@
+import { freeThePort } from './configProblems.js';
 import { problems, type ProblemInput } from './problems.js';
 import { skippedInDryRunOnce } from './dryRun.js';
 import net from 'net';
@@ -704,7 +705,10 @@ export async function startFMSServer({
         const died = (err: Error) => {
           console.error('FMS server error:', err);
           error(err);
-          fmsDown(err.message, [{ kind: 'restart' }], ['Restart pFMS. Robots stay connected while it restarts.']);
+          fmsDown(err.message, {
+            steps: ['Restart pFMS. Robots stay connected while it restarts.'],
+            actions: [{ kind: 'restart' }],
+          });
         };
         tcpServer.on('error', died);
         udpServer.on('error', died);
@@ -735,20 +739,25 @@ export async function runFMS(options: Parameters<typeof startFMSServer>[0] = {})
     }
     console.log('Failed to start FMS server:');
     console.log(err);
-    fmsDown(err instanceof Error ? err.message : String(err), undefined, [
-      'If it says an address is in use, another field system (an FMS or Cheesy Arena) runs on this computer: stop it.',
-      'pFMS tries again every 30 seconds.',
-    ]);
+    const udp = (err as NodeJS.ErrnoException)?.syscall === 'bind';
+    fmsDown(err instanceof Error ? err.message : String(err), {
+      ...freeThePort(
+        err,
+        udp ? 'UDP' : 'TCP',
+        udp ? (options.udp ?? DefaultUdpPort) : (options.tcp ?? DefaultTcpPort),
+        'another field system: the FMS, Cheesy Arena, or a second pFMS',
+      ),
+      note: 'pFMS tries again every 30 seconds.',
+    });
   });
 }
 
-function fmsDown(why: string, actions: ProblemInput['actions'], steps: string[]): void {
+function fmsDown(why: string, fix: Pick<ProblemInput, 'steps' | 'command' | 'actions' | 'note'>): void {
   problems.raise('fms-server', {
     severity: 'critical',
     title: "Driver Stations can't connect to the field",
     detail: `Matches can't run, and pFMS can't stop or hold a robot through its Driver Station. The error: ${why}`,
-    steps,
-    actions,
+    ...fix,
     teams: "Your Driver Station can't connect to the field right now, so matches can't run until staff fix it.",
   });
 }

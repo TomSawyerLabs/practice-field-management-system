@@ -20,6 +20,7 @@ const radio: Problem = {
   staff: true,
   title: "The field radio isn't answering",
   detail: 'No answer',
+  adminDetail: 'http://192.0.2.2',
   steps: ['Check its power'],
   actions: [{ kind: 'open', href: '/setup', label: 'Open setup' }],
   since: 2,
@@ -30,7 +31,7 @@ describe('problemsFor', () => {
     expect(problemsFor([host, radio], true, false).problems).toEqual([host, radio]);
   });
 
-  test('others get no host details, commands or buttons, and the steps anyone can take', () => {
+  test('others get no host details, commands, or buttons, and the steps anyone can take', () => {
     const { problems, full } = problemsFor([host, radio], false, false);
     expect(full).toBe(false);
     expect(problems[0]).toEqual({
@@ -42,6 +43,16 @@ describe('problemsFor', () => {
     });
     expect(problems[1]).toMatchObject({ detail: 'No answer', steps: ['Check its power'] });
     expect(problems[1]).not.toHaveProperty('actions');
+    expect(problems[1]).not.toHaveProperty('adminDetail');
+  });
+
+  test('of what only an admin can fix, and no team has to know, others get the number', () => {
+    const { teams: _, ...quiet } = host;
+    const state = problemsFor([quiet, radio], false, false);
+    expect(state.problems.map(p => p.id)).toEqual(['setup:radio']);
+    expect(state.others).toBe(1);
+    expect(problemsFor([radio], false, false)).not.toHaveProperty('others');
+    expect(problemsFor([quiet], true, false)).not.toHaveProperty('others');
   });
 });
 
