@@ -56,6 +56,8 @@ import { buildNetworkStats } from './networkStats.js';
 import { setBroadcast, appInfo, appWarn, appError, tellAsker } from './appLogger.js';
 import { TelemetryManager } from './telemetryManager.js';
 import { createTelemetryCoalescer } from './telemetryThrottle.js';
+import { Kiosk } from './kiosk.js';
+import { thisComputer } from './kioskHost.js';
 import { MatchAudio } from './matchAudio.js';
 import { SubnetScanner } from './subnetScanner.js';
 import { CameraRelay } from './cameraRelay.js';
@@ -529,6 +531,17 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
   const matchAudio = new MatchAudio();
   await matchAudio.init();
   matchAudio.attachToEngine(matchEngine);
+
+  // The scoreboard on a display plugged into this computer. It runs in a
+  // service of its own; this only installs it and looks after it.
+  const kiosk = new Kiosk({
+    host: thisComputer(),
+    problems,
+    port: WebSocketPort,
+    speaker: () => matchAudio.getState().selectedDeviceName,
+    matchRunning: () => matchEngine.isMatchActive(),
+  });
+  kiosk.start();
 
   // Initialize saved team store (server-side WiFi credential persistence)
   const savedTeamStore = new SavedTeamStore();
@@ -1280,6 +1293,7 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
       videoProxyTarget: settings.videoProxyTarget ?? process.env.VIDEO_PROXY_TARGET,
       audioVerified: settings.audioVerified,
       castVerified: settings.castVerified,
+      wiredDisplay: kiosk.state().status === 'showing',
       deploymentMode: settings.deploymentMode,
       scoringOpen: !apiKeyStore.hasAnyActiveKeys() && !scoringRequiresKey(),
       adminConfigured: !unclaimed,
@@ -1496,6 +1510,7 @@ const RadioClearTimezone = process.env.RADIO_CLEAR_TIMEZONE;
       // the service back. A full stop/start is the path that raced the VLAN
       // bridges and crashed on 2026-09-27.
       restart: () => restartSelf(),
+      kiosk,
       robotEnabled: () => anyRobotHeardEnabled(),
       // Where this field is reachable from the internet, for the post-match
       // QR link. Setup UI value wins over PUBLIC_URL; both optional.

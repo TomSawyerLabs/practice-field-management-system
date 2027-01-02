@@ -227,11 +227,17 @@ copies of them — and the classic failure is serving a stale directory so
 updates never appear, or missing `sounds/` so browsers are silent while
 the field speaker works fine.
 
-**Putting the scoreboard on a TV doesn't need any of this.** Open
-`http://<host>:9005/scores` in the TV's browser, or on a computer plugged
-into the TV. Only Google Cast needs extra setup: `/scores` served over HTTPS
-on a real domain name, and a Cast receiver app registered with Google for
-your address. See [Scoreboard casting](configuration.md#scoreboard-casting).
+**Putting the scoreboard on a TV doesn't need any of this.** Pick one:
+
+- **Plug the TV into the pFMS computer**, and turn on **Wired display** in
+  `/setup` or `/admin`. pFMS installs what it needs and keeps the scoreboard
+  on the TV, full screen. See
+  [A TV plugged into the pFMS computer](configuration.md#a-tv-plugged-into-the-pfms-computer).
+- **Open `http://<host>:9005/scores`** in the TV's own browser, or on any
+  other computer plugged into the TV.
+- **Google Cast** needs extra setup: `/scores` served over HTTPS on a real
+  domain name, and a Cast receiver app registered with Google for your
+  address. See [Google Cast](configuration.md#google-cast).
 
 **Check:** browse to the site. You get the home page with a team-number
 box.
@@ -331,6 +337,7 @@ What pFMS can't see for itself:
 | Team avatars missing                                  | `FIRST_API_*` set in `.env` instead of `/etc/pfms/environment`     |
 | Deploy interrupts a live match                        | `update.sh` health check port doesn't match `WEBSOCKET_PORT`       |
 | Scoreboard won't cast                                 | Google Cast needs HTTPS and a registered receiver app (see step 7) |
+| Nothing on the TV plugged into the pFMS computer      | `/admin` → Scoring & integrations → **Wired display** says why     |
 | Some Wi-Fi devices intermittently can't load the page | Wired→wireless ARP isn't getting through — see below               |
 
 **Wi-Fi clients that work, then don't.** If a phone or laptop loads pFMS

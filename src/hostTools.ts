@@ -66,25 +66,20 @@ export type InstallResult = { ok: true; installed: string[] } | { ok: false; err
 let installing = false;
 
 /**
- * Install the packages for every missing tool: `apt-get update`, then
- * `apt-get install -y`. Output is passed to `onOutput` as it arrives. One
- * install at a time. `--reinstall` because apt does nothing, and reports
- * success, for a package it has on record whose program is gone.
+ * Install packages: `apt-get update`, then `apt-get install -y`. `packages`
+ * are names, or paths of .deb files. Output is passed to `onOutput` as it
+ * arrives. One install at a time. Null when it worked, or why it didn't.
  */
-export async function installMissingTools(onOutput: (text: string) => void): Promise<InstallResult> {
-  if (installing) return { ok: false, error: 'An install is already running' };
-  if (process.platform !== 'linux') return { ok: false, error: 'Installing tools is only possible on Linux' };
-  const missing = await allMissingTools();
-  if (missing.length === 0) return { ok: true, installed: [] };
-  const packages = aptPackagesFor(missing);
-  if (skippedInDryRun(`apt-get install ${packages.join(' ')}`)) {
-    return { ok: false, error: 'Dry run: nothing was installed' };
-  }
+export async function installPackages(
+  packages: string[],
+  onOutput: (text: string) => void,
+  { reinstall = false } = {},
+): Promise<string | null> {
+  if (installing) return 'An install is already running';
+  if (process.platform !== 'linux') return 'Installing tools is only possible on Linux';
+  if (skippedInDryRun(`apt-get install ${packages.join(' ')}`)) return 'Dry run: nothing was installed';
   if (!(await hasTool('apt-get'))) {
-    return {
-      ok: false,
-      error: `apt-get isn't available here. Install these with your package manager: ${packages.join(', ')}`,
-    };
+    return `apt-get isn't available here. Install these with your package manager: ${packages.join(', ')}`;
   }
 
   installing = true;
@@ -93,26 +88,43 @@ export async function installMissingTools(onOutput: (text: string) => void): Pro
     const run = (args: string[]) =>
       new Promise<number>((resolve, reject) => {
         onOutput(`$ apt-get ${args.join(' ')}\n`);
-        const proc = spawn('apt-get', args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
+        // The computer's own updates may be using apt: wait for them.
+        const proc = spawn('apt-get', ['-o', 'DPkg::Lock::Timeout=300', ...args], {
+          env,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
         proc.stdout.setEncoding('utf-8').on('data', onOutput);
         proc.stderr.setEncoding('utf-8').on('data', onOutput);
         proc.on('error', reject);
         proc.on('exit', code => resolve(code ?? 1));
       });
     if ((await run(['update'])) !== 0) {
-      return { ok: false, error: 'apt-get update failed — see the output (no internet, or apt is busy?)' };
+      return 'apt-get update failed — see the output (no internet, or apt is busy?)';
     }
-    if ((await run(['install', '-y', '--reinstall', '--no-install-recommends', ...packages])) !== 0) {
-      return { ok: false, error: 'apt-get install failed — see the output' };
-    }
-    const still = await missingTools(missing);
-    if (still.length > 0) {
-      return { ok: false, error: `apt-get finished, but pFMS still can't find ${still.join(', ')}. See the output.` };
-    }
-    return { ok: true, installed: packages };
+    const options = ['-y', ...(reinstall ? ['--reinstall'] : []), '--no-install-recommends'];
+    if ((await run(['install', ...options, ...packages])) !== 0) return 'apt-get install failed — see the output';
+    return null;
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+    return err instanceof Error ? err.message : String(err);
   } finally {
     installing = false;
   }
+}
+
+/**
+ * Install the packages for every missing tool. `reinstall` because apt does
+ * nothing, and reports success, for a package it has on record whose program
+ * is gone.
+ */
+export async function installMissingTools(onOutput: (text: string) => void): Promise<InstallResult> {
+  const missing = await allMissingTools();
+  if (missing.length === 0) return { ok: true, installed: [] };
+  const packages = aptPackagesFor(missing);
+  const error = await installPackages(packages, onOutput, { reinstall: true });
+  if (error) return { ok: false, error };
+  const still = await missingTools(missing);
+  if (still.length > 0) {
+    return { ok: false, error: `apt-get finished, but pFMS still can't find ${still.join(', ')}. See the output.` };
+  }
+  return { ok: true, installed: packages };
 }

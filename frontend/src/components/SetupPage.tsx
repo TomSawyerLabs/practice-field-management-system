@@ -25,6 +25,7 @@ import {
   sendTestAudioDevice,
   useServerVersion,
   useAdminAuth,
+  useIsAdmin,
   MIN_PASSPHRASE_LENGTH,
   sendAdminSetPassphrase,
   sendCreateApiKey,
@@ -35,6 +36,7 @@ import {
 import { buildBugReportUrl } from '../utils/githubIssue';
 import { InstallServiceAction, InstallToolsAction } from './HostActions';
 import { ProblemList } from './Problems';
+import { WiredDisplay } from './WiredDisplay';
 
 const statusColor: Record<SetupCheckStatus, 'success' | 'warning' | 'error'> = {
   pass: 'success',
@@ -183,6 +185,8 @@ function StepActions({ step }: { step: SetupStepId }) {
   const config = useSetupConfig();
   const probe = useSetupProbe();
   const audio = useAudioDeviceState();
+  const isAdmin = useIsAdmin();
+  const passphraseSet = probe?.steps.find(s => s.id === 'admin')?.status === 'pass';
   const settings = config?.config.settings;
 
   const [radioUrl, setRadioUrl] = useState('');
@@ -206,7 +210,7 @@ function StepActions({ step }: { step: SetupStepId }) {
   }
 
   if (step === 'admin') {
-    return <AdminPassphraseStep configured={probe?.steps.find(s => s.id === 'admin')?.status === 'pass'} />;
+    return <AdminPassphraseStep configured={passphraseSet} />;
   }
 
   if (step === 'interfaces') {
@@ -330,13 +334,16 @@ function StepActions({ step }: { step: SetupStepId }) {
     return (
       <Stack spacing={1.5}>
         <ScoringKeyAction open={scoringOpen} />
+        <Divider />
+        <WiredDisplay locked={passphraseSet && !isAdmin} />
+        <Divider />
         <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
           <Box sx={{ pt: '2px' }}>
             <StatusIcon status={secure ? 'pass' : 'warn'} />
           </Box>
           <Box>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              This page&apos;s origin
+              Or cast to a TV
             </Typography>
             <Typography variant="body2" color="text.secondary">
               {secure
@@ -351,7 +358,7 @@ function StepActions({ step }: { step: SetupStepId }) {
             buried in docs. */}
         <Box>
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            No Chromecast? Open this on the TV instead
+            Or open this in the TV&apos;s own browser
           </Typography>
           <Box
             component="pre"

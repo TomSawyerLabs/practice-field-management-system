@@ -116,6 +116,10 @@ preferences across restarts — robots stay connected and laptops keep
 their routing preferences. `systemctl restart` performs a full cleanup.
 See [Graceful Reload](internals.md#graceful-reload).
 
+With a [TV plugged into this computer](configuration.md#a-tv-plugged-into-the-pfms-computer)
+there is a second service, `pfms-kiosk`. pFMS installs it and keeps it up to
+date; neither `reload` nor `restart` of pFMS touches the picture.
+
 ### Reverse Proxy _(optional)_
 
 **The backend serves the built frontend and `sounds/` itself**, so

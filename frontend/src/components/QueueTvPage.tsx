@@ -12,7 +12,8 @@ import Typography from '@mui/material/Typography';
 import type { ReactNode } from 'react';
 import type { Alliance, LineEntry, QueueEntry, QueueState } from '../../../src/types';
 import { useQueueOffSite, useQueueState } from '../hooks/useBackend';
-import { useCastReceiverRegistration } from '../hooks/useCastReceiverRegistration';
+import { useDisplayRegistration } from '../hooks/useDisplayRegistration';
+import { IS_DISPLAY } from '../utils/display';
 import { switchScoreboardView } from '../utils/scoreboardView';
 import { ControlChip } from './ControlChip';
 import { TeamAvatar } from './TeamAvatar';
@@ -33,7 +34,7 @@ export function QueueTvPage() {
 
   // The other display settings aren't used here, but the admin page's display
   // list shows them — report what the scoreboard would come back with.
-  useCastReceiverRegistration({
+  useDisplayRegistration({
     swapped: localStorage.getItem('scoreboard-swap') === '1',
     muted: localStorage.getItem('scoreboard-muted') === '1',
     checks: localStorage.getItem('scoreboard-checks') === '1',
@@ -77,8 +78,8 @@ export function QueueTvPage() {
         <QueueBoard queue={queue} />
       )}
 
-      {/* Controls — hidden on a Chromecast receiver, faint until hovered */}
-      {!window.__isCastReceiver && (
+      {/* Controls — hidden on a TV, faint until hovered */}
+      {!IS_DISPLAY && (
         <Box
           sx={{
             position: 'absolute',

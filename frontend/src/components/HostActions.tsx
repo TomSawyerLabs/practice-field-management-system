@@ -12,6 +12,30 @@ import {
   useSystemdServiceInstallResult,
 } from '../hooks/useBackend';
 
+/** What a program on the pFMS computer prints, as it comes. */
+export function OutputTail({ text }: { text: string }) {
+  return (
+    // Reversed, so it stays scrolled to the end: the newest line, or why it failed.
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column-reverse',
+        alignSelf: 'stretch',
+        px: 1,
+        py: 0.5,
+        maxHeight: 240,
+        overflow: 'auto',
+        borderRadius: 1,
+        bgcolor: 'action.hover',
+      }}
+    >
+      <Box component="pre" sx={{ m: 0, fontSize: '0.75rem', whiteSpace: 'pre-wrap' }}>
+        {text}
+      </Box>
+    </Box>
+  );
+}
+
 /** Install the missing tools (apt, as root). The server decides what to
  *  install; the commands shown in the checks are there for anyone who would
  *  rather run them by hand. */
@@ -38,25 +62,7 @@ export function InstallToolsAction({ missing }: { missing: boolean }) {
           {install.error}
         </Typography>
       )}
-      {install?.log && (
-        // Reversed, so it stays scrolled to the end: the newest line, or why it failed.
-        <Box
-          sx={{
-            display: 'flex',
-            flexDirection: 'column-reverse',
-            px: 1,
-            py: 0.5,
-            maxHeight: 240,
-            overflow: 'auto',
-            borderRadius: 1,
-            bgcolor: 'action.hover',
-          }}
-        >
-          <Box component="pre" sx={{ m: 0, fontSize: '0.75rem', whiteSpace: 'pre-wrap' }}>
-            {install.log}
-          </Box>
-        </Box>
-      )}
+      {install?.log && <OutputTail text={install.log} />}
     </Stack>
   );
 }

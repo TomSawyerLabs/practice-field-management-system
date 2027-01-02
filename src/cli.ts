@@ -24,6 +24,7 @@ const OTHER_CONFIG_FILES: [file: string, holds: string][] = [
   ['staged-config.json', 'staged station assignments'],
   ['audio-config.json', 'selected audio output device'],
   ['estop-state.json', 'e-stops and team Stops in force'],
+  ['kiosk.json', 'the display plugged into this computer'],
 ];
 
 /**

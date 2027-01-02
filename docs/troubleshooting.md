@@ -86,11 +86,47 @@ event log, and the legacy `stat/event` and `stat/alarm` endpoints return 404,
 but `/proxy/network/api/s/default/stat/device/<mac>` still answers with an
 API key and reports `uptime`.
 
+## The wired display shows nothing
+
+Start with the **Wired display** card on `/admin` under **Scoring &
+integrations**. It says what pFMS sees, and its **Restart display** button
+fixes most of what a restart can fix.
+
+- **No display.** The computer sees nothing plugged in. Some TVs say they're
+  gone when they're off or on another input. Otherwise it's the cable, or the
+  wrong output: a computer with a graphics card often has a second set of
+  outputs that does nothing. `grep . /sys/class/drm/card*-*/status` lists them.
+- **Showing, but the TV is dark.** The scoreboard is on the computer's output.
+  The TV is off, in standby, or on another input. pFMS can't see that.
+- **Covered.** Someone switched to the computer's login prompt or desktop.
+  Press **Restart display**, or Ctrl+Alt+F8 on the computer's keyboard.
+- **Not showing.** The scoreboard didn't start, or can't reach pFMS. Press
+  **Restart display** and give it a minute. If it stays like this, these
+  commands on the pFMS computer show how far the browser and X (the program
+  that draws the screen) got:
+
+```bash
+cat /run/pfms-kiosk/state             # how far it got
+sudo journalctl -t pfms-kiosk -n 50   # what X and the browser said
+```
+
+Use `-t`, not `-u`: the session has a systemd unit of its own, so
+`journalctl -u pfms-kiosk` leaves most of it out. X's own log is
+`/var/lib/pfms-kiosk/.local/share/xorg/Xorg.8.log`. `Permission denied` or
+`no screens found` there means the session didn't get the graphics device;
+`loginctl list-sessions` should show `pfms-kiosk` on `seat0`. Don't install
+`xserver-xorg-legacy` for it, which runs X as root.
+
+**No sound from the TV.** Check the TV's volume, and that the display isn't
+muted under **Displays** on `/admin`. Then look in the log above: its
+`displays:` line ends with the sound device, and `null` means no HDMI output
+says it has a TV with speakers on it.
+
 ## Scoreboard TVs drop the cast
 
 A deploy is when people look at the TV, so drops get blamed on deploys. On
 the low-memory TVs described in
-[TVs that drop the cast](configuration.md#scoreboard-casting), Android kills
+[TVs that drop the cast](configuration.md#google-cast), Android kills
 the Cast receiver on its own schedule instead, and the frontend's reconnect
 and version reload work. Check the TV's own exit records, which persist
 (logcat is a small ring buffer):

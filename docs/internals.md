@@ -349,14 +349,14 @@ Every message a client can send has a line in `MESSAGE_ACCESS`
 (`src/wsAccess.ts`), checked once before the server acts on it. A message
 missing from the table is refused, so a new one has to be classified.
 
-| Tier        | Who                                                                                                                                  | Examples                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `anyone`    | Team pages, and anything that stops robots                                                                                           | Join, ready, Drive, E-Stop, Stop match                                |
-| `team`      | Like `anyone`, until the team the message is about (`teamsOfMessage`) has a password; then a device logged in as that team, or admin | `station`, `portBridge`, `internetToggle`, nudge and push settings    |
-| `staff`     | Any device that isn't a Driver Station, and logged in as an operator once the field has an operator code. An admin login overrides   | Create and start a match, kick, force ready, radio programming        |
-| `operator`  | An operator login that isn't on a Driver Station, or whatever `admin` allows                                                         | The queue buttons on `/match`, adding a device                        |
-| `admin`     | An admin login, or anyone until the field has a passphrase, so first-time setup can run                                              | API keys, score reset, setup settings, restart, cast display controls |
-| `adminOnly` | An admin login, always                                                                                                               | Slack config, audio device, clearing history, deleting recordings     |
+| Tier        | Who                                                                                                                                  | Examples                                                           |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `anyone`    | Team pages, and anything that stops robots                                                                                           | Join, ready, Drive, E-Stop, Stop match                             |
+| `team`      | Like `anyone`, until the team the message is about (`teamsOfMessage`) has a password; then a device logged in as that team, or admin | `station`, `portBridge`, `internetToggle`, nudge and push settings |
+| `staff`     | Any device that isn't a Driver Station, and logged in as an operator once the field has an operator code. An admin login overrides   | Create and start a match, kick, force ready, radio programming     |
+| `operator`  | An operator login that isn't on a Driver Station, or whatever `admin` allows                                                         | The queue buttons on `/match`, adding a device                     |
+| `admin`     | An admin login, or anyone until the field has a passphrase, so first-time setup can run                                              | API keys, score reset, setup settings, restart, display controls   |
+| `adminOnly` | An admin login, always                                                                                                               | Slack config, audio device, clearing history, deleting recordings  |
 
 `src/wsAccess.test.ts` checks that the table covers everything the server
 handles, and follows the frontend's imports to check that a team page sends
@@ -444,6 +444,41 @@ next to it, and a refused click needs `appRefuse()` or `tellAsker()`
 
 `scripts/demo-field/problems.ts` causes most kinds in the [demo
 field](#demo-field), and fixes it.
+
+## Kiosk Mode
+
+The scoreboard on a [TV plugged into the pFMS computer](configuration.md#a-tv-plugged-into-the-pfms-computer)
+runs in a systemd service of its own, `pfms-kiosk`. pFMS installs it and looks
+after it, and isn't its parent: restarting pFMS leaves the picture up, and a
+browser that crashes or eats memory has its own limits.
+
+- **The files** (`src/kioskFiles.ts`) are written whole: the unit,
+  `start.sh`, `session.sh`, and `xorg.conf` in `/etc/pfms-kiosk`, and limits
+  for the account. Every 5 s pFMS compares them with what it would write now,
+  so a new pFMS, another port, or another field speaker gets there by itself
+  (after the match, if one is running).
+- **The screen.** The unit opens a login session on console 8 (`PAMName=login`
+  and `TTYPath`), logind gives that session the graphics device, and X runs in
+  it as `pfms-kiosk`. There is no setuid helper, desktop, or window manager.
+- **The order of things.** `start.sh` waits for a display, then for pFMS's
+  port, and hands over to X. `session.sh` sets the resolution and the sound
+  device, and starts the browser. It ends when the browser does, or when a
+  display is plugged in, and systemd starts it all again.
+  `/run/pfms-kiosk/state` says how far it got.
+- **Whether it's showing** (`src/kiosk.ts`) is told by the page itself: it
+  registers like a Cast TV (`castReceiverRegister`), marked `wired`, which
+  pFMS believes only from its own computer, and only while this is on. When a
+  display is there and the page isn't, pFMS restarts the service after 30 s
+  (90 if the page was never there), then after 5 minutes, then every 15, and
+  raises a [problem](#problems).
+- **What it may do.** The page uses the public scoreboard socket. Coming from
+  this computer makes it nobody: admin messages need a login as from anywhere
+  else. The browser resolves no address but `127.0.0.1`.
+- **What it can't tell.** A TV in standby often still reports itself as
+  plugged in, and one that's off may not. So pFMS never says the TV is on.
+
+Everything it does to the computer goes through `src/kioskHost.ts`, which the
+tests replace with a pretend one.
 
 ## Demo Field
 

@@ -63,6 +63,11 @@ import {
   isChallengeLeaderboardScope,
   type LeaderboardScope,
   isCastReceiverView,
+  isKioskWatch,
+  isKioskTurnOn,
+  isKioskTurnOff,
+  isKioskRestart,
+  isKioskRename,
   isScoreboardView,
   type ScoreboardView,
   type QueueOffSite,
@@ -179,7 +184,9 @@ import {
   type PracticeDayLink,
   type TeamLinkResult,
   AdminAuthResult,
+  CastReceiver,
   CastReceiverList,
+  CastReceiverRegister,
   RoutePreferenceState,
   PendingCommitState,
   LastLinkedState,
@@ -242,6 +249,7 @@ import { MIN_PASSPHRASE_LENGTH, type AdminAuth } from './adminAuth.js';
 import { MIN_CODE_LENGTH, type OperatorAuth } from './operatorAuth.js';
 import type { ExternalAccessStore } from './externalAccessStore.js';
 import type { MatchAudio } from './matchAudio.js';
+import type { Kiosk } from './kiosk.js';
 import type { MatchHistoryStore } from './matchHistoryStore.js';
 import { challengeLeaderboard, hasChallengeRuns, startOfDay } from './challengeRanking.js';
 import type { UsageTracker } from './usageTracker.js';
@@ -385,6 +393,11 @@ export interface SetupWebSocketOptions {
       /** Recordings a team's day link lists right now (matches + runs). */
       countItems: (teamNumber: number, day: string) => number;
     };
+    /** The scoreboard on a display plugged into this computer (src/kiosk.ts). */
+    kiosk?: Pick<
+      Kiosk,
+      'on' | 'name' | 'state' | 'onChange' | 'look' | 'turnOn' | 'turnOff' | 'restart' | 'rename' | 'setConnected'
+    >;
     /** "Restart pFMS" on the admin page: exit gracefully (network rules
      *  kept) and let systemd bring the service back. */
     restart?: () => void;
@@ -434,6 +447,9 @@ export interface SetupWebSocketOptions {
     };
   };
 }
+
+/** Straight from this computer. */
+const LOOPBACK_ADDRESS = /^(::1|(::ffff:)?127\.[\d.]+)$/;
 
 /** Closing code for a socket that has lost the credential it came in on. */
 const ACCESS_REVOKED = 4401;
@@ -640,18 +656,63 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
 
   /** Track registered cast receivers (TV displays) */
   let nextReceiverId = 1;
-  const castReceivers = new Map<
-    WebSocket,
-    { id: string; name: string; swapped: boolean; muted: boolean; checks: boolean; view: ScoreboardView }
-  >();
+  const castReceivers = new Map<WebSocket, CastReceiver>();
 
-  function broadcastReceiverList() {
-    const list: CastReceiverList = {
-      type: 'castReceiverList',
-      receivers: [...castReceivers.values()],
-    };
-    broadcast(list);
+  const receiverList = (): CastReceiverList => ({
+    type: 'castReceiverList',
+    receivers: [...castReceivers.values()],
+  });
+  const broadcastReceiverList = () => broadcast(receiverList());
+
+  /** The kiosk's browser runs on this computer and comes straight here, not
+   *  through a proxy. Nothing else can pass for it. */
+  const fromThisComputer = (req: IncomingMessage) =>
+    LOOPBACK_ADDRESS.test(req.socket.remoteAddress ?? '') && !req.headers['x-forwarded-for'];
+
+  function registerReceiver(ws: WebSocket, req: IncomingMessage, data: CastReceiverRegister) {
+    const wired = !!data.wired;
+    if (wired && !(setup?.kiosk?.on && fromThisComputer(req))) return;
+    const id = `cast-${nextReceiverId++}`;
+    castReceivers.set(ws, {
+      id,
+      name: wired ? setup!.kiosk!.name : data.name,
+      swapped: data.swapped,
+      muted: !!data.muted,
+      checks: !!data.checks,
+      view: isScoreboardView(data.view) ? data.view : 'scoreboard',
+      ...(wired && { wired }),
+    });
+    ws.send(JSON.stringify({ type: 'castReceiverId', id }));
+    receiversChanged();
   }
+
+  function receiversChanged() {
+    setup?.kiosk?.setConnected([...castReceivers.values()].some(r => r.wired));
+    broadcastReceiverList();
+  }
+
+  /** Change one display, and tell it. */
+  function setReceiver(data: { receiverId: string }, change: Partial<CastReceiver>) {
+    for (const [ws, receiver] of castReceivers) {
+      if (receiver.id !== data.receiverId) continue;
+      Object.assign(receiver, change);
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
+    }
+    broadcastReceiverList();
+  }
+
+  /** The admin and setup pages showing kiosk mode. */
+  const kioskWatchers = new Set<WebSocket>();
+  setup?.kiosk?.onChange(() => {
+    const kiosk = setup.kiosk!;
+    const state = JSON.stringify(kiosk.state());
+    for (const ws of kioskWatchers) if (ws.readyState === WebSocket.OPEN) ws.send(state);
+    for (const receiver of castReceivers.values()) {
+      if (!receiver.wired || receiver.name === kiosk.name) continue;
+      receiver.name = kiosk.name;
+      broadcastReceiverList();
+    }
+  });
 
   /** Who wants the big states (match history, practice runs, usage,
    *  timelapse). Those go only to subscribers, not to every page. */
@@ -1488,19 +1549,7 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
       ws.on('message', (raw: Buffer) => {
         try {
           const data: unknown = JSON.parse(raw.toString());
-          if (isCastReceiverRegister(data)) {
-            const id = `cast-${nextReceiverId++}`;
-            castReceivers.set(ws, {
-              id,
-              name: data.name,
-              swapped: data.swapped,
-              muted: !!data.muted,
-              checks: !!data.checks,
-              view: isScoreboardView(data.view) ? data.view : 'scoreboard',
-            });
-            ws.send(JSON.stringify({ type: 'castReceiverId', id }));
-            broadcastReceiverList();
-          }
+          if (isCastReceiverRegister(data)) registerReceiver(ws, req, data);
         } catch {
           // Malformed message on the public socket — ignore
         }
@@ -1508,9 +1557,7 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
       ws.on('close', () => {
         publicConnections.delete(ws);
         publicOnSite.delete(ws);
-        if (castReceivers.delete(ws)) {
-          broadcastReceiverList();
-        }
+        if (castReceivers.delete(ws)) receiversChanged();
       });
       ws.on('error', err => {
         console.error('Public WebSocket error:', err.message);
@@ -1581,9 +1628,8 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
       topicSubs.drop(ws);
       wsToChatSession.delete(ws);
       setupWatchers.delete(ws);
-      if (castReceivers.delete(ws)) {
-        broadcastReceiverList();
-      }
+      if (castReceivers.delete(ws)) receiversChanged();
+      kioskWatchers.delete(ws);
     });
 
     ws.on('error', err => {
@@ -1985,18 +2031,7 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
           broadcast(data);
         }
       } else if (isCastReceiverRegister(data)) {
-        const id = `cast-${nextReceiverId++}`;
-        castReceivers.set(ws, {
-          id,
-          name: data.name,
-          swapped: data.swapped,
-          muted: !!data.muted,
-          checks: !!data.checks,
-          view: isScoreboardView(data.view) ? data.view : 'scoreboard',
-        });
-        // Send the assigned ID back to the receiver
-        ws.send(JSON.stringify({ type: 'castReceiverId', id }));
-        broadcastReceiverList();
+        registerReceiver(ws, req, data);
       } else if (isRemoveSavedTeam(data)) {
         if (savedTeamStore) {
           savedTeamStore.removeTeam(data.ssid);
@@ -2048,41 +2083,11 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
           }
         }
       } else if (isCastReceiverSwap(data)) {
-        // Find the target receiver and send it the swap command
-        for (const [rws, info] of castReceivers) {
-          if (info.id === data.receiverId) {
-            info.swapped = data.swapped;
-            if (rws.readyState === WebSocket.OPEN) {
-              rws.send(JSON.stringify(data));
-            }
-            break;
-          }
-        }
-        broadcastReceiverList();
+        setReceiver(data, { swapped: data.swapped });
       } else if (isCastReceiverMute(data)) {
-        // Find the target receiver and send it the mute command
-        for (const [rws, info] of castReceivers) {
-          if (info.id === data.receiverId) {
-            info.muted = data.muted;
-            if (rws.readyState === WebSocket.OPEN) {
-              rws.send(JSON.stringify(data));
-            }
-            break;
-          }
-        }
-        broadcastReceiverList();
+        setReceiver(data, { muted: data.muted });
       } else if (isCastReceiverView(data)) {
-        // Find the target receiver and switch what it shows
-        for (const [rws, info] of castReceivers) {
-          if (info.id === data.receiverId) {
-            info.view = data.view;
-            if (rws.readyState === WebSocket.OPEN) {
-              rws.send(JSON.stringify(data));
-            }
-            break;
-          }
-        }
-        broadcastReceiverList();
+        setReceiver(data, { view: data.view });
       } else if (isChallengeLeaderboardOnTv(data)) {
         leaderboardOnTv = data.show;
         refreshLeaderboard();
@@ -2090,17 +2095,7 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
         leaderboardScope = data.scope;
         refreshLeaderboard();
       } else if (isCastReceiverChecks(data)) {
-        // Find the target receiver and send it the setup-checks toggle
-        for (const [rws, info] of castReceivers) {
-          if (info.id === data.receiverId) {
-            info.checks = data.checks;
-            if (rws.readyState === WebSocket.OPEN) {
-              rws.send(JSON.stringify(data));
-            }
-            break;
-          }
-        }
-        broadcastReceiverList();
+        setReceiver(data, { checks: data.checks });
       } else if (isCreateApiKey(data)) {
         if (apiKeyStore) {
           const entry = apiKeyStore.createKey(data.label);
@@ -2583,6 +2578,22 @@ export function setupWebSocket(opts: SetupWebSocketOptions): WebSocketContext {
           }
           void runAndBroadcastProbe();
         });
+      } else if (isKioskWatch(data)) {
+        if (setup?.kiosk) {
+          kioskWatchers.add(ws);
+          ws.send(JSON.stringify(setup.kiosk.state()));
+          void setup.kiosk.look().catch(tellAsker("pFMS couldn't look at this computer's display outputs"));
+        }
+      } else if (isKioskTurnOn(data)) {
+        console.log(`Kiosk: turning it on (${clientIp})`);
+        void setup?.kiosk?.turnOn(data.user, data.browser).catch(tellAsker("The wired display wasn't turned on"));
+      } else if (isKioskTurnOff(data)) {
+        console.log(`Kiosk: turning it off (${clientIp})`);
+        void setup?.kiosk?.turnOff().catch(tellAsker("The wired display wasn't turned off"));
+      } else if (isKioskRestart(data)) {
+        void setup?.kiosk?.restart().catch(tellAsker("The wired display wasn't started over"));
+      } else if (isKioskRename(data)) {
+        setup?.kiosk?.rename(data.name);
       } else if (isUpdateSetupSettings(data)) {
         const refused = loginRequirementRefusal(data.settings);
         if (refused) {

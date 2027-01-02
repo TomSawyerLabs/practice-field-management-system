@@ -74,7 +74,7 @@ match queue is in use. See [Host team](match-system.md#host-team).
 | -------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SCORING_AUTO_REGISTER_LIMIT`    | `1`                                 | Max scoring elements auto-registered from incoming events. Set to `0` to require explicit configuration via the API.                                                                                                                                                                                                                                                                                |
 | `SCORING_REQUIRE_KEY`            | `false`                             | Set to `true` to refuse unauthenticated scoring writes even before any API key exists. Without it, the scoring API is open until you create your first key — see [scoring.md](scoring.md#authentication).                                                                                                                                                                                           |
-| `CAST_RECEIVER_APP_ID`           | `260A23F5`                          | Google Cast receiver app ID for the scoreboard. The default is registered against **this project's** scoreboard URL, so casting won't work elsewhere until you register your own — see [scoreboard casting](#scoreboard-casting).                                                                                                                                                                   |
+| `CAST_RECEIVER_APP_ID`           | `260A23F5`                          | Google Cast receiver app ID for the scoreboard. The default is registered against **this project's** scoreboard URL, so casting won't work elsewhere until you register your own — see [Google Cast](#google-cast).                                                                                                                                                                                 |
 | `CAST_NAMESPACE`                 | `urn:x-cast:com.tomsawyerlabs.pfms` | Cast custom-message namespace. Only change it if you also change it on your receiver.                                                                                                                                                                                                                                                                                                               |
 | `VIDEO_PROXY_TARGET`             | _(none)_                            | Base URL of a WHEP/WebRTC stream server (e.g. MediaMTX, `http://10.20.0.20:8889`). Enables `/api/video-proxy/*` so the scoreboard's video view can play `whep:<stream>` sources over HTTPS. Only signaling is proxied; media flows directly over UDP, so internet viewers also need a UDP port-forward to MediaMTX's `webrtcLocalUDPAddress` and `webrtcAdditionalHosts` set to the public address. |
 | `MATCH_RECORDING_STREAMS`        | _(none)_                            | Seed for the match video recorder: `name=url,name=url` (e.g. `all-field=rtsp://10.20.0.20:8554/all-field`). Streams saved in the admin panel take precedence. See [match video recording](match-system.md#match-video-recording).                                                                                                                                                                   |
@@ -120,23 +120,60 @@ State files are JSON, written to the working directory by default:
 | `DEPLOY_ANNOUNCE_FILE`  | `deploy-announced.json` | Last version announced to Slack. On startup with a new git version, commit subjects since then are posted to the support channel, grouped by kind of change. |
 
 Not configurable: `match-history.json`, `usage-data.json`,
-`audio-config.json` (fixed names in the working directory).
+`audio-config.json`, `kiosk.json` (fixed names in the working directory).
 
 | Variable    | Default                             | Holds                                                                                               |
 | ----------- | ----------------------------------- | --------------------------------------------------------------------------------------------------- |
 | `GAMES_DIR` | `games/` beside `SETUP_CONFIG_FILE` | Custom [games](games.md): `*.json` definitions (uploadable from `/admin`) and `*.js`/`*.ts` plugins |
 
-## Scoreboard casting
+## The scoreboard on a TV
 
-Two ways to get the scoreboard onto a TV.
+Three ways. They can be used side by side, on one TV or several. pFMS doesn't
+switch a TV between them. Use the TV's own input button.
 
-**Just open the URL on the TV.** Any smart TV, browser, or cheap HDMI
-stick on the field network can display `http://<host>:<port>/scores`.
-Nothing to register, no HTTPS required. The setup screen shows the exact
-address to type. This is the recommended path unless you specifically
-want the Cast button.
+### A TV plugged into the pFMS computer
 
-**Google Cast.** Casting requires a Cast _receiver application_, which
+Turn on **Wired display** in the setup wizard's Scoreboard step, or on
+`/admin` under **Scoring & integrations**. pFMS shows what it will install,
+installs it, and puts the scoreboard on the TV, full screen. Nothing to
+register, and no HTTPS. From then on it looks after itself: the scoreboard
+comes back after a reboot, a crash, or the cable being unplugged, and stays up
+while pFMS restarts or updates.
+
+- **What you need.** pFMS running directly on Linux as a service (not in
+  Docker), and an HDMI or DisplayPort output. Installing needs internet on a
+  Debian or Ubuntu system. Elsewhere, install the programs it names yourself.
+- **The browser.** Chromium or Google Chrome. Ubuntu's own Chromium is a snap,
+  which can't run this way, so pFMS installs Chrome from Google there.
+- **The account.** The browser runs as an account of its own, `pfms-kiosk`
+  unless you choose another name. pFMS makes it, and never uses one that was
+  already there. The browser can open only pFMS's own pages.
+- **The picture** is 1920x1080 if the TV has that, and its own resolution
+  otherwise. A second display plugged into the computer shows the same.
+- **Sound** comes from the TV. Mute it in the list of displays, as for any
+  other. The browser never uses the field speaker's sound card.
+- **The keyboard** still works: Ctrl+Alt+F1 gets you the computer's login
+  prompt (or its desktop, which can also be on F2), and Ctrl+Alt+F8 the
+  scoreboard again.
+- **The TV's power.** pFMS can't turn the TV on or off, and can't tell whether
+  it's on or on the right input. Turn off its sleep timer and screensaver.
+- **Turning it off** removes the account and the service. The installed
+  programs stay, and the page shows the command that removes them.
+
+It's listed under **Displays** on `/admin` with the cast ones, with the same
+swap, sound, checks, and view buttons. If it isn't showing, the card says why,
+and [troubleshooting](troubleshooting.md#the-wired-display-shows-nothing) has
+more.
+
+### Any browser
+
+Any smart TV, browser, or cheap HDMI stick on the field network can display
+`http://<host>:<port>/scores`. Nothing to register, no HTTPS required. The
+setup screen shows the exact address to type.
+
+### Google Cast
+
+Casting requires a Cast _receiver application_, which
 Google registers against one specific HTTPS URL. The built-in ID
 (`260A23F5`) is registered against this project's own scoreboard, so it
 will not serve yours — casting from another field silently does nothing

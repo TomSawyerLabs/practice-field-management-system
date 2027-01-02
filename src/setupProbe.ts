@@ -420,6 +420,7 @@ async function probeAudio(audioVerified: boolean): Promise<SetupCheck[]> {
 async function probeScoreboard(
   videoProxyTarget: string | undefined,
   castVerified: boolean,
+  wiredDisplay: boolean,
   scoringOpen: boolean,
 ): Promise<SetupCheck[]> {
   const checks: SetupCheck[] = [];
@@ -437,14 +438,15 @@ async function probeScoreboard(
   );
 
   checks.push(
-    castVerified
-      ? pass('cast', 'Cast to a TV', 'Casting confirmed working on a real display')
-      : warn(
-          'cast',
-          'Cast to a TV',
-          'Google Cast needs the scoreboard served over HTTPS from a real hostname — casting silently will not offer the receiver otherwise.',
-          'Open /scores on the field network and cast it to your TV',
-        ),
+    wiredDisplay
+      ? pass('cast', 'Scoreboard on a TV', 'On the display plugged into the pFMS computer')
+      : castVerified
+        ? pass('cast', 'Scoreboard on a TV', 'Casting confirmed working on a real display')
+        : warn(
+            'cast',
+            'Scoreboard on a TV',
+            'Plug a TV into the pFMS computer, cast to one, or open the scoreboard in its own browser. Each is below.',
+          ),
   );
 
   if (!videoProxyTarget) {
@@ -609,7 +611,7 @@ const STEP_LABELS: Record<SetupStepId, { label: string; blurb: string }> = {
   radio: { label: 'Radio', blurb: 'Is the access point reachable and running supported firmware?' },
   teamVlans: { label: 'Team VLANs', blurb: 'Are the per-station networks in place?' },
   audio: { label: 'Match audio', blurb: 'Will the field speaker actually make noise?' },
-  scoreboard: { label: 'Scoreboard', blurb: 'Casting scores to a TV, and an optional video feed.' },
+  scoreboard: { label: 'Scoreboard', blurb: 'Scores on a TV, and an optional video feed.' },
   deployment: { label: 'Deployment', blurb: 'Keep it running: systemd service or Docker.' },
 };
 
@@ -630,6 +632,8 @@ export interface SetupProbeOptions {
   /** Human confirmations the wizard has recorded — checks can't prove these. */
   audioVerified?: boolean;
   castVerified?: boolean;
+  /** Kiosk mode has the scoreboard on a display right now. */
+  wiredDisplay?: boolean;
   deploymentMode?: DeploymentMode;
   /** True when the scoring API currently accepts unauthenticated writes. */
   scoringOpen?: boolean;
@@ -676,7 +680,7 @@ export async function runSetupProbe(opts: SetupProbeOptions): Promise<SetupProbe
     probeRadio(opts.radioUrl),
     net ? probeTeamVlans(net, opts.vlanInterface) : unavailable('vlans', 'Team VLANs'),
     probeAudio(opts.audioVerified ?? false),
-    probeScoreboard(opts.videoProxyTarget, opts.castVerified ?? false, opts.scoringOpen ?? false),
+    probeScoreboard(opts.videoProxyTarget, opts.castVerified ?? false, !!opts.wiredDisplay, opts.scoringOpen ?? false),
     probeDeployment(opts.deploymentMode),
   ]);
 

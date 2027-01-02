@@ -49,6 +49,7 @@ import TextField from '@mui/material/TextField';
 import Checkbox from '@mui/material/Checkbox';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import { PendingRadioChangesPanel } from './PendingRadioChanges';
+import { WiredDisplay } from './WiredDisplay';
 
 import type { ApiKeyCreated, ExternalAccessTokenCreated, PendingDevice } from '../../../src/types';
 import type {
@@ -1411,6 +1412,7 @@ function AdminTabContent({ tab }: { tab: AdminTab }) {
       return (
         <>
           <ScoringSection />
+          <WiredDisplaySection />
           <ApiKeySection />
           <SlackConfigSection />
           <AudioDeviceSection />
@@ -1974,7 +1976,7 @@ function ScoringSection() {
           </Box>
         )}
 
-        {/* Cast Receivers */}
+        {/* TVs showing the scoreboard */}
         {castReceivers.length > 0 && (
           <Box sx={{ mt: 1 }}>
             <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: 'block', mb: 0.5 }}>
@@ -1989,7 +1991,8 @@ function ScoringSection() {
                     variant="outlined"
                     color="success"
                     onClick={() => sendCastReceiverSwap(r.id, !r.swapped)}
-                    onDelete={() => sendStopCast(r.id)}
+                    // Only a cast can be ended from here; the wired display has its own card
+                    onDelete={r.wired ? undefined : () => sendStopCast(r.id)}
                     deleteIcon={<Typography sx={{ fontSize: '0.7rem', cursor: 'pointer', px: 0.5 }}>✕</Typography>}
                   />
                   <Chip
@@ -2026,6 +2029,16 @@ function ScoringSection() {
             No scoring devices connected. Send events to <code>POST /api/score</code>
           </Typography>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function WiredDisplaySection() {
+  return (
+    <Card sx={{ mt: 2 }}>
+      <CardContent>
+        <WiredDisplay card />
       </CardContent>
     </Card>
   );

@@ -25,6 +25,7 @@ team-passphrases.json
 active-config.json
 staged-config.json
 audio-config.json
+kiosk.json
 match-history.json
 usage-data.json
 deploy-announced.json

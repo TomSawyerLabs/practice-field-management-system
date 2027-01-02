@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { jsonEqual } from '../utils/jsonEqual';
 import { StopDelivery, type StopPress } from '../utils/stopDelivery';
+import { IS_DISPLAY } from '../utils/display';
 import {
   Alliance,
   ApiKeyCreated,
@@ -163,7 +164,10 @@ import {
   isGuestWifiState,
   type GuestWifi,
   isHostToolsInstallState,
+  isKioskState,
   type HostToolsInstallState,
+  type KioskBrowserId,
+  type KioskState,
   isSystemdServiceInstallResult,
   isProblemsState,
   type ProblemsState,
@@ -1370,6 +1374,12 @@ function receiveMessage(detail: Message) {
     return;
   }
 
+  if (isKioskState(detail)) {
+    currentKiosk = detail;
+    events.dispatchEvent(new CustomEvent('kioskState', { detail }));
+    return;
+  }
+
   if (isQueueState(detail)) {
     handleQueueState(detail);
     return;
@@ -2425,32 +2435,32 @@ function handleCastReceiverList(msg: CastReceiverList) {
 }
 
 function handleCastReceiverSwap(msg: CastReceiverSwap) {
-  // On receiver: apply the swap
-  if (window.__isCastReceiver) {
+  // On a TV: apply the swap
+  if (IS_DISPLAY) {
     localStorage.setItem('scoreboard-swap', msg.swapped ? '1' : '0');
     window.location.reload();
   }
 }
 
 function handleCastReceiverMute(msg: CastReceiverMute) {
-  // On receiver: apply the mute
-  if (window.__isCastReceiver) {
+  // On a TV: apply the mute
+  if (IS_DISPLAY) {
     localStorage.setItem('scoreboard-muted', msg.muted ? '1' : '0');
     window.location.reload();
   }
 }
 
 function handleCastReceiverChecks(msg: CastReceiverChecks) {
-  // On receiver: show or hide the setup checks
-  if (window.__isCastReceiver) {
+  // On a TV: show or hide the setup checks
+  if (IS_DISPLAY) {
     localStorage.setItem('scoreboard-checks', msg.checks ? '1' : '0');
     window.location.reload();
   }
 }
 
 function handleCastReceiverView(msg: CastReceiverView) {
-  // On receiver: switch between the scoreboard and the leaderboard
-  if (window.__isCastReceiver) {
+  // On a TV: switch between the scoreboard and the leaderboard
+  if (IS_DISPLAY) {
     localStorage.setItem('scoreboard-view', msg.view);
     window.location.reload();
   }
@@ -3243,6 +3253,41 @@ export function useHostToolsInstall(): HostToolsInstallState | null {
     return () => events.removeEventListener('hostToolsInstallState', handler);
   }, []);
   return state;
+}
+
+let currentKiosk: KioskState | null = null;
+
+/** Kiosk mode, once this page has sent `sendKioskWatch`. */
+export function useKioskState(): KioskState | null {
+  const [state, setState] = useState<KioskState | null>(currentKiosk);
+  useEffect(() => {
+    setState(currentKiosk);
+    const handler = (e: Event) => setState((e as CustomEvent<KioskState>).detail);
+    events.addEventListener('kioskState', handler);
+    return () => events.removeEventListener('kioskState', handler);
+  }, []);
+  return state;
+}
+
+/** Have the server look at its display outputs, and keep this page informed. */
+export function sendKioskWatch() {
+  sendWhenOpen({ type: 'kioskWatch' });
+}
+
+export function sendKioskTurnOn(user: string, browser: KioskBrowserId) {
+  sendWhenOpen({ type: 'kioskTurnOn', user, browser });
+}
+
+export function sendKioskTurnOff() {
+  sendWhenOpen({ type: 'kioskTurnOff' });
+}
+
+export function sendKioskRestart() {
+  sendWhenOpen({ type: 'kioskRestart' });
+}
+
+export function sendKioskRename(name: string) {
+  sendWhenOpen({ type: 'kioskRename', name });
 }
 
 /** `undefined` clears a setting; it goes over the wire as `null`, since

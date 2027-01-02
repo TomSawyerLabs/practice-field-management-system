@@ -149,7 +149,7 @@ function ActionButton({ action, onGo }: { action: ProblemAction; onGo?: () => vo
 }
 
 /** A command to run on the pFMS computer. A click copies it. */
-function Command({ text }: { text: string }) {
+export function Command({ text }: { text: string }) {
   return (
     <CopyToClipboard text={text} copiedText="Copied">
       <ButtonBase

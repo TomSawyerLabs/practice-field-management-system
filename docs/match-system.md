@@ -146,7 +146,7 @@ Station check; an admin login does.
 ## Setup checks on the scoreboard
 
 Turn on **✅ checks** on the scoreboard (`/scores?checks=1`, remembered per
-browser; for a Cast TV, use its **checks** chip under **Admin → Scoring →
+browser; for a Cast TV or the wired display, use its **checks** chip under **Admin → Scoring →
 Displays**, or turn checks on before casting) and, between matches, every
 robot on the field gets a column of the checks it has to turn green,
 roughly in the order a team gets through them:
@@ -561,7 +561,7 @@ each team's alliance color if it asked for one.
 - **In a browser:** the **📋 queue** chip on the scoreboard, or the **Queue
   display** link on `/queue`, which opens `/scores?view=queue`. The choice
   is remembered per browser, like the leaderboard view.
-- **On a Cast TV:** switch to the queue view before casting, or tap the
+- **On a Cast TV or the wired display:** switch to the queue view before casting, or tap the
   display's view chip under **Admin → Scoring → Displays** until it reads
   **📋 queue** (it cycles scoreboard → leaderboard → queue).
 

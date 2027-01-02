@@ -26,6 +26,7 @@ support-issues.json
 support-chats.json
 setup-config.json
 audio-config.json
+kiosk.json
 estop-state.json
 estop-state.json.tmp
 match-history.json

@@ -42,7 +42,8 @@ and provides:
   give a TV of its own or put on the scoreboard between runs
   ([details](docs/match-system.md#speed-challenge))
 - **Scoring** — an HTTP API for goal sensors and referee tablets, a
-  TV-ready scoreboard with optional live video, and post-match review
+  TV-ready scoreboard with optional live video (plug a TV into the pFMS
+  computer, cast it, or open it in any browser), and post-match review
   ([details](docs/scoring.md))
 - **Swappable games** — each season's rules (timing, REBUILT's hub shifts,
   game data) are one game layer, picked on `/admin`. A plain generic game
@@ -119,7 +120,7 @@ on different hardware, or want to help add a radio driver,
 **Start it, then open `/setup` — the wizard walks you through the rest.**
 It checks the host as you go: required packages, which NIC carries the
 VLAN trunk, whether the radio answers, team VLANs, match audio (with a
-test sound), casting the scoreboard, and how to keep it running. Checks
+test sound), the scoreboard on a TV, and how to keep it running. Checks
 re-run every few seconds, so a step turns green the moment you fix it,
 and your answers are saved — stop partway, come back, and it resumes at
 the next unfinished step.
@@ -151,8 +152,8 @@ signature checks, self-update and automatic updates.
 That's a complete field — pFMS serves its own web interface, so no Caddy
 or nginx is required to get started. Add a reverse proxy later for HTTPS
 and a friendly hostname. Google Cast needs HTTPS and a registered
-receiver app, but a TV's browser, or a computer plugged into the TV, can
-open the scoreboard over plain HTTP.
+receiver app. A TV plugged into the pFMS computer, or any browser on the
+field network, shows the scoreboard without either.
 
 Prefer to read rather than click? **[docs/getting-started.md](docs/getting-started.md)**
 is the same ground as a linear checklist, from bare hardware to your

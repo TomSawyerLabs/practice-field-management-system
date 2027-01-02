@@ -73,7 +73,7 @@
           var ctx = cast.framework.CastContext.getInstance();
           ctx.setOptions({
             // A Cast receiver app is registered against a specific HTTPS URL,
-            // so another field needs its own — see docs/scoreboard.md.
+            // so another field needs its own — see docs/configuration.md.
             receiverApplicationId: (window.__PFMS_CAST && window.__PFMS_CAST.appId) || '260A23F5',
             autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED,
           });

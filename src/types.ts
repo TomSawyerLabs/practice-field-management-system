@@ -3661,6 +3661,9 @@ export interface CastReceiverRegister {
   checks?: boolean;
   /** What this display shows (optional for old clients: the scoreboard). */
   view?: ScoreboardView;
+  /** True if this is the browser of kiosk mode, on a display plugged into the
+   *  pFMS computer. Believed only from that computer. */
+  wired?: boolean;
 }
 
 export function isCastReceiverRegister(msg: unknown): msg is CastReceiverRegister {
@@ -3729,22 +3732,130 @@ export function isCastReceiverView(msg: unknown): msg is CastReceiverView {
   return m.type === 'castReceiverView' && isScoreboardView(m.view);
 }
 
+/** A TV showing the scoreboard, and how it's set. */
+export interface CastReceiver {
+  id: string;
+  name: string;
+  swapped: boolean;
+  muted: boolean;
+  checks: boolean;
+  view: ScoreboardView;
+  /** Plugged into the pFMS computer (kiosk mode), not a Cast device. */
+  wired?: boolean;
+}
+
 /** Broadcast to all clients: current state of all cast receivers. */
 export interface CastReceiverList {
   type: 'castReceiverList';
-  receivers: {
-    id: string;
-    name: string;
-    swapped: boolean;
-    muted: boolean;
-    checks: boolean;
-    view: ScoreboardView;
-  }[];
+  receivers: CastReceiver[];
 }
 
 export function isCastReceiverList(msg: unknown): msg is CastReceiverList {
   if (typeof msg !== 'object' || !msg) return false;
   return (msg as CastReceiverList).type === 'castReceiverList';
+}
+
+// ── Kiosk mode: a display plugged into the pFMS computer ─────────────
+
+export type KioskBrowserId = 'chromium' | 'chrome';
+
+/** A browser the kiosk can use. */
+export interface KioskBrowser {
+  id: KioskBrowserId;
+  label: string;
+  /** What pFMS would install to use it, the browser included. */
+  packages: string[];
+  /** How many more packages those bring along. Null when unknown. */
+  more: number | null;
+}
+
+/** Whether, and with what, this computer can run the kiosk. */
+export interface KioskOptions {
+  /** Why it can't be turned on here, and what to do about it. */
+  blocked: { why: string; steps?: string[]; command?: string } | null;
+  /** The best choice first. */
+  browsers: KioskBrowser[];
+  /** This computer runs a desktop, which the kiosk would cover. */
+  desktop: boolean;
+}
+
+/**
+ * - `no-display`: nothing is plugged in, or the TV is off.
+ * - `starting`: on its way, or back in a moment.
+ * - `hidden`: running, but the display shows another console.
+ * - `stuck`: a display is plugged in and the scoreboard isn't on it.
+ */
+export type KioskStatus = 'off' | 'no-display' | 'starting' | 'showing' | 'hidden' | 'stuck';
+
+/** Kiosk mode, to the admin and setup pages that asked (`kioskWatch`). */
+export interface KioskState {
+  type: 'kioskState';
+  on: boolean;
+  status: KioskStatus;
+  /** Sockets on this computer with a display plugged in: "HDMI-A-1". */
+  displays: string[];
+  /** What the list of displays calls it. */
+  name: string;
+  /** The account the browser runs as. */
+  user: string;
+  /** Null until pFMS has looked. */
+  options: KioskOptions | null;
+  /** Turning it on or off, while that runs and after it failed. */
+  job: { kind: 'on' | 'off'; status: 'running' | 'failed'; log: string; error?: string } | null;
+  /** Removes the packages pFMS installed for it, for a person to run. */
+  cleanup: string | null;
+}
+
+export function isKioskState(msg: unknown): msg is KioskState {
+  return (msg as KioskState)?.type === 'kioskState';
+}
+
+/** Look at what this computer can do, and get `kioskState` from now on. */
+export interface KioskWatch {
+  type: 'kioskWatch';
+}
+
+export function isKioskWatch(msg: unknown): msg is KioskWatch {
+  return (msg as KioskWatch)?.type === 'kioskWatch';
+}
+
+/** Carries no package list: the server works out what's missing. */
+export interface KioskTurnOn {
+  type: 'kioskTurnOn';
+  user: string;
+  browser: KioskBrowserId;
+}
+
+export function isKioskTurnOn(msg: unknown): msg is KioskTurnOn {
+  const m = msg as KioskTurnOn;
+  return m?.type === 'kioskTurnOn' && typeof m.user === 'string' && typeof m.browser === 'string';
+}
+
+export interface KioskTurnOff {
+  type: 'kioskTurnOff';
+}
+
+export function isKioskTurnOff(msg: unknown): msg is KioskTurnOff {
+  return (msg as KioskTurnOff)?.type === 'kioskTurnOff';
+}
+
+/** Start the kiosk's browser over. */
+export interface KioskRestart {
+  type: 'kioskRestart';
+}
+
+export function isKioskRestart(msg: unknown): msg is KioskRestart {
+  return (msg as KioskRestart)?.type === 'kioskRestart';
+}
+
+export interface KioskRename {
+  type: 'kioskRename';
+  name: string;
+}
+
+export function isKioskRename(msg: unknown): msg is KioskRename {
+  const m = msg as KioskRename;
+  return m?.type === 'kioskRename' && typeof m.name === 'string';
 }
 
 // ── Physical Port Bridging ──────────────────────────────────────────

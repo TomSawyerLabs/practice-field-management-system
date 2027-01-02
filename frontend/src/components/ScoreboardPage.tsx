@@ -41,7 +41,8 @@ import { BatterySparkline, lowestBatteryInView } from './BatterySparkline';
 import { MatchAudioBridge, stopAllSounds } from '../hooks/useMatchAudio';
 import { FieldWifiNote } from './FieldWifiNote';
 import { CameraPicture } from './CameraPicture';
-import { useCastReceiverRegistration } from '../hooks/useCastReceiverRegistration';
+import { useDisplayRegistration } from '../hooks/useDisplayRegistration';
+import { IS_DISPLAY } from '../utils/display';
 import { switchScoreboardView } from '../utils/scoreboardView';
 import { teamColumn } from '../utils/teamNumber';
 import { ControlChip } from './ControlChip';
@@ -341,7 +342,7 @@ export function ScoreboardPage() {
     }, []),
   );
 
-  useCastReceiverRegistration({ swapped, muted, checks: checksMode, view: 'scoreboard' });
+  useDisplayRegistration({ swapped, muted, checks: checksMode, view: 'scoreboard' });
 
   // Re-render every second for time-ago displays and alliance shift timing
   useEffect(() => {
@@ -595,8 +596,8 @@ export function ScoreboardPage() {
         />
       )}
 
-      {/* Controls — top right, revealed by mouse/touch activity (hidden on Chromecast receiver) */}
-      {!window.__isCastReceiver && (
+      {/* Controls — top right, revealed by mouse/touch activity (hidden on a TV) */}
+      {!IS_DISPLAY && (
         <Box
           sx={{
             position: 'absolute',
@@ -2178,7 +2179,7 @@ function VideoArea({
         <>
           <VideoStream source={source} onAspectRatio={onAspectRatio} />
           {timelineOverlay}
-          {!window.__isCastReceiver && (
+          {!IS_DISPLAY && (
             <Typography
               onClick={onEditStart}
               sx={{

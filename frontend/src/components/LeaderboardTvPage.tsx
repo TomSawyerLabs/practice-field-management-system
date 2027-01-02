@@ -19,7 +19,8 @@ import {
   type MatchState,
 } from '../../../src/types';
 import { useChallengeLeaderboard, useMatchState } from '../hooks/useBackend';
-import { useCastReceiverRegistration } from '../hooks/useCastReceiverRegistration';
+import { useDisplayRegistration } from '../hooks/useDisplayRegistration';
+import { IS_DISPLAY } from '../utils/display';
 import { CHALLENGE_COLOR, challengeElapsed, formatName, isChallengeConfig, phaseLabel } from '../utils/matchFormat';
 import { switchScoreboardView } from '../utils/scoreboardView';
 import { ChallengeLeaderboard } from './ChallengeLeaderboard';
@@ -34,7 +35,7 @@ export function LeaderboardTvPage() {
 
   // The other display settings aren't used here, but the admin page's display
   // list shows them — report what the scoreboard would come back with.
-  useCastReceiverRegistration({
+  useDisplayRegistration({
     swapped: localStorage.getItem('scoreboard-swap') === '1',
     muted: localStorage.getItem('scoreboard-muted') === '1',
     checks: localStorage.getItem('scoreboard-checks') === '1',
@@ -98,8 +99,8 @@ export function LeaderboardTvPage() {
         </Box>
       )}
 
-      {/* Controls — hidden on a Chromecast receiver, faint until hovered */}
-      {!window.__isCastReceiver && (
+      {/* Controls — hidden on a TV, faint until hovered */}
+      {!IS_DISPLAY && (
         <Box
           sx={{
             position: 'absolute',
