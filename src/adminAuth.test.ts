@@ -1,9 +1,10 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AdminAuth, MIN_PASSPHRASE_LENGTH, type ScryptCost } from './adminAuth.js';
+import { retryFailedSaves } from './storeFiles.js';
 
 // Cheap, so these don't take seconds. The default cost has its own test.
 const CHEAP: ScryptCost = { N: 2 ** 10, r: 8, p: 1 };
@@ -195,6 +196,9 @@ describe('a passphrase stored the old way', () => {
     expect(await auth.login('hunter2-field')).toBeTruthy();
     expect(readFileSync(file, 'utf-8')).toBe(before);
     expect(await new AdminAuth(file, CHEAP).login('hunter2-field')).toBeTruthy();
+    // It's tried again until it works, and is a problem for the other tests until then.
+    rmdirSync(`${file}.tmp`);
+    retryFailedSaves();
   });
 });
 
