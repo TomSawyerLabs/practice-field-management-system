@@ -282,8 +282,12 @@ export function createLinuxBackend(): NetworkBackend {
         // Idempotent: check first, skip if doesn't exist
         try {
           await run('iptables', buildArgs('-C'));
-        } catch {
-          return; // Rule doesn't exist, nothing to delete
+        } catch (err) {
+          // 1 and 2: no such rule, or no such chain. Anything else, such as
+          // another program holding the firewall's lock, says nothing about it.
+          const { code } = err as { code?: number | string };
+          if (code !== 1 && code !== 2) throw err;
+          return;
         }
       }
 
