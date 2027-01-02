@@ -1033,8 +1033,9 @@ describe('what a reconfigure tells the teams', () => {
 describe('the network-ready listener', () => {
   test('hears each commit once the bridges are up, though the radio refused the change', async () => {
     // Its own tagged interface makes this one run the network step; the
-    // backend is the dry-run one, and nothing answers at this address.
-    const rm = new RadioManagerClass('http://127.0.0.1:1', 'pfms-test0');
+    // backend is the dry-run one, nothing answers at this address, and on
+    // PRACTICE firmware no dnsmasq starts.
+    const rm = new RadioManagerClass('http://127.0.0.1:1', 'pfms-test0', 'PRACTICE');
     rm.stopPolling();
     const heard: string[] = [];
     rm.addNetworkReadyListener(() => heard.push(rm.getStationConfig('slot1')?.ssid ?? 'empty'));
