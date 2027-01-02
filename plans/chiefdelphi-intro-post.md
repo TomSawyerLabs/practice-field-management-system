@@ -116,9 +116,12 @@ Nothing has been posted; posting is the user's call.
       clips only for free drive, and optional passwords. Not taken: its
       telegram-style wording, and the custom-game file formats. The long
       version is in `e591a96`.
-- [x] User read the short version (2027-01-01) and asked for two changes, both
-      in: the "for practice, not events" limitation is gone (don't add it back), and
-      the closing list invites people in the California Bay Area.
+- [x] User read the short version twice (2027-01-01); every comment is in. Gone,
+      don't add back: the "for practice, not events" limitation, "Stop buttons
+      never need a login", and a Bay Area invitation (tried, "doesn't work").
+      "Ready for other fields to try" is now "other fields might like to use it too".
+      The hardware list says "a TV for the scoreboard", not "a Google Cast TV": any
+      TV that opens a web page will do.
 - [ ] User posts it. Asked 2027-01-01, the answer was no: don't ask again, they
       decide when.
 

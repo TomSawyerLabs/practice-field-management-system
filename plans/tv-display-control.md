@@ -229,3 +229,7 @@ part that now ships with pFMS rather than living in private site config.
 - [ ] Pair against a real TV and test `sendAppLink()` with the passthrough URI
 - [ ] Add a networked-standby check to `probeScoreboard()`
 - [ ] Build `tvPairingStore.ts` + `DisplaySection`
+- [ ] Build HDMI mode: pFMS starts the kiosk browser itself. Not started as of
+      2027-01-01, when the user asked whether it exists ("we should also probably
+      have a mode where pFMS launches a browser/kiosk directly"). Until then the
+      docs say to open `/scores` in any browser on the TV.

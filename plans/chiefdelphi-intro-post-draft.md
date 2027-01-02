@@ -10,7 +10,7 @@
 
 Hi CD!
 
-For nearly two years we've been building and running **pFMS** (the Practice Field Management System) at Tom Sawyer Labs' practice field in East Palo Alto, California. Teams bring their robot exactly as it's set up at home, and everything just works. At least 29 teams have used it. It's open source (ISC), and we think it's ready for other fields to try:
+For nearly two years we've been building and running **pFMS** (the Practice Field Management System) at Tom Sawyer Labs' practice field in East Palo Alto, California. Teams bring their robot exactly as it's set up at home, and everything just works. At least 29 teams have used it. It's open source (ISC), and we think other fields might like to use it too:
 
 **https://github.com/TomSawyerLabs/practice-field-management-system**
 
@@ -44,7 +44,7 @@ _(Screenshots are from a demo field with simulated robots and made-up team numbe
 - **Any game.** Sensors, cameras, and ref tablets post scores to an HTTP API, and you set what each is worth. Each season is a swappable layer: REBUILT is built in, BIOCORE will follow after kickoff, and you can write your own.
 - **Practice video.** Every free-drive enable becomes a clip, with the robot's telemetry, for the team to take home. Matches are recorded too, and each day becomes a timelapse.
 - **Diagnostics.** Each team gets a live timeline of Wi-Fi, comms, battery, and radio signal. Field staff get a page of detected problems and what to try.
-- **Optional passwords.** A team can lock its settings and robots to its own laptops. Stop buttons never need a login.
+- **Optional passwords.** A team can lock its settings and robots to its own laptops.
 
 What field staff see when a robot has trouble:
 
@@ -60,7 +60,7 @@ A day on the field:
 - **Any managed switch with VLANs** (802.1Q); no Cisco L3 switch needed
 - **A Linux box**, with root: a NUC, small server, or Pi 4/5
 - One static route on your site router
-- Optional: a spare 2.4 GHz Wi-Fi card (connects returning robots automatically), cameras, a speaker, and a Google Cast TV
+- Optional: a spare 2.4 GHz Wi-Fi card (connects returning robots automatically), cameras, a speaker, and a TV for the scoreboard
 
 pFMS is one program file with a setup wizard. Start with the [getting-started guide](https://github.com/TomSawyerLabs/practice-field-management-system/blob/master/docs/getting-started.md), or run it with `DRY_RUN=1` on any OS to try the UI without hardware.
 
@@ -74,7 +74,6 @@ pFMS is one program file with a setup wizard. Start with the [getting-started gu
 - **Run a shared field?** Try it and tell us what's missing. We want to make it easy for a second field to adopt.
 - **Want a different field radio supported?** Tell us which one. We'd love to add it.
 - **Want to help?** Bug reports, ideas, and PRs are welcome on [GitHub](https://github.com/TomSawyerLabs/practice-field-management-system/issues). Ask about the network setup or the DS protocol right here.
-- **In the California Bay Area?** I'd love to visit!
 
 Thanks to the [Cheesy Arena](https://github.com/Team254/cheesy-arena) folks and the [FRCture](https://frcture.readthedocs.io/) docs. Both made this a lot easier.
 
