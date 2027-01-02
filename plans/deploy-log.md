@@ -37,12 +37,12 @@ and nothing is lost between threads.
 
 | What                        | State                                                                                                        |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Running on the field server | `10932c8`, 1:42 AM PST (09:42Z) 2027-01-02, user's yes in the problems-in-ui thread                          |
-| `origin/master`             | `ec6e303`, 2:01 AM PST (10:01Z) 2027-01-02: the field's code plus a test fix and this log                    |
-| Last published release      | `build-20270102-0145-ec6e303`                                                                                |
+| Running on the field server | `b900673`, 2:47 AM PST (10:47Z) 2027-01-02, user's yes in the team-number alignment thread                   |
+| `origin/master`             | `b900673`, 2:47 AM PST (10:47Z) 2027-01-02                                                                   |
+| Last published release      | `build-20270102-0241-b900673`                                                                                |
 | Addon                       | `mdns-socket-v0.3.0` (pinned TCP), published 1:02 PM PST (21:02Z) 2026-11-20; the field server fetched 0.3.0 |
-| Release workflow            | Passed on `ec6e303`; failed on `10932c8` (a test, not the field's code)                                      |
-| Checked after deploy        | Health, journal, served bundle, and status codes; see the `10932c8` entry                                    |
+| Release workflow            | Passed on `b900673`                                                                                          |
+| Checked after deploy        | Health, journal, served bundle, and status codes; see the `b900673` entry                                    |
 
 `8a2dd38` (2026-10-31). Before the deploy, at 1:08 PM PDT (20:08Z): phase idle, no team on any slot, no DS, no
 pending radio commit, all six `eStop` false, no `fieldEStop`, no bookings. The admin
@@ -184,6 +184,18 @@ tests run in one process. `2391eda` fixed it, pushed as `ec6e303` on the user's 
 [build-20270102-0145-ec6e303](https://github.com/TomSawyerLabs/practice-field-management-system/actions/runs/53281830356)
 passed.
 Not seen yet: the list as an admin on the real field, or any real problem there.
+
+`b900673`: pushed by sha and deployed 2027-01-02 2:47 AM PST (10:47Z), on the user's
+"update the screenshots and deploy" in the team-number alignment thread. Kiosk mode
+(`56c9528` to `165584a`) had landed on local master above it and was left out: that yes
+wasn't about it. Before: 1717 tests, typecheck, and the demo field passed; field idle, no
+stop, no team bridges. After: `/health` `b900673`, `eStopped:false`; served bundle
+`b900673`; no errors in the journal and no radio reconfiguration; the main pages answer
+200; deploy announcement posted (5 changes). Brings team numbers lined up in every list
+(`3317789`) and retaken screenshots. Release
+[build-20270102-0241-b900673](https://github.com/TomSawyerLabs/practice-field-management-system/actions/runs/53286617577)
+passed. Not seen yet: the challenge leaderboard, the A-Stop pop-out, the reconfigure
+notice, and pending radio changes with the new columns.
 
 ## On local master only
 
